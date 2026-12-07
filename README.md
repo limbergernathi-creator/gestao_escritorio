@@ -1,4 +1,3 @@
-[README.md](https://github.com/user-attachments/files/35984026/README.md)
 # Sistema de gestão · Nathália Limberger Arquitetura
 
 Site estático (um `index.html`) com login e banco no Supabase, hospedado no Netlify.
