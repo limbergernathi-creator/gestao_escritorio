@@ -426,7 +426,7 @@ dialog.drw.w{width:min(560px,100vw)}
 var C=window.NL_CONFIG||{},L=document.getElementById('login');
 function box(h){L.innerHTML='<div class="lbx"><h2>Configuração pendente</h2><p>'+h+'</p></div>';L.style.display='flex'}
 if(!C.url||!C.key||/COLE_AQUI/.test(C.url+C.key)){box('Edite o arquivo <b>config.js</b> com a URL e a chave pública do seu projeto Supabase.');return}
-var sb=window.supabase.createClient(C.url,C.key,{auth:{persistSession:true,autoRefreshToken:true}});window.NL_SB=sb;
+var sb=window.supabase.createClient(C.url,C.key,{auth:{persistSession:true,autoRefreshToken:true,lock:function(n,t,fn){return fn()}}});window.NL_SB=sb;
 var uid='',role='collab',H={docs:{},priv:[]},ch=null;
 function sp(p){var a=p.split('/');if(a[0]==='data'&&a[1]==='users')return {priv:true,id:a.slice(3).join('/')};return {priv:false,coll:a[0],id:a.slice(1).join('/')}}
 function ensureCh(){if(ch)return;ch=sb.channel('nl-sync').on('postgres_changes',{event:'*',schema:'public',table:'docs'},function(p){var r=p.eventType==='DELETE'?p.old:p.new;if(!r)return;(H.docs[r.coll]||[]).forEach(function(f){f(p)})}).on('postgres_changes',{event:'*',schema:'public',table:'private_docs'},function(p){var r=p.eventType==='DELETE'?p.old:p.new;if(!r||(r.owner&&r.owner!==uid))return;H.priv.forEach(function(f){f(p)})}).subscribe()}
