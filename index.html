@@ -533,7 +533,7 @@ function box(h){L.innerHTML='<div class="lbx"><h2>Configuração pendente</h2><p
 if(!C.url||!C.key||/COLE_AQUI/.test(C.url+C.key)){box('Edite o arquivo <b>config.js</b> com a URL e a chave pública do seu projeto Supabase.');return}
 window.addEventListener('error',function(e){if(!window.__nlStarted)box('Erro ao iniciar o sistema: '+(e.message||e))});
 if(!window.supabase||!window.supabase.createClient){box('A biblioteca do Supabase não carregou. Confira se a pasta <b>vendor</b> (com o arquivo <b>supabase.js</b>) foi enviada ao GitHub e se o Netlify publicou de novo.');return}
-var sb=window.supabase.createClient(C.url,C.key,{auth:{persistSession:true,autoRefreshToken:true}});window.NL_SB=sb;
+var sb=window.supabase.createClient(C.url,C.key,{auth:{persistSession:true,autoRefreshToken:true,lock:function(n,t,f){return f()}}});window.NL_SB=sb;
 var uid='',role='collab',H={docs:{},priv:[]},ch=null;
 function sp(p){var a=p.split('/');if(a[0]==='data'&&a[1]==='users')return {priv:true,id:a.slice(3).join('/')};return {priv:false,coll:a[0],id:a.slice(1).join('/')}}
 function ensureCh(){if(ch)return;ch=sb.channel('nl-sync').on('postgres_changes',{event:'*',schema:'public',table:'docs'},function(p){var r=p.eventType==='DELETE'?p.old:p.new;if(!r)return;(H.docs[r.coll]||[]).forEach(function(f){f(p)})}).on('postgres_changes',{event:'*',schema:'public',table:'private_docs'},function(p){var r=p.eventType==='DELETE'?p.old:p.new;if(!r||(r.owner&&r.owner!==uid))return;H.priv.forEach(function(f){f(p)})}).subscribe()}
