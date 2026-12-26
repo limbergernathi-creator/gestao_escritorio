@@ -24,6 +24,26 @@ const obqH=h=>({h});
 const obqN=(k,l,d,u)=>({k,l,d,u});
 const OBQ_AREIA={k:'tipo',l:'Tipo de areia',t:'sel',s:1,o:['Fina','Média','Grossa'],d:'Média'};
 const OBQ_TRACO=(c,cal,a)=>[obqH('Traço da argamassa (partes em volume)'),obqN('tcim','Cimento',c,'partes'),obqN('tcal','Cal',cal,'partes'),obqN('tare','Areia',a,'partes'),OBQ_AREIA];
+/* reboco das paredes e reboco da laje/teto compartilham campos e conta,
+   mas são tipos separados: o da laje não tem chapisco externo (pedido
+   em 26/12/2026), o das paredes continua com chapisco externo. O das
+   paredes ganhou área de teto (pedido em 26/12/2026): o reboco da laje
+   calcula junto com o das paredes internas, mesmo traço, sem memorial
+   separado na etapa. Área única de orçamento antigo saiu da tela e
+   migra na abertura, sem perder o número. */
+const obqRebocoIn=semChapExt=>(semChapExt
+ ?[obqN('aint','Área interna (paredes ou teto)',0,'m²'),obqN('aext','Área externa',0,'m²')]
+ :[obqN('aint','Área interna (paredes)',0,'m²'),obqN('aext','Área externa',0,'m²'),obqN('ateto','Área de teto',0,'m²')]).concat([
+  obqH('Reboco'),obqN('ere','Espessura',1.5,'cm'),obqN('mre','Margem',5,'%'),
+  obqN('ic','Interno: cimento',1,'partes'),obqN('ical','Interno: cal',2,'partes'),obqN('ia','Interno: areia',9,'partes'),{k:'it',l:'Interno: tipo de areia',t:'sel',s:1,o:['Fina','Média','Grossa'],d:'Média'},
+  obqN('ec','Externo: cimento',1,'partes'),obqN('ecal','Externo: cal',1,'partes'),obqN('ea','Externo: areia',6,'partes'),{k:'et',l:'Externo: tipo de areia',t:'sel',s:1,o:['Fina','Média','Grossa'],d:'Fina'},
+  obqH('Chapisco externo'),obqN('chap','Usar chapisco (1 = sim, 0 = não)',1,'un'),obqN('ech','Espessura',0.5,'cm'),obqN('cc','Cimento',1,'partes'),obqN('ca','Areia grossa',3,'partes'),
+  obqH('Massa finaliza'),obqN('mcons','Rendimento por demão',1.5,'m²/kg'),obqN('mdem','Demãos',2,'un'),obqN('memb','Saco',15,'kg'),obqN('mmarg','Margem',5,'%')])
+ .filter(f=>!semChapExt||!(f.h==='Chapisco externo'||['chap','ech','cc','ca'].includes(f.k)));
+const obqRebocoOut=[{k:'cim',l:'Cimento (sacos 50 kg)',u:'un'},{k:'cal',l:'Cal (sacos 20 kg)',u:'un'},{k:'afina',l:'Areia fina',u:'m³'},{k:'amedia',l:'Areia média',u:'m³'},{k:'agrossa',l:'Areia grossa',u:'m³'},{k:'massa',l:'Massa finaliza (baldes)',u:'un'}];
+function obqRebocoCalc(i,comChapExt){const ai=(i.aint>0?i.aint:0)+(i.ateto>0?i.ateto:0),ae=i.aext>0?i.aext:(ai>0?0:(i.area||0)),v=(a)=>obqMg(a*i.ere/100,i.mre);
+  const r=obqSum(obqBet(v(ai),i.ic,i.ical,i.ia,i.it),obqBet(v(ae),i.ec,i.ecal,i.ea,i.et),comChapExt&&i.chap>0?obqBet(obqMg(ae*i.ech/100,i.mre),i.cc,0,i.ca,'Grossa'):{});
+  delete r.bet;const am=ai+ae;r.massa=(i.mcons>0&&i.mdem>0&&i.memb>0)?obqMg(am*i.mdem/i.mcons,i.mmarg)/i.memb:0;return r}
 const OBQ_BT={
 viga:{n:'Viga / baldrame',nota:'Planilha: concreto = comprimento x largura x altura. Barras = comprimento x nº de barras / 12 m, com margem de 5%. Estribos = comprimento / espaçamento (15 cm), com 5%. Formas = área das 2 faces / área da tábua (0,15 x 5,40 m), com 5%. Impermeabilização = (2 faces + topo) x 0,5 kg/m², com 5%, dividido pelo balde de 18 kg.',
  in:[obqH('Geometria'),obqN('comp','Comprimento total',0,'m'),obqN('larg','Largura',15,'cm'),obqN('alt','Altura',30,'cm'),
@@ -48,21 +68,14 @@ argamassa:{n:'Argamassa por betonada (contrapiso, assentamento…)',nota:'Planil
  in:[obqN('area','Área',0,'m²'),obqN('esp','Espessura (se usar área x espessura)',5,'cm'),obqN('rend','Ou rendimento (substitui a espessura)',0,'m³/m²'),obqN('vol','Ou volume direto',0,'m³'),obqN('marg','Margem',5,'%')].concat(OBQ_TRACO(1,0,6)),
  out:[{k:'vol',l:'Volume com margem',u:'m³',info:1},{k:'bet',l:'Nº de betonadas',u:'un',info:1},{k:'cim',l:'Cimento (sacos 50 kg)',u:'un'},{k:'cal',l:'Cal (sacos 20 kg)',u:'un'},{k:'afina',l:'Areia fina',u:'m³'},{k:'amedia',l:'Areia média',u:'m³'},{k:'agrossa',l:'Areia grossa',u:'m³'}],
  calc:i=>{const v0=i.vol>0?i.vol:(i.rend>0?i.area*i.rend:i.area*i.esp/100),v=obqMg(v0,i.marg);return Object.assign({vol:v},obqBet(v,i.tcim,i.tcal,i.tare,i.tipo))}},
-reboco:{n:'Chapisco, reboco e massa finaliza',nota:'Nas paredes, área interna e externa puxam as faces internas e externas líquidas do cadastro de paredes da alvenaria, sem cadastrar de novo; no teto, vale o cadastro próprio da laje. Planilha: reboco de 1,5 cm com margem de 5%, traço interno 1:2:9 (areia média) e externo 1:1:6 (areia fina), por betonada na regra da engenheira: parte de cimento = saco de 50 kg, parte de cal = saco de 20 kg, parte de areia = balde de 18 L. Chapisco externo de 0,5 cm, traço 1:3 com areia grossa, margem de 5%. Massa finaliza: o 1,5 da planilha é rendimento em m² por kg por demão (fabricante: 1,5 a 2,3 m²/kg/demão), então kg = área x demãos / rendimento, com 5%, dividido pelo saco de 15 kg. A planilha dividia área por (1,5 x demãos) e subestimava em 4x.',
- in:[obqN('aint','Área interna (paredes ou teto)',0,'m²'),obqN('aext','Área externa',0,'m²'),obqN('area','Área única (orçamentos antigos, se as de cima estiverem zeradas)',0,'m²'),
-  obqH('Reboco'),obqN('ere','Espessura',1.5,'cm'),obqN('mre','Margem',5,'%'),
-  obqN('ic','Interno: cimento',1,'partes'),obqN('ical','Interno: cal',2,'partes'),obqN('ia','Interno: areia',9,'partes'),{k:'it',l:'Interno: tipo de areia',t:'sel',s:1,o:['Fina','Média','Grossa'],d:'Média'},
-  obqN('ec','Externo: cimento',1,'partes'),obqN('ecal','Externo: cal',1,'partes'),obqN('ea','Externo: areia',6,'partes'),{k:'et',l:'Externo: tipo de areia',t:'sel',s:1,o:['Fina','Média','Grossa'],d:'Fina'},
-  obqH('Chapisco externo'),obqN('chap','Usar chapisco (1 = sim, 0 = não)',1,'un'),obqN('ech','Espessura',0.5,'cm'),obqN('cc','Cimento',1,'partes'),obqN('ca','Areia grossa',3,'partes'),
-  obqH('Massa finaliza'),obqN('mcons','Rendimento por demão',1.5,'m²/kg'),obqN('mdem','Demãos',2,'un'),obqN('memb','Saco',15,'kg'),obqN('mmarg','Margem',5,'%')],
- out:[{k:'cim',l:'Cimento (sacos 50 kg)',u:'un'},{k:'cal',l:'Cal (sacos 20 kg)',u:'un'},{k:'afina',l:'Areia fina',u:'m³'},{k:'amedia',l:'Areia média',u:'m³'},{k:'agrossa',l:'Areia grossa',u:'m³'},{k:'massa',l:'Massa finaliza (baldes)',u:'un'}],
- calc:i=>{const ai=i.aint>0?i.aint:0,ae=i.aext>0?i.aext:(ai>0?0:i.area),v=(a)=>obqMg(a*i.ere/100,i.mre);
-  const r=obqSum(obqBet(v(ai),i.ic,i.ical,i.ia,i.it),obqBet(v(ae),i.ec,i.ecal,i.ea,i.et),i.chap>0?obqBet(obqMg(ae*i.ech/100,i.mre),i.cc,0,i.ca,'Grossa'):{});
-  delete r.bet;const am=ai+ae;r.massa=(i.mcons>0&&i.mdem>0&&i.memb>0)?obqMg(am*i.mdem/i.mcons,i.mmarg)/i.memb:0;return r}},
-graute:{n:'Graute (pontos, viga cinta e vergas)',nota:'Planilha: volume = comprimento total dos furos x área do furo, com margem de 5%, somando pontos, viga cinta e vergas/contravergas no mesmo cálculo. Pontos: furo de 10 x 10 cm. Viga cinta e vergas: furo de canaleta de 9 x 16 cm, comprimento da cinta igual ao das canaletas e o das vergas igual ao da treliça H6. Betonada única de 0,2835 m³ nos dois: cimento 1 saco, água 2 baldes, areia 6 baldes, brita 0 5,75 baldes. A planilha usava areia/brita x 0,036 só nos pontos (betonada 0,495), o que baixava o cimento dos pontos de 176 para 101 kg/m³; unificado no balde de 18 L. Cimento 1 parte = 1 saco. Barras = comprimento total / 12 m, com margem de 5%. Pontos de graute cadastrados na alvenaria (quantidade x altura) alimentam o comprimento dos furos e o das barras, com transpasse de 0,80 m por ponto, igual à planilha. Viga cinta puxa a soma dos comprimentos das paredes e vergas/contravergas puxam a treliça H6 dos vãos.',
+reboco:{n:'Chapisco, reboco e massa finaliza',nota:'Nas paredes, área interna e externa puxam as faces internas e externas líquidas do cadastro de paredes da alvenaria, sem cadastrar de novo. A área de teto puxa do cadastro de áreas do teto e o reboco da laje calcula junto com o das paredes internas, mesmo traço interno, espessura e margem, num resultado só de cimento, cal, areia e massa finaliza. Chapisco externo só nas paredes externas. Planilha: reboco de 1,5 cm com margem de 5%, traço interno 1:2:9 (areia média) e externo 1:1:6 (areia fina), por betonada na regra da engenheira: parte de cimento = saco de 50 kg, parte de cal = saco de 20 kg, parte de areia = balde de 18 L. Chapisco externo de 0,5 cm, traço 1:3 com areia grossa, margem de 5%. Massa finaliza: o 1,5 da planilha é rendimento em m² por kg por demão (fabricante: 1,5 a 2,3 m²/kg/demão), então kg = área x demãos / rendimento, com 5%, dividido pelo saco de 15 kg. A planilha dividia área por (1,5 x demãos) e subestimava em 4x.',
+ in:obqRebocoIn(false),out:obqRebocoOut,calc:i=>obqRebocoCalc(i,true)},
+reboco_laje:{n:'Reboco e massa finaliza',nota:'Reboco do teto/laje, sem chapisco externo. A área interna vem do cadastro próprio da laje (áreas do teto). Planilha: reboco de 1,5 cm com margem de 5%, traço interno 1:2:9 (areia média) e externo 1:1:6 (areia fina), por betonada na regra da engenheira: parte de cimento = saco de 50 kg, parte de cal = saco de 20 kg, parte de areia = balde de 18 L. Massa finaliza: o 1,5 da planilha é rendimento em m² por kg por demão (fabricante: 1,5 a 2,3 m²/kg/demão), então kg = área x demãos / rendimento, com 5%, dividido pelo saco de 15 kg. A planilha dividia área por (1,5 x demãos) e subestimava em 4x.',
+ in:obqRebocoIn(true),out:obqRebocoOut,calc:i=>obqRebocoCalc(i,false)},
+graute:{n:'Graute (pontos, viga cinta e vergas)',nota:'Planilha: volume = comprimento total dos furos x área do furo, com margem de 5%, somando pontos, viga cinta e vergas/contravergas no mesmo cálculo. Pontos: furo de 10 x 10 cm. Viga cinta e vergas: furo de canaleta de 9 x 16 cm, comprimento da cinta igual ao das canaletas e o das vergas igual ao da treliça H6. Betonada única de 0,2835 m³ nos dois: cimento 1 saco, água 2 baldes, areia 6 baldes, brita 0 5,75 baldes. A planilha usava areia/brita x 0,036 só nos pontos (betonada 0,495), o que baixava o cimento dos pontos de 176 para 101 kg/m³; unificado no balde de 18 L. Cimento 1 parte = 1 saco. Barras = comprimento total / 12 m, com margem de 5%. Pontos de graute cadastrados na alvenaria alimentam os furos (quantidade x altura) e as barras (quantidade x altura mais transpasse), com o transpasse linha a linha no cadastro, padrão 0,80 m por ponto igual à planilha; o campo transpasse daqui é o padrão da linha nova e de ponto antigo sem transpasse na linha. Viga cinta puxa a soma dos comprimentos das paredes e vergas/contravergas puxam a treliça H6 dos vãos.',
  in:[{k:'var',l:'Tipo',t:'sel',s:1,o:['Pontos','Viga cinta / vergas'],d:'Pontos'},obqN('compf','Comprimento total dos furos',0,'m'),obqN('furos','Ou nº de furos',0,'un'),obqN('alt','Altura de cada furo',2.9,'m'),obqN('afuro','Área do furo dos pontos (10 x 10)',100,'cm²'),obqN('compcinta','Comprimento da viga cinta',0,'m'),obqN('compverga','Comprimento de vergas e contravergas',0,'m'),obqN('afurocinta','Área do furo da canaleta (9 x 16)',144,'cm²'),obqN('marg','Margem',5,'%'),
   obqH('Traço'),obqN('tcim','Cimento',1,'partes'),obqN('tagua','Água',2,'partes'),obqN('tare','Areia média',6,'partes'),obqN('tbrita','Brita 0',5.75,'partes'),
-  obqH('Armadura'),obqN('compb','Comprimento total das barras (com transpasse)',0,'m'),obqN('transp','Transpasse por ponto de graute',0.8,'m'),obqN('nb','Ou nº de barras',0,'un'),obqN('nbl','Comprimento de cada barra',3,'m'),obqN('bar','Comprimento da barra comercial',12,'m'),obqN('maco','Margem do aço',5,'%')],
+  obqH('Armadura'),obqN('compb','Comprimento total das barras (com transpasse)',0,'m'),obqN('transp','Transpasse padrão por ponto (linha nova)',0.8,'m'),obqN('nb','Ou nº de barras',0,'un'),obqN('nbl','Comprimento de cada barra',3,'m'),obqN('bar','Comprimento da barra comercial',12,'m'),obqN('maco','Margem do aço',5,'%')],
  out:[{k:'vol',l:'Volume com margem',u:'m³',info:1},{k:'bet',l:'Nº de betonadas',u:'un',info:1},{k:'cim',l:'Cimento (sacos 50 kg)',u:'un'},{k:'amedia',l:'Areia média',u:'m³'},{k:'brita0',l:'Brita 0',u:'m³'},{k:'barras',l:'Barras de aço',u:'un'}],
  calc:i=>{const comp=i.compf>0?i.compf:i.furos*i.alt,v=obqMg((comp*i.afuro+(i.compcinta+i.compverga)*i.afurocinta)/10000,i.marg),va=0.018,tot=0.036*i.tcim+0.018*i.tagua+va*(i.tare+i.tbrita),n=tot>0?v/tot:0,cb=i.compb>0?i.compb:i.nb*i.nbl;
   return {vol:v,bet:n,cim:i.tcim*n,amedia:va*i.tare*n,brita0:va*i.tbrita*n,barras:obqMg(obqD(cb,i.bar),i.maco)}}},
@@ -146,7 +159,7 @@ formas_calc:{n:'Formas de madeira (área)',nota:'Área de forma = comprimento x 
    mantém o campo de perda junto dos dados do cálculo, sem seção no final. */
 const OBQ_OUT_COM_MARGEM={viga:['barras','estribos','formas','imp'],estaca:['conc','barras','estribos'],
  radier:['brita','espelho'],argamassa:['cim','cal','afina','amedia','agrossa'],
- reboco:['cim','cal','afina','amedia','agrossa','massa'],graute:['cim','amedia','brita0','barras'],
+ reboco:['cim','cal','afina','amedia','agrossa','massa'],reboco_laje:['cim','cal','afina','amedia','agrossa','massa'],graute:['cim','amedia','brita0','barras'],
  alv_est:['cim','amedia','amarr'],pedra:['pedras'],aco_muro:['barras'],imp_muro:['un'],imp_fiadas:['un'],
  concreto:['conc'],telhado:['telha'],prod:['un'],areaq:['qtd'],
  conc3d:['conc'],malha:['paineis'],barra_aco:['barras'],trelica:['un'],agregado:['qtd'],formas_calc:['tabuas']};
@@ -168,10 +181,8 @@ const OBQ_TPL=[
  it:[['Blocos estruturais 14x19x39','m²','','Orçamento fornecedor','al_est','bloco'],['Blocos canaleta','m','','Orçamento fornecedor','al_est','canaleta'],['Cimento','un','','Memorial Alvenaria','al_est','cim'],['Areia média','m³','','Memorial Alvenaria','al_est','amedia'],['Treliça H6','un','','Memorial Alvenaria','al_est','tH6'],['Treliça H8','un','','Memorial Alvenaria','al_est','tH8'],['Impermeabilizante Sikatop 100','un','','Memorial Alvenaria','al_est','imp'],['Escoras de vergas (tábua 5,40 m)','un','','Memorial Alvenaria','al_est','escoras'],['Aço barra 10 mm','un','','Memorial Alvenaria','al_est','amarr']]},
 {et:'estr',id:'e32',n:'Graute',bl:[{id:'gr',tp:'graute',n:'Graute'}],
  it:[['Cimento','un','','Memorial Alvenaria','gr','cim'],['Areia média','m³','','Memorial Alvenaria','gr','amedia'],['Brita 0','m³','','Memorial Alvenaria','gr','brita0'],['Aço barra 10 mm','un','','Memorial Alvenaria','gr','barras']]},
-{et:'estr',id:'e33',n:'Chapisco / reboco das paredes',bl:[{id:'rb',tp:'reboco',n:'Chapisco e reboco das paredes'}],
+{et:'estr',id:'e33',n:'Chapisco / reboco das paredes e teto',bl:[{id:'rb',tp:'reboco',n:'Chapisco e reboco das paredes e teto'}],
  it:[['Cimento','un','','Memorial Alvenaria','rb','cim'],['Cal','un','','Memorial Alvenaria','rb','cal'],['Areia fina','m³','','Memorial Alvenaria','rb','afina'],['Areia média','m³','','Memorial Alvenaria','rb','amedia'],['Areia grossa','m³','','Memorial Alvenaria','rb','agrossa'],['Massa finaliza','un','','Memorial Alvenaria','rb','massa'],['Aditivo impermeabilizante Sika-1 18 kg','un','','Memorial Alvenaria']]},
-{et:'estr',id:'e34',n:'Chapisco / reboco da laje',bl:[{id:'rb_laje',tp:'reboco',n:'Reboco e massa do teto',i:{chap:0,ec:1,ecal:2,ea:9,et:'Fina'}}],
- it:[['Cimento','un','','Memorial Laje','rb_laje','cim'],['Cal','un','','Memorial Laje','rb_laje','cal'],['Areia média','m³','','Memorial Laje','rb_laje','amedia'],['Massa finaliza','un','','Memorial Laje','rb_laje','massa']]},
 {et:'estr',id:'e35',n:'Laje',bl:[{id:'lj',tp:'laje',n:'Laje'}],
  it:[['Laje de vigotas','un',1,'Projeto/Fornecedor'],['Concreto fck20','m³','','Memorial Laje','lj','conc'],['Malha 15x15 Ø4,2','un','','Memorial Laje','lj','malha'],['Bomba lança','un',1,'Projeto/Fornecedor']]},
 {et:'cob',id:'c41',n:'Cobertura',bl:[{id:'cb',tp:'telhado',n:'Telhado'}],
@@ -210,6 +221,13 @@ function obqBlk(b){const R={};Object.values(b.bl||{}).forEach(k=>{const d=OBQ_BT
    memorial com esse nome e tipo prod vira imp_fiadas, com rendimento
    do Sikatop 100 em kg/m². Pintura de verdade não é tocada. */
 function obqEhImpFiadas(tp,nome){return tp==='prod'&&/primeiras_fiadas/.test(obqSlug(nome))}
+/* memorial da laje/teto é o reboco sem chapisco externo; o das paredes
+   continua tp reboco, com chapisco. Identificação igual à que o
+   cadastro já usava pra laje: tid rb_laje ou nome com teto/laje */
+/* nome com teto/laje E sem parede: 'paredes e teto' é o memorial junto */
+const obqNomeLaje=nome=>{const n=String(nome||'').toLowerCase();return /teto|laje/.test(n)&&!/parede/.test(n)};
+function obqEhRebocoLaje(tp,tid,nome){return tp==='reboco'&&(tid==='rb_laje'||obqNomeLaje(nome))}
+function obqSemChapExt(i){const o=Object.assign({},i||{});delete o.chap;delete o.ech;delete o.cc;delete o.ca;return o}
 function obqImpFiadasI(i,alvI,comp,area){const o=i||{},a=alvI||{};
  return {comp:comp||0,
   altbloco:Number(o.altbloco)>0?Number(o.altbloco):(Number(a.impaltbloco)>0?Number(a.impaltbloco):14),
@@ -233,7 +251,10 @@ function obqPad(){db.cfg=db.cfg||{};const p=db.cfg.obqPadrao;
  /* nome pedido em 26/12/2026: só troca quem ainda tem o nome antigo exato,
     sem sobrescrever renomeação manual dela no padrão */
  db.cfg.obqPadrao.grupos.forEach(g=>{(g.bl||[]).forEach(k=>{if(k.n==='Baldrame e viga da contenção')k.n='Baldrame da contenção';
-  if(obqEhImpFiadas(k.tp,k.n)){k.tp='imp_fiadas';k.i=obqImpFiadasI(k.i,null,0,(Number(k.i&&k.i.area)||0)+(Number(k.i&&k.i.extra)||0))}});
+  if(obqEhImpFiadas(k.tp,k.n)){k.tp='imp_fiadas';k.i=obqImpFiadasI(k.i,null,0,(Number(k.i&&k.i.area)||0)+(Number(k.i&&k.i.extra)||0))}
+  /* reboco da laje sem chapisco externo, também no padrão salvo;
+     o reboco das paredes não é tocado */
+  if(obqEhRebocoLaje(k.tp,k.id,k.n)){k.tp='reboco_laje';k.i=obqSemChapExt(k.i)}});
   /* treliça em unidade comercial de 6 m, também no padrão salvo */
   (g.it||[]).forEach(x=>{if((x.out==='tH6'||x.out==='tH8')&&x.und==='m'){x.und='un';
    if(Number(x.qtd)>0)x.qtd=Math.round(Number(x.qtd)/6*10000)/10000}})});
@@ -247,6 +268,44 @@ function obqPad(){db.cfg=db.cfg||{};const p=db.cfg.obqPadrao;
     como cálculo personalizado da etapa dela, sem voltar pro padrão. */
  if(!P.florFora26){P.florFora26=1;P.grupos.forEach(g=>{g.bl=(g.bl||[]).filter(k=>k.id!=='al_flor');
   g.it=(g.it||[]).filter(x=>x.bk!=='al_flor'&&x.tid!=='e31:9')})}
+ /* impermeabilizante das primeiras fiadas só dentro da alvenaria
+    (pedido em 26/12/2026): no padrão salvo, memorial separado na
+    mesma subetapa da alvenaria sai uma vez e o item dele religa no
+    resultado imp da alvenaria, sem duplicar item. O modelo em
+    Adicionar cálculo continua, pra outra etapa. */
+ if(!P.impSoAlv26){P.impSoAlv26=1;P.grupos.forEach(g=>{
+  const alv=(g.bl||[]).find(k=>k.tp==='alv_est');if(!alv)return;
+  const imps=(g.bl||[]).filter(k=>k.tp==='imp_fiadas');if(!imps.length)return;
+  g.bl=g.bl.filter(k=>k.tp!=='imp_fiadas');g.it=g.it||[];
+  imps.forEach(k=>g.it.forEach(x=>{if(x.bk!==k.id)return;
+   if(x.out==='un'){x.bk=alv.id;x.out='imp'}else{x.bk='';x.out=''}}));
+  const cands=g.it.filter(x=>x.bk===alv.id&&x.out==='imp');
+  if(cands.length>1){const keep=cands[0];
+   g.it=g.it.filter(x=>!(x.bk===alv.id&&x.out==='imp'&&x!==keep))}})}
+ /* reboco da laje junto com o das paredes (pedido em 26/12/2026):
+    no padrão salvo, a subetapa Chapisco/reboco da laje sai uma vez,
+    a área do teto entra no reboco das paredes e item duplicado não
+    fica. Orçamento novo já nasce sem a pílula separada. */
+ if(!P.rebocoTeto26){P.rebocoTeto26=1;
+  P.grupos.forEach(g=>(g.bl||[]).forEach(k=>obqMigraAreaUnica(null,k)));
+  const gP=P.grupos.find(g=>(g.bl||[]).some(k=>k.tp==='reboco'&&k.id==='rb'))
+   ||P.grupos.find(g=>(g.bl||[]).some(k=>k.tp==='reboco'&&!obqNomeLaje(k.n)));
+  const rb=gP&&(gP.bl||[]).find(k=>k.tp==='reboco'&&!obqNomeLaje(k.n));
+  if(gP&&rb){P.grupos.filter(g=>g!==gP&&g.et===gP.et
+    &&(g.bl||[]).some(k=>k.tp==='reboco_laje'||obqEhRebocoLaje(k.tp,k.id,k.n)))
+   .forEach(g=>{const lajes=(g.bl||[]).filter(k=>k.tp==='reboco_laje'
+     ||obqEhRebocoLaje(k.tp,k.id,k.n));
+    lajes.forEach(laje=>{rb.i=rb.i||{};
+     rb.i.ateto=Math.round(((Number(rb.i.ateto)||0)
+      +(Number(laje.i&&laje.i.aint)||0)+(Number(laje.i&&laje.i.aext)||0))*10000)/10000;
+     g.it=(g.it||[]).filter(x=>x.bk!==laje.id)});
+    g.bl=(g.bl||[]).filter(k=>!lajes.includes(k));
+    (g.bl||[]).forEach(k=>{if(!gP.bl.some(z=>z.id===k.id))gP.bl.push(k)});
+    (g.it||[]).forEach(x=>{if(!gP.it.some(z=>z.tid===x.tid&&z.bk===x.bk&&z.out===x.out))gP.it.push(x)});
+    g.bl=[];g.it=[]});
+   P.grupos=P.grupos.filter(g=>g===gP||(g.bl||[]).length||(g.it||[]).length);
+   if(gP.n==='Chapisco / reboco das paredes')gP.n='Chapisco / reboco das paredes e teto';
+   if(rb.n==='Chapisco e reboco das paredes')rb.n='Chapisco e reboco das paredes e teto'}}
  if(!P.muro26d){P.muro26d=1;const g=P.grupos.find(x=>x.id==='p12');
   if(g){g.bl=g.bl||[];g.it=g.it||[];
    const bl=(id,tp,n)=>{if(!g.bl.some(k=>k.id===id||k.tp===tp))g.bl.push({id,tp,n,i:{}})};
@@ -313,7 +372,7 @@ function obqEnsure(b){if(!Array.isArray(b.it)){const m=obqMk();b.gp=m.gp;b.bl=m.
  b.gp.forEach(g=>{const key='gp:'+g.id,html=b.nt[key];if(html==null)return;delete b.nt[key];
   if(!String(html).replace(/<[^>]*>/g,'').trim())return;
   b.nt[g.et]=(b.nt[g.et]||'')+'<p><b>'+esc(g.nome)+'</b></p>'+html});
- obqMigraEstacas(b);obqMigraMuro(b);obqMigraNovos(b);obqMigraContrapiso(b);obqMigraAlvenaria(b);obqImportaParedes(b);obqMigraFloreira(b);obqMigraImpFiadas(b);obqMigraTrelica(b)}
+ obqMigraEstacas(b);obqMigraMuro(b);obqMigraNovos(b);obqMigraContrapiso(b);obqMigraAlvenaria(b);obqImportaParedes(b);obqMigraFloreira(b);obqMigraImpFiadas(b);obqMigraImpSoAlvenaria(b);obqMigraTrelica(b);obqMigraRebocoLaje(b);obqMigraRebocoTeto(b);obqMigraTranspGraute(b)}
 /* muro de contenção: pedra grês e aço longitudinal são memoriais separados.
    Orçamento antigo tinha os dois juntos no memorial da pedra, com o nº de
    barras digitado: aqui nasce o memorial do aço com os mesmos dados (barras
@@ -476,6 +535,55 @@ function obqMigraImpFiadas(b){if(!b||!b.bl)return;
   if(!(areaAntiga>0)&&derivada>0)k.i.area=Math.round(derivada*100)/100;
   obqCadG(k,'comp',1).manual=0;
   obqCadG(k,'area',1).manual=(D&&D.temParedes&&areaAntiga>0&&Math.abs(areaAntiga-derivada)>0.055)?1:0})}
+/* impermeabilizante só dentro da alvenaria (pedido em 26/12/2026):
+   tinha pílula separada das primeiras fiadas e a mesma seção dentro
+   do memorial Alvenaria estrutural, os dois com 8,30 caixas de
+   Sikatop 100. O memorial separado sai uma vez quando está na mesma
+   etapa de uma alvenaria; o item ligado religa no resultado imp da
+   alvenaria, com preço, fornecedor e quantidade editada intactos.
+   Se já existiam dois itens de Sikatop ligados (um de cada memorial,
+   somando 2x na lista), fica um só, o que tem preço/fornecedor, e o
+   outro sai. Se o item separado não estava na lista, só o memorial
+   sai e o total não muda. Se a área do memorial separado não fecha
+   com a seção da alvenaria, a área dele vira ajuste manual visível
+   na alvenaria, pra quantidade não mudar em silêncio. Em etapa sem
+   alvenaria (lavanderia, floreira) o cálculo personalizado fica, e
+   o modelo em Adicionar cálculo continua existindo. */
+function obqMigraImpSoAlvenaria(b){if(!b||!b.bl||!Array.isArray(b.it)||!Array.isArray(b.gp))return;
+ b.mig26c=b.mig26c||{};if(b.mig26c.impSoAlv26)return;b.mig26c.impSoAlv26=1;
+ const gpEt={};b.gp.forEach(g=>gpEt[g.id]=g.et);
+ const alvs=Object.values(b.bl).filter(k=>k.tp==='alv_est');
+ if(!alvs.length)return;
+ Object.values(b.bl).filter(k=>k.tp==='imp_fiadas').forEach(k=>{
+  const alv=alvs.find(z=>z.gp===k.gp)||alvs.find(z=>gpEt[z.gp]&&gpEt[z.gp]===gpEt[k.gp]);
+  if(!alv)return;
+  try{const effImp=obqCadEff(b,k,obqInp(OBQ_BT.imp_fiadas,k.i)),
+    calcImp=OBQ_BT.imp_fiadas.calc(effImp),
+    calcAlv=OBQ_BT.alv_est.calc(obqCadEff(b,alv,obqInp(OBQ_BT.alv_est,alv.i)));
+   if(calcImp.un>0&&Math.abs(calcImp.un-calcAlv.imp)>0.005){
+    alv.i=alv.i||{};
+    alv.i.rimp=effImp.rend>0?effImp.rend:2;
+    alv.i.eimp=effImp.emb>0?effImp.emb:18;
+    alv.i.aimp=Math.round(calcImp.area*(1+(effImp.marg||0)/100)*10000)/10000;
+    obqCadG(alv,'aimp',1).manual=1;
+    if(!(Number(alv.i.impmolhadas)>0)&&effImp.molhadas>0)alv.i.impmolhadas=effImp.molhadas}}catch(e){}
+  b.it.filter(it=>it.bk===k.id).forEach(it=>{
+   if(it.out==='un'){it.bk=alv.id;it.out='imp';it.gp=alv.gp}
+   else{let v=0;
+    try{v=Number(OBQ_BT.imp_fiadas.calc(obqCadEff(b,k,obqInp(OBQ_BT.imp_fiadas,k.i)))[it.out])||0}catch(e){}
+    if(it.qtd===''||it.qtd==null)
+     it.qtd=Math.round(v*(1+(Number(it.perda)||0)/100)*10000)/10000;
+    it.perda=0;it.bk='';it.out=''}});
+  const cands=b.it.filter(it=>it.bk===alv.id&&it.out==='imp');
+  if(cands.length>1){
+   const score=it=>((it.preco!==''&&it.preco!=null&&Number(it.preco)>0)?4:0)
+    +(it.forn?2:0)+((it.qtd!==''&&it.qtd!=null)?1:0);
+   const keep=cands.slice().sort((a,c)=>score(c)-score(a))[0];
+   cands.forEach(it=>{if(it===keep)return;
+    if((keep.preco===''||keep.preco==null)&&it.preco!==''&&it.preco!=null)keep.preco=it.preco;
+    if(!keep.forn&&it.forn)keep.forn=it.forn});
+   b.it=b.it.filter(it=>!(it.bk===alv.id&&it.out==='imp'&&it!==keep))}
+  delete b.bl[k.id]})}
 /* treliça em unidade comercial (pedido em 26/12/2026): item de treliça
    H6/H8 da alvenaria que estava em metros vira unidade de 6 m uma vez.
    Quantidade calculada passa a ser metragem / 6 no memorial, com a
@@ -491,6 +599,140 @@ function obqMigraTrelica(b){if(!b||!b.bl||!Array.isArray(b.it))return;
    it.und='un';
    if(it.qtd!==''&&it.qtd!=null&&Number(it.qtd)>0)
     it.qtd=Math.round(Number(it.qtd)/6*10000)/10000}})}
+/* chapisco externo fora do reboco da laje (pedido em 26/12/2026): o
+   memorial da laje/teto vira o tipo reboco_laje, sem a seção nem os
+   campos do chapisco externo, e o reboco das paredes continua com
+   chapisco. No orçamento dela a área externa da laje é 0, então o
+   chapisco não somava nada em cimento nem areia grossa e o resultado
+   fica igual. Se em outro orçamento o chapisco somava em item ligado
+   sem quantidade editada na lista, a diferença não some em silêncio:
+   vira item manual visível, com a mesma descrição, preço e fornecedor
+   do item ligado e a observação do que é, pra ela excluir se quiser.
+   Item com quantidade editada na lista não muda, então nada é criado
+   pra ele. Reabrir não repete: o tipo já é reboco_laje. */
+function obqMigraRebocoLaje(b){if(!b||!b.bl)return;
+ Object.values(b.bl).filter(k=>obqEhRebocoLaje(k.tp,k.tid,k.nome)).forEach(k=>{
+  const eff=obqCadEff(b,k,obqInp(OBQ_BT.reboco,k.i));
+  const antes=OBQ_BT.reboco.calc(eff),depois=OBQ_BT.reboco_laje.calc(eff);
+  ['cim','agrossa'].forEach(out=>{
+   const dif=(Number(antes[out])||0)-(Number(depois[out])||0);
+   if(!(dif>1e-9)||!Array.isArray(b.it))return;
+   const pos=b.it.findIndex(it=>it.bk===k.id&&it.out===out);
+   if(pos<0)return;
+   const lig=b.it[pos];
+   if(lig.qtd!==''&&lig.qtd!=null)return;
+   b.it.splice(pos+1,0,{id:uid(),tid:'',gp:k.gp,desc:lig.desc,und:lig.und,
+    qtd:Math.round(dif*(1+(Number(lig.perda)||0)/100)*10000)/10000,
+    fonte:lig.fonte||'',bk:'',out:'',preco:lig.preco,forn:lig.forn,
+    obs:(lig.obs?lig.obs+' · ':'')+'Chapisco externo da laje preservado ao tirar o cálculo (26/12/2026), exclui se não for mais',
+    perda:0})});
+  k.tp='reboco_laje';k.i=obqSemChapExt(k.i)})}
+/* área única de orçamento antigo saiu da tela (pedido em 26/12/2026):
+   ela só contava quando área interna e externa estavam zeradas, e
+   contava como externa (traço externo e chapisco). Nesse caso o valor
+   migra pra área externa como ajuste manual visível, total igual.
+   Com interna ou externa preenchida ela não entrava na conta, então
+   só sai o campo, sem mudar número. */
+function obqMigraAreaUnica(b,bl){if(!bl||(bl.tp!=='reboco'&&bl.tp!=='reboco_laje'))return;
+ bl.i=bl.i||{};const area=Number(bl.i.area)||0;
+ if(!(area>0)){delete bl.i.area;return}
+ let ai=(Number(bl.i.aint)||0)+(Number(bl.i.ateto)||0),ae=Number(bl.i.aext)||0;
+ if(b&&b.bl){try{const eff=obqCadEff(b,bl,obqInp(OBQ_BT[bl.tp],bl.i));
+  ai=(Number(eff.aint)||0)+(Number(eff.ateto)||0);ae=Number(eff.aext)||0}catch(e){}}
+ if(!(ai>0)&&!(ae>0)){bl.i.aext=area;obqCadG(bl,'aext',1).manual=1}
+ delete bl.i.area}
+/* reboco da laje junto com o das paredes (pedido em 26/12/2026): o
+   memorial separado Chapisco/reboco da laje sai da etapa uma vez, a
+   área do teto (cadastro linha a linha incluído) entra no campo Área
+   de teto do reboco das paredes e calcula no traço interno, somando
+   cimento, cal, areia média e massa finaliza num resultado só.
+   Chapisco externo continua só nas paredes externas. Item duplicado
+   dos dois memoriais vira um só ligado no resultado somado; quantidade
+   editada na lista que já era o valor calculado limpa e volta a
+   seguir o cálculo, e diferença de verdade vira item manual visível
+   de ajuste, pra total da etapa ficar igual à soma dos dois. O
+   modelo reboco da laje sem chapisco continua em Adicionar cálculo
+   pra uso avulso, e cálculo personalizado não é juntado. */
+function obqMigraRebocoTeto(b){if(!b||!b.bl||!Array.isArray(b.it)||!Array.isArray(b.gp))return;
+ Object.values(b.bl).forEach(k=>obqMigraAreaUnica(b,k));
+ b.mig26c=b.mig26c||{};if(b.mig26c.rebocoTeto26)return;b.mig26c.rebocoTeto26=1;
+ const gpEt={};b.gp.forEach(g=>gpEt[g.id]=g.et);
+ const paredes=Object.values(b.bl).find(k=>k.tp==='reboco'&&!k.custom&&k.tid==='rb')
+  ||Object.values(b.bl).find(k=>k.tp==='reboco'&&!k.custom&&!obqNomeLaje(k.nome));
+ if(!paredes)return;
+ const lajes=Object.values(b.bl).filter(k=>k!==paredes&&!k.custom
+  &&(k.tp==='reboco_laje'||obqEhRebocoLaje(k.tp,k.tid,k.nome))
+  &&gpEt[k.gp]&&gpEt[k.gp]===gpEt[paredes.gp]);
+ if(!lajes.length)return;
+ lajes.forEach(laje=>{
+  const effP=obqCadEff(b,paredes,obqInp(OBQ_BT.reboco,paredes.i));
+  const effL=obqCadEff(b,laje,obqInp(OBQ_BT.reboco_laje,laje.i));
+  const calcP=OBQ_BT.reboco.calc(effP),calcL=OBQ_BT.reboco_laje.calc(effL);
+  const areaTeto=(Number(effL.aint)>0?Number(effL.aint):0)
+   +(Number(effL.aext)>0?Number(effL.aext):0);
+  paredes.i=paredes.i||{};
+  const atetoEsperado=(Number(effP.ateto)||0)+areaTeto;
+  const gTeto=obqCadG(paredes,'ateto',1);gTeto.linhas=gTeto.linhas||[];
+  const linhasLaje=[...(obqCadG(laje,'aint').linhas||[]),
+   ...(obqCadG(laje,'aext').linhas||[])];
+  if(linhasLaje.length)
+   gTeto.linhas=gTeto.linhas.concat(JSON.parse(JSON.stringify(linhasLaje)));
+  paredes.i.ateto=Math.round(atetoEsperado*10000)/10000;
+  if(gTeto.linhas.length){
+   const defTeto=obqCadDefs(paredes).find(d=>d.k==='ateto');
+   const totLinhas=defTeto?obqCadTot(paredes,defTeto).tot:0;
+   gTeto.manual=Math.abs(totLinhas-atetoEsperado)>0.005?1:0}
+  const calcDepois=OBQ_BT.reboco.calc(
+   obqCadEff(b,paredes,obqInp(OBQ_BT.reboco,paredes.i)));
+  /* item ligado em resultado fora dos seis vira manual com o valor
+     que já estava valendo */
+  b.it.filter(it=>it.bk===laje.id
+   &&!['cim','cal','afina','amedia','agrossa','massa'].includes(it.out))
+   .forEach(it=>{if(it.qtd===''||it.qtd==null)
+     it.qtd=Math.round((Number(calcL[it.out])||0)
+      *(1+(Number(it.perda)||0)/100)*10000)/10000;
+    it.perda=0;it.bk='';it.out='';it.gp=paredes.gp});
+  ['cim','cal','afina','amedia','agrossa','massa'].forEach(out=>{
+   const cands=b.it.filter(it=>(it.bk===paredes.id||it.bk===laje.id)&&it.out===out);
+   if(!cands.length)return;
+   const qAntes=cands.reduce((a,it)=>a+((it.qtd===''||it.qtd==null)
+    ?(Number((it.bk===paredes.id?calcP:calcL)[out])||0)
+    :obqPNum(it.qtd))*(1+(Number(it.perda)||0)/100),0);
+   const calcCands=cands.filter(it=>it.qtd===''||it.qtd==null);
+   const ajuste=qAntes-(Number(calcDepois[out])||0);
+   if(!calcCands.length&&Math.abs(ajuste)>0.01){
+    /* só quantidade editada, diferente do cálculo: fica manual,
+       total exato, sem forçar pro cálculo somado */
+    cands.forEach(it=>{it.bk='';it.out='';it.gp=paredes.gp});return}
+   const score=it=>((it.gp===paredes.gp)?8:0)
+    +((it.preco!==''&&it.preco!=null&&Number(it.preco)>0)?4:0)
+    +(it.forn?2:0)+((it.qtd===''||it.qtd==null)?1:0);
+   const keep=cands.slice().sort((a,c)=>score(c)-score(a))[0];
+   cands.forEach(it=>{if(it===keep)return;
+    if((keep.preco===''||keep.preco==null)
+     &&it.preco!==''&&it.preco!=null)keep.preco=it.preco;
+    if(!keep.forn&&it.forn)keep.forn=it.forn});
+   keep.bk=paredes.id;keep.out=out;keep.gp=paredes.gp;keep.qtd='';keep.perda=0;
+   b.it=b.it.filter(it=>!(cands.includes(it)&&it!==keep));
+   if(Math.abs(ajuste)>0.01){
+    const pos=b.it.indexOf(keep);
+    b.it.splice(pos+1,0,{id:uid(),tid:'',gp:paredes.gp,desc:keep.desc,
+     und:keep.und,qtd:Math.round(ajuste*10000)/10000,fonte:keep.fonte||'',
+     bk:'',out:'',preco:keep.preco,forn:keep.forn,
+     obs:'Ajuste preservado ao juntar o reboco do teto no das paredes (26/12/2026), exclui se não for mais',
+     perda:0})}});
+  /* resto da subetapa da laje muda pra subetapa das paredes e a
+     subetapa vazia sai, sem pílula separada */
+  b.it.forEach(it=>{if(it.gp===laje.gp)it.gp=paredes.gp});
+  const gpLaje=laje.gp;delete b.bl[laje.id];
+  if(!Object.values(b.bl).some(k=>k.gp===gpLaje)
+   &&!b.it.some(it=>it.gp===gpLaje))
+   b.gp=b.gp.filter(g=>g.id!==gpLaje)});
+ const gpP=b.gp.find(g=>g.id===paredes.gp);
+ if(gpP&&gpP.nome==='Chapisco / reboco das paredes')
+  gpP.nome='Chapisco / reboco das paredes e teto';
+ if(paredes.nome==='Chapisco e reboco das paredes')
+  paredes.nome='Chapisco e reboco das paredes e teto'}
 function obqCompute(b){obqEnsure(b);const R=obqBlk(b),cod={},items=[],gU={},eU={},ent={};
 obqEts(b).forEach((et,ei)=>{const eid=et.id;b.gp.filter(g=>g.et===eid).forEach((g,gi)=>{cod[g.id]=(ei+1)+'.'+(gi+1);b.it.filter(x=>x.gp===g.id).forEach((it,ii)=>{cod[it.id]=(ei+1)+'.'+(gi+1)+'.'+(ii+1)})})});
 (db.forn||[]).forEach(f=>(f.pl||[]).forEach(e=>{const s=obqSlug(e.desc);if(s)(ent[s]=ent[s]||[]).push({f,x:obqEff(e)})}));(b.ofs||[]).forEach(e=>{const av=(b.avulsos||[]).find(a=>a.id===e.avId),s=obqSlug(e.desc);if(s&&av)(ent[s]=ent[s]||[]).push({f:{id:'av:'+av.id,nome:av.nome},x:obqEff(e)})});
@@ -708,6 +950,7 @@ const OBQ_MODELOS=[
  {k:'alv',grupo:'Modelos completos',n:'Alvenaria estrutural',tp:'alv_est',itens:[['Blocos estruturais 14x19x39','m²','bloco'],['Blocos canaleta','m','canaleta'],['Cimento','un','cim'],['Areia média','m³','amedia'],['Treliça H6','un','tH6'],['Treliça H8','un','tH8'],['Impermeabilizante Sikatop 100','un','imp'],['Escoras de vergas (tábua 5,40 m)','un','escoras'],['Aço barra 10 mm','un','amarr']]},
  {k:'graute',grupo:'Modelos completos',n:'Graute',tp:'graute',itens:[['Cimento','un','cim'],['Areia média','m³','amedia'],['Brita 0','m³','brita0'],['Aço barra 10 mm','un','barras']]},
  {k:'reboco',grupo:'Modelos completos',n:'Chapisco e reboco',tp:'reboco',itens:[['Cimento','un','cim'],['Cal','un','cal'],['Areia fina','m³','afina'],['Areia média','m³','amedia'],['Areia grossa','m³','agrossa'],['Massa finaliza','un','massa']]},
+ {k:'reboco_laje',grupo:'Modelos completos',n:'Reboco da laje / teto (sem chapisco externo)',tp:'reboco_laje',itens:[['Cimento','un','cim'],['Cal','un','cal'],['Areia fina','m³','afina'],['Areia média','m³','amedia'],['Areia grossa','m³','agrossa'],['Massa finaliza','un','massa']]},
  {k:'laje',grupo:'Modelos completos',n:'Laje de vigotas (capa)',tp:'laje',itens:[['Concreto fck20','m³','conc'],['Malha 15x15 Ø4,2','un','malha']]},
  {k:'telhado',grupo:'Modelos completos',n:'Telhado',tp:'telhado',itens:[['Telha cerâmica','un','telha'],['Cumeeira','un','cumeeira'],['Calha','m','calha'],['Ripas','m','ripas'],['Caibros','m','caibros']]},
  {k:'imp_fiadas',grupo:'Modelos completos',n:'Impermeabilização das primeiras fiadas',tp:'imp_fiadas',itens:[['Impermeabilizante Sikatop 100','un','un']]},
@@ -717,6 +960,11 @@ const obqModelosSalvos=()=>{db.cfg=db.cfg||{};if(!Array.isArray(db.cfg.obqModelo
  /* modelo salvo do impermeabilizante das fiadas, se nasceu como pintura */
  db.cfg.obqModelos.forEach(m=>{if(obqEhImpFiadas(m.tp,m.nome)){m.tp='imp_fiadas';
   m.i=obqImpFiadasI(m.i,null,0,(Number(m.i&&m.i.area)||0)+(Number(m.i&&m.i.extra)||0))}
+  /* modelo salvo do reboco da laje/teto também perde o chapisco externo */
+  if(obqEhRebocoLaje(m.tp,'',m.nome)){m.tp='reboco_laje';m.i=obqSemChapExt(m.i)}
+  /* área única saiu da tela também no modelo salvo; o modelo de
+     reboco ganha o campo área de teto pelo tipo, sem mexer no resto */
+  obqMigraAreaUnica(null,m);delete m.cad
   if(m.tp==='alv_est')(m.itens||[]).forEach(x=>{if((x[2]==='tH6'||x[2]==='tH8')&&x[1]==='m')x[1]='un'})});
  return db.cfg.obqModelos};
 let obqAddCalcOpen=false,obqAddCalcGp='';
@@ -770,7 +1018,8 @@ viga:[{k:'comp',t:'Vigas / baldrames (comprimentos)',tipo:'m',ex:'VB01',u:'m'}],
 estaca:[{k:'qtd',k2:'comp',k3:'dia',t:'Estacas (quantidade, profundidade e diâmetro)',tipo:'estaca',ex:'E01',u:'un'}],
 radier:[{k:'area',t:'Áreas do radier',tipo:'m2',ex:'L01',u:'m²'},{k:'per',t:'Perímetro (espelho do radier)',tipo:'m',ex:'Trecho 1',u:'m'}],
 argamassa:[{k:'area',t:'Áreas de assentamento',tipo:'m2',ex:'Trecho 1',u:'m²'}],
-reboco:[{k:'aint',t:'Paredes / teto internos',tipo:'m2',ex:'P01 interna',u:'m²'},{k:'aext',t:'Paredes externas',tipo:'m2',ex:'P01 externa',u:'m²'}],
+reboco:[{k:'aint',t:'Paredes / teto internos',tipo:'m2',ex:'P01 interna',u:'m²'},{k:'aext',t:'Paredes externas',tipo:'m2',ex:'P01 externa',u:'m²'},{k:'ateto',t:'Áreas do teto',tipo:'m2',ex:'Teto 1',u:'m²'}],
+reboco_laje:[{k:'aint',t:'Áreas do teto',tipo:'m2',ex:'Teto 1',u:'m²'},{k:'aext',t:'Área externa do teto / beiral (parede externa fica no reboco das paredes)',tipo:'m2',ex:'Beiral 1',u:'m²'}],
 graute:[{k:'compf',t:'Pontos / trechos de graute',tipo:'m',ex:'G01',u:'m'},{k:'compcinta',t:'Viga cinta (comprimentos)',tipo:'m',ex:'Trecho 1',u:'m'},{k:'compverga',t:'Vergas e contravergas (comprimentos)',tipo:'m',ex:'J01 verga',u:'m'},{k:'compb',t:'Barras (comprimentos com transpasse)',tipo:'m',ex:'Barra 1',u:'m'}],
 alv_est:[{k:'area',t:'Paredes',tipo:'parede',ex:'P01',u:'m²'},
  {k:'vaos',t:'Vãos das aberturas',tipo:'vao',ex:'J01',u:'m²'},
@@ -808,7 +1057,10 @@ function obqCadDefsVisiveis(bl){const defs=obqCadDefs(bl),nome=String(bl.nome||'
  if(bl.tp==='imp_fiadas')return [];
  if(bl.custom)return defs;
  if(bl.tp==='graute')return [];
- if(bl.tp==='reboco')return (bl.tid==='rb_laje'||/teto|laje/.test(nome))?defs:[];
+ if(bl.tp==='reboco_laje')return defs;
+ /* reboco das paredes: interna/externa puxam das faces, só o teto
+    cadastra aqui, linha a linha igual ao antigo memorial da laje */
+ if(bl.tp==='reboco')return (bl.tid==='rb_laje'||obqNomeLaje(nome))?defs:defs.filter(d=>d.k==='ateto');
  if(bl.tp==='prod')return (bl.tid==='pi_int'||bl.tid==='pi_ext'||/pintura interna|pintura externa/.test(nome))?[]:defs;
  return defs}
 /* título do grupo com o nome do próprio memorial (a chave interna não muda,
@@ -819,7 +1071,7 @@ function obqCadTitulo(bl,def){const nome=String(bl.nome||'').trim(),baixo=nome.t
   return resto?'Áreas de '+resto.charAt(0).toLowerCase()+resto.slice(1):def.t}
  if(bl.tp==='areaq')return nome?'Áreas e vãos de '+baixo:def.t;
  if(bl.tp==='prod')return nome?'Áreas de '+baixo:def.t;
- if(bl.tp==='reboco'&&def.k==='aint'&&/teto|laje/.test(baixo))return 'Áreas do teto';
+ if((bl.tp==='reboco_laje'||bl.tp==='reboco')&&def.k==='aint'&&obqNomeLaje(baixo))return 'Áreas do teto';
  if(bl.tp==='viga')return nome?nome+' (comprimentos)':def.t;
  return def.t}
 const obqCadG=(bl,k,criar)=>{bl.cad=bl.cad||{};if(criar&&!bl.cad[k])bl.cad[k]={linhas:[],manual:0};return bl.cad[k]||{linhas:[],manual:0}};
@@ -857,7 +1109,7 @@ function obqCadEff(b,bl,i){
   if(bl.tp==='graute'){const der=obqDerivado(b,bl,'compf');if(der&&!der.manual)i.furos=0;
    const derB=obqDerivado(b,bl,'compb');if(derB&&!derB.manual)i.nb=0}}
  return i}
-const obqCadLinha=(nome,x)=>Object.assign({id:uid(),nome:nome||'',qtd:1,comp:'',alt:'',vaos:'',area:'',dia:'',larg:'',faces:'ext_int',paredeId:'',parede:'',verga:1,contra:1,canal:'',faceInt:'',faceExt:''},x||{});
+const obqCadLinha=(nome,x)=>Object.assign({id:uid(),nome:nome||'',qtd:1,comp:'',alt:'',vaos:'',area:'',dia:'',larg:'',faces:'ext_int',paredeId:'',parede:'',verga:1,contra:1,canal:'',faceInt:'',faceExt:'',transp:''},x||{});
 function obqCadAdd(bid,k){const b=obqCur(),bl=b&&b.bl[bid],def=bl&&obqCadDefs(bl).find(d=>d.k===k);if(!def)return;
  const g=obqCadG(bl,k,1),n=g.linhas.length+1;
  const nova=obqCadLinha(def.ex.replace(/\d+$/,String(n).padStart(2,'0')));
@@ -867,7 +1119,9 @@ function obqCadAdd(bid,k){const b=obqCur(),bl=b&&b.bl[bid],def=bl&&obqCadDefs(bl
  if(def.tipo==='parede'){const ult=g.linhas[g.linhas.length-1];
   nova.alt=ult&&Number(ult.alt)>0?Number(ult.alt):2.75;nova.faces=ult&&ult.faces?ult.faces:'ext_int'}
  if(def.tipo==='ponto'){const ult=g.linhas[g.linhas.length-1];
-  nova.alt=ult&&Number(ult.alt)>0?Number(ult.alt):2.9}
+  nova.alt=ult&&Number(ult.alt)>0?Number(ult.alt):2.9;
+  /* transpasse da linha nova nasce do padrão do memorial de graute */
+  nova.transp=obqTranspPadrao(b)}
  g.linhas.push(nova);g.manual=0;save();render()}
 function obqCadSet(bid,k,lid,f,v){const b=obqCur(),bl=b&&b.bl[bid],g=bl&&obqCadG(bl,k),l=g&&(g.linhas||[]).find(x=>x.id===lid);if(!l)return;
  /* verga/contraverga sempre 1 ou 0 (número), nunca '' nem texto:
@@ -889,7 +1143,7 @@ function obqCadManual(bid,k,on){const b=obqCur(),bl=b&&b.bl[bid];if(!bl)return;
    Paredes: comprimento, altura, quantidade e faces (externa+interna,
    2 internas, só interna ou só externa). Vãos: largura, altura,
    quantidade, parede a que pertence, verga e contraverga. Pontos de
-   graute: quantidade e altura. Todo o resto é derivado daí dentro dos
+   graute: quantidade, altura e transpasse por ponto. Todo o resto é derivado daí dentro dos
    memoriais: canaleta/H8 da viga cinta = soma dos comprimentos das
    paredes; H6 e canaletas de verga/contraverga = largura + 30 cm no
    total por trecho (planilha: =largura+0,3); faces internas/externas
@@ -903,6 +1157,20 @@ function obqCadManual(bid,k,on){const b=obqCur(),bl=b&&b.bl[bid];if(!bl)return;
 const OBQ_FACES={ext_int:[1,1,'Externa + interna'],int_int:[2,0,'2 faces internas'],int:[1,0,'Só interna'],ext:[0,1,'Só externa']};
 const obqFacesDe=l=>OBQ_FACES[l&&l.faces]||OBQ_FACES.ext_int;
 const obqAlvBl=b=>b&&b.bl?Object.values(b.bl).find(k=>k.tp==='alv_est'):null;
+/* transpasse do graute linha a linha no cadastro de pontos: cada ponto
+   tem o seu (padrão 0,80 m, igual à planilha) e as barras somam
+   quantidade x (altura + transpasse) por linha. O campo transpasse do
+   memorial de graute continua como padrão: linha nova nasce com ele e
+   ponto antigo sem transpasse na linha ganha esse valor ao abrir, sem
+   mudar o resultado. Transpasse 0 na linha vale 0, sem cair no padrão. */
+const obqGrauteBl=b=>b&&b.bl?(Object.values(b.bl).find(k=>k.tp==='graute'&&!k.custom)||Object.values(b.bl).find(k=>k.tp==='graute')):null;
+const obqTranspPadrao=b=>{const g=obqGrauteBl(b),v=Number(g&&g.i&&g.i.transp);return v>0?v:0.8};
+const obqTranspDe=(l,padrao)=>(l&&l.transp!==''&&l.transp!=null)?obqPNum(l.transp):padrao;
+function obqMigraTranspGraute(b){if(!b||!b.bl)return;
+ const padrao=obqTranspPadrao(b);
+ Object.values(b.bl).filter(k=>k.tp==='alv_est').forEach(alv=>{
+  (obqCadG(alv,'grautePontos').linhas||[]).forEach(l=>{
+   if(l.transp===''||l.transp==null)l.transp=padrao})})}
 function obqAlvDados(b,alv){alv=alv||obqAlvBl(b);if(!alv)return null;
  const paredes=(obqCadG(alv,'area').linhas||[]),vaos=(obqCadG(alv,'vaos').linhas||[]),
   pontos=(obqCadG(alv,'grautePontos').linhas||[]);
@@ -929,12 +1197,14 @@ function obqAlvDados(b,alv){alv=alv||obqAlvBl(b);if(!alv)return null;
   if(faceExt>0)faceExt=Math.max(0,faceExt-vaosSolto)}
  const ai=alv.i||{},altImp=(Number(ai.impaltbloco)>0?Number(ai.impaltbloco):14)/100,
   fiadas=Number(ai.impfiadas)>0?Number(ai.impfiadas):4;
+ const transpPadrao=obqTranspPadrao(b);
  const pontosComp=pontos.reduce((a,l)=>a+obqCadQ(l)*obqPNum(l.alt),0),
-  pontosQtd=pontos.reduce((a,l)=>a+obqCadQ(l),0);
+  pontosQtd=pontos.reduce((a,l)=>a+obqCadQ(l),0),
+  pontosBarras=pontos.reduce((a,l)=>a+obqCadQ(l)*(obqPNum(l.alt)+obqTranspDe(l,transpPadrao)),0);
  return {alv,paredes,vaos,pontos,bruta,vaosTot,liquida:Math.max(0,bruta-vaosTot),
   compParedes,canalCinta,faceInt,faceExt,th6,compImp,impFiadas:compImp*altImp*fiadas*2,
   imp:compImp*altImp*fiadas*2+(Number(ai.impmolhadas)||0),
-  pontosComp,pontosQtd,
+  pontosComp,pontosQtd,pontosBarras,transpPadrao,
   temParedes:paredes.length>0,temVaos:vaos.length>0,temPontos:pontos.length>0}}
 /* campo derivado de um memorial: valor que vem do cadastro da alvenaria,
    ou null quando o cadastro não tem linha pra derivar. O ajuste manual
@@ -948,7 +1218,7 @@ function obqDerivado(b,bl,campo){if(!bl)return null;
  const D=bl.tp==='alv_est'?obqAlvDados(b,bl)
   :bl.tp==='imp_fiadas'?(alvImp?obqAlvDados(b,alvImp):null)
   :(bl.custom?null:obqAlvDados(b));if(!D)return null;
- const ehRebocoParedes=bl.tp==='reboco'&&bl.tid!=='rb_laje'&&!/teto|laje/.test(String(bl.nome||'').toLowerCase());
+ const ehRebocoParedes=bl.tp==='reboco'&&bl.tid!=='rb_laje'&&!obqNomeLaje(bl.nome);
  const ehPintInt=bl.tp==='prod'&&(bl.tid==='pi_int'||/pintura interna/.test(String(bl.nome||'').toLowerCase()));
  const ehPintExt=bl.tp==='prod'&&(bl.tid==='pi_ext'||/pintura externa/.test(String(bl.nome||'').toLowerCase()));
  let v=null;
@@ -960,7 +1230,8 @@ function obqDerivado(b,bl,campo){if(!bl)return null;
   else if(campo==='aimp'&&D.temParedes)v=D.imp}
  else if(bl.tp==='graute'){
   if(campo==='compf'&&D.temPontos)v=D.pontosComp;
-  else if(campo==='compb'&&D.temPontos)v=D.pontosComp+D.pontosQtd*(Number(bl.i&&bl.i.transp)>0?Number(bl.i.transp):0.8);
+  else if(campo==='compb'&&D.temPontos){const padrao=Number(bl.i&&bl.i.transp)>0?Number(bl.i.transp):0.8;
+   v=D.pontos.reduce((a,l)=>a+obqCadQ(l)*(obqPNum(l.alt)+obqTranspDe(l,padrao)),0)}
   else if(campo==='compcinta'&&D.temParedes)v=D.canalCinta;
   else if(campo==='compverga'&&D.temVaos)v=D.th6}
  else if(bl.tp==='imp_fiadas'){
@@ -982,7 +1253,7 @@ function obqCampoDerivavel(bl,campo){if(!bl)return false;
  if(bl.tp==='imp_fiadas')return ['comp','area'].includes(campo);
  if(bl.custom)return false;
  if(bl.tp==='graute')return ['compf','compb','compcinta','compverga'].includes(campo);
- if(bl.tp==='reboco'&&bl.tid!=='rb_laje'&&!/teto|laje/.test(nome))return ['aint','aext'].includes(campo);
+ if(bl.tp==='reboco'&&bl.tid!=='rb_laje'&&!obqNomeLaje(nome))return ['aint','aext'].includes(campo);
  if(bl.tp==='prod'&&(bl.tid==='pi_int'||bl.tid==='pi_ext'||/pintura interna|pintura externa/.test(nome)))return campo==='area';
  return false}
 /* migração uma vez: vão que estava dentro da linha da parede vira linha
@@ -1117,7 +1388,7 @@ function obqImportaParedes(b,forcar){if(!b||!b.bl)return false;
 function obqCadGrupo(b,bl,def){const g=obqCadG(bl,def.k),ls=g.linhas||[],t=obqCadTot(bl,def);
  const d=OBQ_BT[bl.tp],campo=(d.in.find(f=>f.k===def.k)||{}).l||def.k;
  const i=obqInp(d,bl.i),mc=def.k==='comp'?obqMuroCompCad(b,bl):0,usado=obqCadAtivo(bl,def)?t.tot:(mc>0?mc:(Number(i[def.k])||0));
- const inp=(l,f,w)=>`<input type="number" step="any" min="0" class="ci" style="width:${w}px" value="${obqV(l[f])}" onchange="obqCadSet('${bl.id}','${def.k}','${l.id}','${f}',this.value)" aria-label="${f}">`;
+ const inp=(l,f,w,v)=>`<input type="number" step="any" min="0" class="ci" style="width:${w}px" value="${obqV(v===undefined?l[f]:v)}" onchange="obqCadSet('${bl.id}','${def.k}','${l.id}','${f}',this.value)" aria-label="${f}">`;
  /* o valor atual NÃO pode passar por ||'': o Não de verga/contraverga
     é 0, e 0||'' vira '', nenhuma opção ficava selected e o navegador
     mostrava a primeira (Sim), parecendo que o Não não pegava.
@@ -1135,7 +1406,7 @@ function obqCadGrupo(b,bl,def){const g=obqCadG(bl,def.k),ls=g.linhas||[],t=obqCa
   :def.tipo==='estaca'?'<th class="num">Qtd. de estacas</th><th class="num">Profundidade (m)</th><th class="num">Diâmetro (cm)</th>'
   :def.tipo==='parede'?'<th class="num">Qtd.</th><th class="num">Comprimento (m)</th><th class="num">Altura (m)</th><th class="num">Área direta (m², opcional)</th><th>Faces</th><th class="num">Canaleta (m, vazio = comprimento)</th><th class="num">Face interna direta (m², opcional)</th><th class="num">Face externa direta (m², opcional)</th>'
   :def.tipo==='vao'?'<th class="num">Qtd.</th><th class="num">Largura (m)</th><th class="num">Altura (m)</th><th class="num">Área direta (m², opcional)</th><th>Parede</th><th>Verga</th><th>Contraverga</th>'
-  :def.tipo==='ponto'?'<th class="num">Qtd. de pontos</th><th class="num">Altura (m)</th>'
+  :def.tipo==='ponto'?'<th class="num">Qtd. de pontos</th><th class="num">Altura (m)</th><th class="num">Transpasse por ponto (m)</th>'
   :'<th class="num">Qtd.</th><th class="num">Comprimento (m)</th><th class="num">Altura / largura (m)</th><th class="num">Área direta (m², opcional)</th><th class="num">Vãos (m²)</th>';
  const cells=l=>def.tipo==='estaca'
   ?`<td class="num">${inp(l,'qtd',64)}</td><td class="num">${inp(l,'comp',96)}</td><td class="num">${inp(l,'dia',96)}</td>`
@@ -1144,11 +1415,14 @@ function obqCadGrupo(b,bl,def){const g=obqCadG(bl,def.k),ls=g.linhas||[],t=obqCa
   :def.tipo==='vao'
   ?`<td class="num">${inp(l,'qtd',64)}</td><td class="num">${inp(l,'larg',96)}</td><td class="num">${inp(l,'alt',96)}</td><td class="num">${inp(l,'area',110)}</td><td>${sel(l,'paredeId',paredesOpts,150)}</td><td>${sel(l,'verga',[[1,'Sim'],[0,'Não']],80)}</td><td>${sel(l,'contra',[[1,'Sim'],[0,'Não']],80)}</td>`
   :def.tipo==='ponto'
-  ?`<td class="num">${inp(l,'qtd',80)}</td><td class="num">${inp(l,'alt',96)}</td>`
+  ?`<td class="num">${inp(l,'qtd',80)}</td><td class="num">${inp(l,'alt',96)}</td><td class="num">${inp(l,'transp',96,obqTranspDe(l,D?D.transpPadrao:0.8))}</td>`
   :(def.tipo==='m'||def.tipo==='vol')
   ?`<td class="num">${inp(l,'qtd',64)}</td><td class="num">${inp(l,'comp',96)}</td>`
   :`<td class="num">${inp(l,'qtd',64)}</td><td class="num">${inp(l,'comp',96)}</td><td class="num">${inp(l,'alt',96)}</td><td class="num">${inp(l,'area',110)}</td><td class="num">${inp(l,'vaos',84)}</td>`;
- const rows=ls.map(l=>`<tr><td><input class="ci" style="width:100%;min-width:150px" value="${esc(l.nome)}" onchange="obqCadSet('${bl.id}','${def.k}','${l.id}','nome',this.value)" aria-label="Nome da linha"></td>${cells(l)}<td class="num"><b>${obqF(obqCadSub(def,l))} ${def.tipo==='estaca'?'m':esc(def.u)}</b></td><td style="white-space:nowrap"><button class="x" title="Subir linha" onclick="obqCadMove('${bl.id}','${def.k}','${l.id}',-1)">↑</button><button class="x" title="Descer linha" onclick="obqCadMove('${bl.id}','${def.k}','${l.id}',1)">↓</button><button class="x" title="Duplicar linha" onclick="obqCadDup('${bl.id}','${def.k}','${l.id}')">⧉</button><button class="x" title="Excluir linha" onclick="obqCadDel('${bl.id}','${def.k}','${l.id}')">×</button></td></tr>`).join('');
+ const subHtml=l=>def.tipo==='ponto'
+  ?`<b>${obqF(obqCadSub(def,l))} m</b><br><small class="mu">barras ${obqF(obqCadQ(l)*(obqPNum(l.alt)+obqTranspDe(l,D?D.transpPadrao:0.8)))} m</small>`
+  :`<b>${obqF(obqCadSub(def,l))} ${def.tipo==='estaca'?'m':esc(def.u)}</b>`;
+ const rows=ls.map(l=>`<tr><td><input class="ci" style="width:100%;min-width:150px" value="${esc(l.nome)}" onchange="obqCadSet('${bl.id}','${def.k}','${l.id}','nome',this.value)" aria-label="Nome da linha"></td>${cells(l)}<td class="num">${subHtml(l)}</td><td style="white-space:nowrap"><button class="x" title="Subir linha" onclick="obqCadMove('${bl.id}','${def.k}','${l.id}',-1)">↑</button><button class="x" title="Descer linha" onclick="obqCadMove('${bl.id}','${def.k}','${l.id}',1)">↓</button><button class="x" title="Duplicar linha" onclick="obqCadDup('${bl.id}','${def.k}','${l.id}')">⧉</button><button class="x" title="Excluir linha" onclick="obqCadDel('${bl.id}','${def.k}','${l.id}')">×</button></td></tr>`).join('');
  const totTxt=def.tipo==='estaca'
   ?`Total: <b>${obqF(t.tot)} estacas</b>, profundidade média <b>${obqF(t.tot2)} m</b>${t.dias&&t.dias.length===1?', diâmetro <b>'+obqF(t.dias[0])+' cm</b>':t.dias&&t.dias.length>1?', diâmetros <b>'+t.dias.map(obqF).join(' / ')+' cm</b>':''} (${obqF(t.metros)} m de escavação, ${obqF(t.conc)} m³ de concreto sem perda)`
   :def.tipo==='parede'&&D
@@ -1156,7 +1430,7 @@ function obqCadGrupo(b,bl,def){const g=obqCadG(bl,def.k),ls=g.linhas||[],t=obqCa
   :def.tipo==='vao'&&D
   ?`Total: <b>${obqF(D.vaosTot)} m² de vãos</b> · vergas e contravergas <b>${obqF(D.th6)} m</b> (largura + 30 cm por trecho, treliça H6 e canaletas)`
   :def.tipo==='ponto'&&D
-  ?`Total: <b>${obqF(D.pontosQtd)} pontos</b>, <b>${obqF(D.pontosComp)} m</b> de furos de graute`
+  ?`Total: <b>${obqF(D.pontosQtd)} pontos</b>, <b>${obqF(D.pontosComp)} m</b> de furos de graute, <b>${obqF(D.pontosBarras)} m</b> de barras com transpasse`
   :`Total do grupo: <b>${obqF(t.tot)} ${esc(def.u)}</b>`;
  const estado=!ls.length
   ?(mc>0&&!obqCadAtivo(bl,def)
@@ -1171,7 +1445,7 @@ function obqCadGrupo(b,bl,def){const g=obqCadG(bl,def.k),ls=g.linhas||[],t=obqCa
   ?`<span class="late">Ajuste manual ativo: o cálculo usa ${obqF(usado)} ${esc(def.u)}, diferente do cadastro (${obqF(t.tot)} ${esc(def.u)}).</span> <button class="lnk" onclick="obqCadManual('${bl.id}','${def.k}',0)">Voltar a usar o total do cadastro</button>`
   :def.tipo==='parede'?'<span class="pill">alimenta os cálculos</span> <span class="mu">alvenaria, canaleta/H8 da viga cinta, faces pra reboco e pintura e primeiras fiadas</span>'
   :def.tipo==='vao'?'<span class="pill">alimenta os cálculos</span> <span class="mu">área de vãos, treliça H6 e canaletas de verga/contraverga</span>'
-  :def.tipo==='ponto'?'<span class="pill">alimenta o cálculo</span> <span class="mu">furos e barras do graute, com transpasse por ponto</span>'
+  :def.tipo==='ponto'?'<span class="pill">alimenta o cálculo</span> <span class="mu">furos e barras do graute, transpasse linha a linha nesta tabela</span>'
   :`<span class="pill">alimenta o cálculo</span> <span class="mu">campo “${esc(campo)}” de ${esc(bl.nome)}</span>`;
  const resumo=ls.length?totTxt.replace(/<\/?b>/g,''):'sem linhas ainda';
  const ck='cad:'+bl.id+':'+def.k;
@@ -1179,6 +1453,100 @@ function obqCadGrupo(b,bl,def){const g=obqCadG(bl,def.k),ls=g.linhas||[],t=obqCa
  <div class="tw"><table style="min-width:640px"><tr><th>Identificação</th>${cols}<th class="num">Subtotal</th><th></th></tr>${rows||'<tr><td colspan="8" class="mu">Nenhuma linha cadastrada ainda. Adicione uma linha por parede, viga ou trecho, igual ao memorial da planilha.</td></tr>'}<tr><td colspan="8">${totTxt} &nbsp; ${estado}</td></tr></table></div>
  <div class="tools"><button class="btn ghost" onclick="obqCadAdd('${bl.id}','${def.k}')">+ Adicionar linha</button></div></details>`}
 /* ---- telas ---- */
+
+/* ---- resumo de argamassas pra consultar na obra (pedido 26/12/2026) ----
+   Só leitura dos cálculos que já existem: nenhum total de compra muda.
+   Cada argamassa vira uma entrada com volume em m³, nº de betonadas e
+   o traço por betonada em linguagem de obra, na regra da engenheira:
+   parte de cimento = 1 saco de 50 kg, parte de cal = 1 saco de 20 kg,
+   parte de areia/brita/água = 1 balde de 18 L. O volume sai da mesma
+   conta do memorial (área x espessura, área x rendimento, comprimento
+   do furo x área do furo...), com a mesma margem, então as betonadas
+   batem com os sacos de cimento que o memorial já mostra. */
+const obqNumCurto=n=>{const v=Math.round(Number(n||0)*100)/100;return Number.isInteger(v)?String(v):obqF(v)};
+const OBQ_ARG_MAT={
+ cim:{coef:0.036,por:q=>obqNumCurto(q)+(q===1?' saco':' sacos')+' de cimento',tot:v=>obqF(v)+' sacos de cimento'},
+ cal:{coef:0.036,por:q=>obqNumCurto(q)+(q===1?' saco':' sacos')+' de cal',tot:v=>obqF(v)+' sacos de cal'},
+ afina:{coef:0.018,por:q=>obqNumCurto(q)+(q===1?' balde':' baldes')+' de areia fina',tot:(v,b)=>obqF(v)+' m³ de areia fina ('+obqF(b)+' baldes)'},
+ amedia:{coef:0.018,por:q=>obqNumCurto(q)+(q===1?' balde':' baldes')+' de areia média',tot:(v,b)=>obqF(v)+' m³ de areia média ('+obqF(b)+' baldes)'},
+ agrossa:{coef:0.018,por:q=>obqNumCurto(q)+(q===1?' balde':' baldes')+' de areia grossa',tot:(v,b)=>obqF(v)+' m³ de areia grossa ('+obqF(b)+' baldes)'},
+ brita0:{coef:0.018,por:q=>obqNumCurto(q)+(q===1?' balde':' baldes')+' de brita 0',tot:(v,b)=>obqF(v)+' m³ de brita 0 ('+obqF(b)+' baldes)'},
+ agua:{coef:0.018,por:q=>obqNumCurto(q)+(q===1?' balde':' baldes')+' de água',tot:(v,b)=>obqF(b)+' baldes de água'}};
+function obqArgEntry(nome,vol,partes,origem){
+ const ps=(partes||[]).filter(x=>Number(x[1])>0).map(x=>({mat:x[0],q:Number(x[1])}));
+ const tot=ps.reduce((a,x)=>a+OBQ_ARG_MAT[x.mat].coef*x.q,0);
+ const bet=vol>0&&tot>0?vol/tot:0,mats={};
+ ps.forEach(x=>{const baldes=x.q*bet;mats[x.mat]=(mats[x.mat]||0)+(x.mat==='cim'||x.mat==='cal'?baldes:OBQ_ARG_MAT[x.mat].coef*baldes)});
+ return {nome,vol:vol||0,bet,origem:origem||'',mats,
+  tracoTxt:ps.length?ps.map(x=>OBQ_ARG_MAT[x.mat].por(x.q)).join(' + '):'traço zerado no memorial',
+  matTxt:ps.map(x=>OBQ_ARG_MAT[x.mat].tot(mats[x.mat],x.q*bet)).join(' · ')};
+}
+/* argamassas de um memorial: reboco se separa em interno (paredes +
+   teto), externo e chapisco externo; graute em pontos, viga cinta e
+   vergas; alvenaria entra só a argamassa de assentamento dela. */
+function obqArgDoBloco(b,k,g){
+ const d=OBQ_BT[k.tp];if(!d||!['argamassa','reboco','reboco_laje','graute','alv_est'].includes(k.tp))return [];
+ const i=obqCadEff(b,k,obqInp(d,k.i)),out=[];
+ const add=(nome,vol,partes,origem)=>{if(vol>0)out.push(Object.assign(obqArgEntry(nome,vol,partes,origem),
+  {et:g.et,gpNome:g.nome,memNome:k.nome}))};
+ if(k.tp==='argamassa'){
+  const v0=i.vol>0?i.vol:(i.rend>0?i.area*i.rend:i.area*i.esp/100);
+  add(k.nome,obqMg(v0,i.marg),[['cim',i.tcim],['cal',i.tcal],[obqAreiaK(i.tipo),i.tare]],
+   i.vol>0?'volume direto do memorial, com margem':i.rend>0?'área x rendimento, com margem':'área x espessura, com margem');
+ }else if(k.tp==='reboco'||k.tp==='reboco_laje'){
+  const ai=(i.aint>0?i.aint:0)+(i.ateto>0?i.ateto:0),
+   ae=i.aext>0?i.aext:(ai>0?0:(i.area||0)),v=a=>obqMg(a*i.ere/100,i.mre);
+  add(i.ateto>0?'Reboco interno (paredes + teto)':'Reboco interno',v(ai),
+   [['cim',i.ic],['cal',i.ical],[obqAreiaK(i.it),i.ia]],'área interna'+(i.ateto>0?' + teto':'')+' x espessura, com margem');
+  add('Reboco externo',v(ae),[['cim',i.ec],['cal',i.ecal],[obqAreiaK(i.et),i.ea]],
+   'área externa x espessura, com margem');
+  if(k.tp==='reboco'&&i.chap>0)
+   add('Chapisco externo',obqMg(ae*i.ech/100,i.mre),[['cim',i.cc],['agrossa',i.ca]],
+    'área externa x espessura do chapisco, com margem');
+ }else if(k.tp==='graute'){
+  const partes=[['cim',i.tcim],['agua',i.tagua],['amedia',i.tare],['brita0',i.tbrita]],
+   comp=i.compf>0?i.compf:i.furos*i.alt;
+  add('Graute dos pontos',obqMg(comp*i.afuro/10000,i.marg),partes,
+   'comprimento dos furos x área do furo, com margem');
+  add('Graute da viga cinta',obqMg(i.compcinta*i.afurocinta/10000,i.marg),partes,
+   'comprimento da cinta x área do furo da canaleta, com margem');
+  add('Graute de vergas e contravergas',obqMg(i.compverga*i.afurocinta/10000,i.marg),partes,
+   'comprimento das vergas x área do furo da canaleta, com margem');
+ }else if(k.tp==='alv_est'){
+  const a=Math.max(0,i.area-i.vaos);
+  add('Argamassa de assentamento da alvenaria',obqMg(a*i.rend,i.marg),
+   [['cim',i.tcim],['amedia',i.tare]],'área líquida de parede x rendimento, com margem');
+ }
+ return out;
+}
+function obqArgamassas(b){
+ const out=[];
+ obqEts(b).forEach(et=>b.gp.filter(g=>g.et===et.id).forEach(g=>
+  Object.values(b.bl||{}).filter(k=>k.gp===g.id).forEach(k=>
+   obqArgDoBloco(b,k,g).forEach(e=>out.push(Object.assign(e,{etNome:et.nome}))))));
+ return out;
+}
+/* faixa dentro do memorial: quanto fazer daquela argamassa, sem
+   repetir a lista de materiais que já está no resultado */
+function obqArgFaixa(b,k,g){
+ const l=obqArgDoBloco(b,k,g);if(!l.length)return '';
+ return `<div class="obq-arg-faixa"><div class="obq-res-t">Argamassa pra fazer na obra</div>${l.map(e=>
+  `<div class="obq-arg-linha"><b>${esc(e.nome)}</b><span class="obq-arg-num">${obqF(e.vol)} m³ · ${obqF(e.bet)} betonadas</span><span class="mu">por betonada: ${esc(e.tracoTxt)}</span></div>`).join('')}</div>`;
+}
+/* aba do orçamento: todas as argamassas juntas, fonte grande nos
+   números pra consultar no celular na obra e imprimir se quiser */
+function obqArgTab(b,C){
+ const l=obqArgamassas(b);
+ if(!l.length)return '<p class="empty">Nenhuma argamassa calculada ainda. Preenche as medidas nos memoriais de reboco, chapisco, assentamento, contrapiso ou graute que o resumo aparece aqui.</p>';
+ const volTot=l.reduce((a,e)=>a+e.vol,0),betTot=l.reduce((a,e)=>a+e.bet,0);
+ const head=`<p class="more" style="margin-bottom:12px">Quanto de cada argamassa fazer, juntando todos os memoriais do orçamento: <b>${obqF(volTot)} m³ em ${obqF(betTot)} betonadas</b> no total. É só leitura dos cálculos, os materiais continuam somando no total de compra como já somavam. Betonada na regra da engenheira: parte de cimento é 1 saco de 50 kg, parte de cal é 1 saco de 20 kg e parte de areia, brita ou água é 1 balde de 18 L. Volume já com a margem de cada memorial.</p><div class="tools obq-no-print" style="margin-bottom:14px"><button class="btn ghost" onclick="window.print()">Imprimir / salvar em PDF</button></div>`;
+ return head+obqEts(b).map(et=>{
+  const daEtapa=l.filter(e=>e.et===et.id);if(!daEtapa.length)return '';
+  return `<h3 class="sec" style="margin:22px 0 10px">${esc(et.nome)}</h3><div class="obq-arg-grid">${daEtapa.map(e=>
+   `<div class="tcard obq-arg-card"><div class="mu" style="font-size:12.5px">${esc(e.gpNome)} · ${esc(e.memNome)}</div><h3 style="margin:2px 0 8px;font-size:18px">${esc(e.nome)}</h3><div class="obq-arg-big"><div><b>${obqF(e.bet)}</b><span>betonadas</span></div><div><b>${obqF(e.vol)}</b><span>m³ de argamassa</span></div></div><p style="margin:10px 0 4px"><b>Por betonada:</b> ${esc(e.tracoTxt)}</p><p class="more" style="margin:0"><b>Materiais no total:</b> ${esc(e.matTxt)}</p><p class="mu" style="margin:6px 0 0;font-size:12px">Volume: ${esc(e.origem)}.</p></div>`).join('')}</div>`;
+ }).join('');
+}
+
 function obqView(){
 if(!OW())return '<h1>Orçamento de obra</h1><p class="empty">Esta área é restrita à proprietária.</p>';
 db.obq=db.obq||[];const b=obqCur();if(!b){obqSel='';return obqList()}return obqEditor(b)}
@@ -1189,8 +1557,8 @@ return `<div class="top"><div><h1>Orçamento de obra</h1><p class="lead" style="
 function obqEditor(b){const C=obqCompute(b);
 const top=`<div class="top"><div><button class="lnk" style="margin:0" onclick="obqSel='';obqEt='';obqGp='';render()">← Orçamentos de obra</button><br><input class="ti" style="font-size:26px;font-weight:700;width:min(560px,100%)" value="${esc(b.nome)}" onchange="obqSetB('nome',this.value)" aria-label="Nome do orçamento"></div><div class="tools"><button class="btn ghost" onclick="obqDup()">Duplicar</button><button class="btn ghost" onclick="obqDel(this)">Excluir</button></div></div>`;
 if(obqEt)return top+obqEtPage(b,C);
-const tabs=[['res','Resumo'],['lst','Lista de itens'],['buy','Compras'],['cat','Categorias e cotação'],['for','Orçamentos']];
-return top+`<div class="tabs2">${tabs.map(([k,n])=>`<button class="${obqTab===k?'on':''}" onclick="obqGo('${k}')">${n}</button>`).join('')}</div>`+(obqTab==='lst'?obqLst(b,C):obqTab==='buy'?obqBuy(b,C):obqTab==='cat'?obqCatTab(b,C):obqTab==='for'?obqFornTab(b):obqRes(b,C))}
+const tabs=[['res','Resumo'],['lst','Lista de itens'],['buy','Compras'],['arg','Argamassas na obra'],['cat','Categorias e cotação'],['for','Orçamentos']];
+return top+`<div class="tabs2">${tabs.map(([k,n])=>`<button class="${obqTab===k?'on':''}" onclick="obqGo('${k}')">${n}</button>`).join('')}</div>`+(obqTab==='lst'?obqLst(b,C):obqTab==='buy'?obqBuy(b,C):obqTab==='arg'?obqArgTab(b,C):obqTab==='cat'?obqCatTab(b,C):obqTab==='for'?obqFornTab(b):obqRes(b,C))}
 function obqKp(b,C){return `<div class="kp">${[['Custo direto (compra real)','kp_cd',brl(C.cd)],['BDI ('+obqF(b.bdi||0)+'%)','kp_bdi',brl(C.bdi)],['Valor total','kp_tt',brl(C.total)],['Valor por m²','kp_m2',Number(b.area)>0?brl(C.total/Number(b.area)):'—']].map(([a,i,v])=>`<div><small>${a}</small><b class="sm" id="${i}">${v}</b></div>`).join('')}</div><p class="more" id="kp_sub" style="margin:-10px 0 14px">${obqSub(C)}</p>`}
 function obqRes(b,C){const mx=Math.max(1,...C.ets.map(e=>e.tot));
 const dados=`<div class="tcard"><h3>Dados do orçamento</h3><div class="ofg"><div><label>Projeto (opcional)</label><select onchange="obqSetB('pid',this.value)">${psel(b.pid)}</select></div><div><label>Área construída (m²)</label><input type="number" step="any" min="0" value="${obqV(b.area)}" onchange="obqSetB('area',this.value)"></div><div><label>BDI sobre o custo direto (%)</label><input type="number" step="any" min="0" value="${obqV(b.bdi||0)}" onchange="obqSetB('bdi',this.value)"></div></div><p class="more">O custo direto considera a compra real: cargas e embalagens inteiras, aproveitando a sobra nas etapas seguintes. O BDI cobre despesas indiretas, impostos e lucro; deixe 0 para ver só o custo direto.</p></div>`;
@@ -1220,7 +1588,7 @@ const OBQ_PILL_OUT={conc:'Concreto',barras:'Aço',estribos:'Aço',malha:'Aço',a
 function obqOutPill(k,o){const d=OBQ_BT[k.tp];if(!d)return'';
  if(k.tp==='graute')return o.k==='barras'?'Aço':'Graute';
  if(k.tp==='argamassa')return 'Argamassa';
- if(k.tp==='reboco')return o.k==='massa'?'Massa finaliza':'Reboco';
+ if(k.tp==='reboco'||k.tp==='reboco_laje')return o.k==='massa'?'Massa finaliza':'Reboco';
  if(k.tp==='alv_est'&&(o.k==='cim'||o.k==='amedia'))return 'Argamassa';
  if(k.tp==='imp_muro'||k.tp==='imp_fiadas')return 'Impermeabilizante';
  if(k.tp==='trelica')return 'Treliça';
@@ -1285,7 +1653,7 @@ const blk=({k,g})=>{const d=OBQ_BT[k.tp];if(!d)return '';
  const nk='nota:'+k.id;
  const cadNota=k.tp==='estaca'?`<p class="more" style="margin:0 0 10px">O diâmetro das estacas fica na <button type="button" class="lnk" style="margin:0" onclick="obqMemSel['${selKey}']='Cadastro de dados';render()">pílula Cadastro de dados</button>, linha a linha com quantidade e profundidade.</p>`:'';
  const semCampos='';
- return `<div class="tcard obq-mem-card"><div class="tctop" style="justify-content:space-between;margin:0 0 4px;flex-wrap:nowrap"><input class="ti" style="flex:1;font-weight:600;font-size:16px" value="${esc(k.nome)}" onchange="obqBSet('${k.id}',this.value)" aria-label="Nome do cálculo"><span class="mu" style="white-space:nowrap">${esc(d.n)}${k.custom?' · personalizado':''}</span><button class="x" title="Duplicar cálculo nesta subetapa" onclick="obqDupCalc('${k.id}')">⧉</button>${k.custom?`<button class="lnk" style="margin:0;white-space:nowrap" title="Salvar como modelo reutilizável em outros projetos, sem entrar nas etapas padrão" onclick="obqSalvarModelo('${k.id}')">Salvar como modelo</button>`:''}<button class="x" title="Excluir cálculo (o item vira manual com a quantidade atual)" onclick="obqDelB('${k.id}',this)">×</button></div><div class="mu" style="font-size:12.5px;margin-bottom:14px">${C.cod[g.id]} · ${esc(g.nome)}</div><div class="obq-res"><div class="obq-res-t">Resultado</div><div class="obq-res-grid">${res}</div></div>${cadNota}<div class="ofg obq-fields">${inp}${perdaF}</div>${semCampos}<details class="obq-nota"${obqOpen[nk]?' open':''}><summary onclick="obqOpen['${nk}']=!this.parentNode.open">Como é calculado</summary><p class="more" style="margin:8px 0 0">${esc(d.nota)}</p></details></div>`};
+ return `<div class="tcard obq-mem-card"><div class="tctop" style="justify-content:space-between;margin:0 0 4px;flex-wrap:nowrap"><input class="ti" style="flex:1;font-weight:600;font-size:16px" value="${esc(k.nome)}" onchange="obqBSet('${k.id}',this.value)" aria-label="Nome do cálculo"><span class="mu" style="white-space:nowrap">${esc(d.n)}${k.custom?' · personalizado':''}</span><button class="x" title="Duplicar cálculo nesta subetapa" onclick="obqDupCalc('${k.id}')">⧉</button>${k.custom?`<button class="lnk" style="margin:0;white-space:nowrap" title="Salvar como modelo reutilizável em outros projetos, sem entrar nas etapas padrão" onclick="obqSalvarModelo('${k.id}')">Salvar como modelo</button>`:''}<button class="x" title="Excluir cálculo (o item vira manual com a quantidade atual)" onclick="obqDelB('${k.id}',this)">×</button></div><div class="mu" style="font-size:12.5px;margin-bottom:14px">${C.cod[g.id]} · ${esc(g.nome)}</div><div class="obq-res"><div class="obq-res-t">Resultado</div><div class="obq-res-grid">${res}</div></div>${obqArgFaixa(b,k,g)}${cadNota}<div class="ofg obq-fields">${inp}${perdaF}</div>${semCampos}<details class="obq-nota"${obqOpen[nk]?' open':''}><summary onclick="obqOpen['${nk}']=!this.parentNode.open">Como é calculado</summary><p class="more" style="margin:8px 0 0">${esc(d.nota)}</p></details></div>`};
 const anotView=`<div class="tcard obq-mem-card"><div class="tctop" style="margin:0 0 4px"><h3 style="margin:0;font-size:16px">Anotações da etapa</h3></div><p class="more" style="margin:0 0 10px">Texto livre, salva sozinho enquanto tu escreve e fica guardado neste orçamento. Premissas, contatos, medidas conferidas no local, o que precisar.</p>${ntEditor('obqnt',ntHtml,`obqNtSave('${ntKey}')`)}</div>`;
 const corpo=pill==='Anotações'?anotView:pill==='Cadastro de dados'?cadView:(sel?subPills+blk(sel):anotView);
 const voltar=`<button class="lnk" style="margin:0" onclick="obqEt='';obqGp='';render()">← Lista de itens</button>`;
