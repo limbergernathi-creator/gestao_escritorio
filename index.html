@@ -113,14 +113,14 @@ td.wr{white-space:normal;min-width:150px;font-size:13px;color:var(--muted)}
 .obq-clean .add{border:0;background:transparent;padding:7px 2px}
 .obq-clean .add:hover,.obq-clean .add:focus{background:var(--chip);outline:0}
 /* etapa em destaque marrom na cor do sistema, subetapa em cinza clarinho, itens em branco */
-.obq-clean .cks-h.obq-et-h{background:var(--brand);color:var(--bg);border-bottom:0;border-radius:8px;padding:8px 12px;margin-bottom:8px;flex-wrap:wrap}
+.obq-clean .cks-h.obq-et-h{background:color-mix(in srgb,var(--brand) 45%,var(--bg));color:var(--ink);border-bottom:0;border-radius:8px;padding:8px 12px;margin-bottom:8px;flex-wrap:wrap}
 .obq-clean .obq-et-h .mu{color:inherit;opacity:.75}
 .obq-clean .obq-et-h .chvb,.obq-clean .obq-et-h .x{color:inherit;opacity:.85}
 .obq-clean .obq-et-h .x:hover{color:inherit;opacity:1}
 .obq-clean .obq-et-h .ci{color:inherit}
-.obq-clean .obq-et-h .ci:hover,.obq-clean .obq-et-h .ci:focus{background:rgba(255,255,255,.16)}
-.obq-clean .obq-et-h .btn.ghost{color:inherit;border-color:rgba(255,255,255,.45)}
-.obq-clean .obq-et-h .btn.ghost:hover{background:rgba(255,255,255,.16)}
+.obq-clean .obq-et-h .ci:hover,.obq-clean .obq-et-h .ci:focus{background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.obq-clean .obq-et-h .btn.ghost{color:inherit;border-color:color-mix(in srgb,var(--ink) 40%,transparent)}
+.obq-clean .obq-et-h .btn.ghost:hover{background:color-mix(in srgb,var(--ink) 10%,transparent)}
 .obq-clean .obq-et-h .neg{color:inherit}
 .obq-clean tr.eh td{background:var(--chip);background:color-mix(in srgb,var(--ink) 7%,var(--surface));border-bottom:1px solid var(--line);padding-top:10px;padding-bottom:10px}
 .obq-clean .neg{color:var(--late)}
@@ -141,6 +141,34 @@ td.wr{white-space:normal;min-width:150px;font-size:13px;color:var(--muted)}
 .obq-cad details[open]>summary:before{content:"⌄"}
 .obq-cad summary .mu{font-weight:400;font-size:12.5px}
 .obq-cad .tools{margin:6px 0 10px}
+/* memorial visual: pilulas, resultado em faixa creme, cadastro fechado, campos sem caixa */
+.obq-mem-pills{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;margin-bottom:14px;scrollbar-width:thin}
+.obq-mem-pills button{flex:none;white-space:nowrap;background:var(--surface)}
+.obq-mem-card{padding:20px 22px;border-radius:18px}
+.obq-res{background:var(--chip);border-radius:16px;padding:16px 20px 18px;margin-bottom:16px}
+.obq-res-t{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--brand);margin-bottom:8px}
+.obq-res-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px 22px}
+.obq-res-v{display:flex;align-items:baseline;gap:7px}
+.obq-res-v b{font-size:32px;line-height:1.1;font-weight:700;color:var(--ink)}
+.obq-res-v span{font-size:14px;color:var(--muted)}
+.obq-res-l{font-size:13.5px;margin-top:2px}
+.obq-res-dest{font-size:12px;color:var(--muted);margin-top:2px}
+.obq-cadbar{margin:0 0 18px}
+.obq-cadbar>summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:baseline;gap:14px;flex-wrap:wrap;background:color-mix(in srgb,var(--ink) 5%,var(--surface));border-radius:12px;padding:14px 16px;font-weight:700}
+.obq-cadbar>summary::-webkit-details-marker{display:none}
+.obq-cadbar>summary:before{content:"›";color:var(--muted);font-weight:400;margin-right:-6px}
+.obq-cadbar[open]>summary:before{content:"⌄"}
+.obq-cadbar>summary>span{flex:1}
+.obq-cadbar-tot{color:var(--brand);white-space:nowrap}
+.obq-cadbar .obq-cad{margin:6px 0 0;border-top:0;padding:6px 2px 0}
+.obq-fields{margin-bottom:16px}
+.obq-fields label{font-size:12.5px;color:var(--muted)}
+.obq-fields input,.obq-fields select{border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:6px 2px;font-size:16px}
+.obq-fields input:focus,.obq-fields select:focus{outline:0;border-bottom-color:var(--brand)}
+.obq-fh{grid-column:1/-1;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:10px}
+.obq-nota>summary{cursor:pointer;list-style:none;display:inline-block;color:var(--brand);text-decoration:underline;text-underline-offset:3px;font-size:14px}
+.obq-nota>summary::-webkit-details-marker{display:none}
+@media(max-width:640px){.obq-mem-card{padding:16px}.obq-res{padding:14px 16px}.obq-res-v b{font-size:27px}}
 .cnt{color:var(--muted);font-weight:400;font-size:12px;margin-left:8px}
 .obs{min-width:230px;min-height:34px;resize:vertical}
 .theme{all:unset;cursor:pointer;margin:22px 8px 0;font-size:13px;color:var(--muted)}.theme:hover{color:var(--brand)}
@@ -794,7 +822,7 @@ input.swt:checked::after{left:23px}
 <input type="file" id="fileU" accept="image/*" hidden>
 <div id="toast" class="toast" hidden></div>
 <dialog id="dlg"><form id="frm"></form></dialog>
-<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">O link do convite expirou ou já foi usado. Alguns aplicativos de e-mail abrem o link sozinhos antes de você. Digite seu e-mail acima e toque em <b>Receber novo link</b> para criar sua senha.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Cheguei pelo convite, criar minha senha</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 26/12/2026 · convite</p></form></div>
+<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">O link do convite expirou ou já foi usado. Alguns aplicativos de e-mail abrem o link sozinhos antes de você. Digite seu e-mail acima e toque em <b>Receber novo link</b> para criar sua senha.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Cheguei pelo convite, criar minha senha</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 26/12/2026 · convite 2</p></form></div>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="obra.js"></script>
@@ -863,29 +891,63 @@ if(sb.auth.onAuthStateChange)sb.auth.onAuthStateChange(function(ev,sess){
 });
 
 function inviteRedirect(){return location.origin+location.pathname+'?nl_convite=1'}
-async function sendAccessLink(kind){
- var x=document.getElementById('lgx'),em=document.getElementById('lge').value.trim();
- x.style.color='';x.textContent='';
- if(!em){x.textContent='Digite seu e-mail no campo acima primeiro.';document.getElementById('lge').focus();return}
- x.textContent='Enviando link para '+em+'…';
- try{
-  var r=kind==='recovery'
-    ?await sb.auth.resetPasswordForEmail(em,{redirectTo:inviteRedirect()})
-    :await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:false,emailRedirectTo:inviteRedirect()}});
-  if(r&&r.error)throw r.error;
-  x.style.color='inherit';
-  x.textContent='Link enviado para '+em+'. Abra o e-mail mais recente e toque no link para criar sua senha. Se não chegar em alguns minutos, confira o spam.';
- }catch(e){
-  x.textContent='Não foi possível enviar agora. Confira o e-mail digitado, espere alguns minutos e tente de novo, ou peça para a proprietária reenviar o convite.';
- }
+/* Tela própria do convite/recuperação. Antes, clicar sem sessão só escrevia
+   um aviso pequeno no rodapé do login pedindo o e-mail, e a pessoa achava
+   que nada tinha acontecido. Agora o clique SEMPRE troca a tela: com sessão
+   vai pra criar senha; sem sessão, abre este painel com campo de e-mail,
+   botão grande e confirmação visível do envio. */
+function showAccessPanel(kind){
+ var prev=document.getElementById('lge');
+ var em=prev?prev.value.trim():'';
+ var invite=kind!=='recovery';
+ L.innerHTML='<form class="lbx" id="acf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div>'
+ +'<h2>'+(invite?'Criar minha senha':'Esqueci minha senha')+'</h2>'
+ +'<p>'+(invite?'O link do convite vale uma vez só e pode ter sido aberto pelo aplicativo de e-mail antes de você. Sem problema: digite o e-mail que recebeu o convite e a gente envia um link novo, que abre direto na tela de criar a senha.':'Digite seu e-mail e a gente envia um link pra criar uma senha nova.')+'</p>'
+ +'<label for="ace">E-mail</label><input id="ace" type="email" autocomplete="email" required value="'+escHtml(em)+'">'
+ +'<button type="submit" id="acsend">Receber novo link</button>'
+ +'<div id="acmsg" style="display:none;background:#f3ead9;border-radius:12px;padding:12px;margin-top:14px;font-size:14px;line-height:1.5"></div>'
+ +'<button type="button" id="acback" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px;width:100%">Voltar pra tela de login</button></form>';
+ L.style.display='flex';
+ var inp=document.getElementById('ace');inp.focus();
+ document.getElementById('acback').addEventListener('click',function(){location.href=location.pathname});
+ document.getElementById('acf').addEventListener('submit',async function(e){
+  e.preventDefault();
+  var msg=document.getElementById('acmsg'),btn=document.getElementById('acsend'),email=inp.value.trim();
+  msg.style.display='block';msg.style.background='#f3ead9';
+  if(!email){msg.textContent='Digite seu e-mail no campo acima.';inp.focus();return}
+  btn.disabled=true;btn.textContent='Enviando…';msg.textContent='Enviando link para '+email+'…';
+  try{
+   var r=invite
+     ?await sb.auth.signInWithOtp({email:email,options:{shouldCreateUser:false,emailRedirectTo:inviteRedirect()}})
+     :await sb.auth.resetPasswordForEmail(email,{redirectTo:inviteRedirect()});
+   if(r&&r.error)throw r.error;
+   btn.textContent='Link enviado';
+   msg.style.background='#e7efdd';
+   msg.innerHTML='<b>Link enviado para '+escHtml(email)+'.</b><br>Abra o e-mail mais recente, confira também o spam, e toque no link uma vez só. Ele abre direto na tela de criar sua senha.';
+  }catch(err){
+   btn.disabled=false;btn.textContent='Receber novo link';
+   var m=String((err&&err.message)||err||'').toLowerCase();
+   if(/rate|limit|too many|only request|seconds/.test(m)){
+     msg.style.background='#f6e3d8';
+     msg.innerHTML='<b>O envio de e-mails está temporariamente limitado.</b><br>Isso acontece depois de vários envios seguidos. Espere uns 15 minutos sem tentar e toque em <b>Receber novo link</b> uma vez só.';
+   }else if(/signup|not allowed|not found|user/.test(m)){
+     msg.style.background='#f6e3d8';
+     msg.innerHTML='<b>Não encontramos convite pra esse e-mail.</b><br>Confira se digitou o mesmo e-mail que recebeu o convite. Se estiver certo, peça pra proprietária reenviar o convite pelo sistema.';
+   }else{
+     msg.style.background='#f6e3d8';
+     msg.innerHTML='<b>Não foi possível enviar agora.</b><br>Confira o e-mail digitado e tente de novo em alguns minutos.';
+   }
+  }
+ });
 }
 document.getElementById('lginv').addEventListener('click',async function(){
- /* Se a sessão do link existe mas a detecção não mostrou a tela, mostra agora. */
+ /* Com a sessão do link, vai direto pra criar senha. Sem sessão, abre o
+    painel de novo link. Nunca volta pro login sem explicação. */
  try{var r=await sb.auth.getSession();var sess=r.data&&r.data.session;
-  if(sess){needPassword=true;showPassword(sess);return}}catch(e){}
- sendAccessLink('invite');
+  if(sess){needPassword=true;pwShown=false;showPassword(sess);return}}catch(e){}
+ showAccessPanel('invite');
 });
-document.getElementById('lgforgot').addEventListener('click',function(){sendAccessLink('recovery')});
+document.getElementById('lgforgot').addEventListener('click',function(){showAccessPanel('recovery')});
 sb.auth.getSession().then(async function(r){
  var sess=r.data&&r.data.session;
  if(!sess&&authCode&&sb.auth.exchangeCodeForSession){
