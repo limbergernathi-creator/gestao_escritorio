@@ -752,7 +752,7 @@ input.swt:checked::after{left:23px}
 <input type="file" id="fileU" accept="image/*" hidden>
 <div id="toast" class="toast" hidden></div>
 <dialog id="dlg"><form id="frm"></form></dialog>
-<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div class="err" id="lgx"></div></form></div>
+<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">O link do convite expirou ou já foi usado. Alguns aplicativos de e-mail abrem o link sozinhos antes de você. Digite seu e-mail acima e toque em <b>Receber novo link</b> para criar sua senha.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Cheguei pelo convite, criar minha senha</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 26/12/2026 · convite</p></form></div>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="obra.js"></script>
@@ -819,6 +819,31 @@ if(sb.auth.onAuthStateChange)sb.auth.onAuthStateChange(function(ev,sess){
     Se a chegada foi por convite, a tela de senha vem antes do sistema. */
  if(needPassword&&sess&&(ev==='SIGNED_IN'||ev==='INITIAL_SESSION'))showPassword(sess);
 });
+
+function inviteRedirect(){return location.origin+location.pathname+'?nl_convite=1'}
+async function sendAccessLink(kind){
+ var x=document.getElementById('lgx'),em=document.getElementById('lge').value.trim();
+ x.style.color='';x.textContent='';
+ if(!em){x.textContent='Digite seu e-mail no campo acima primeiro.';document.getElementById('lge').focus();return}
+ x.textContent='Enviando link para '+em+'…';
+ try{
+  var r=kind==='recovery'
+    ?await sb.auth.resetPasswordForEmail(em,{redirectTo:inviteRedirect()})
+    :await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:false,emailRedirectTo:inviteRedirect()}});
+  if(r&&r.error)throw r.error;
+  x.style.color='inherit';
+  x.textContent='Link enviado para '+em+'. Abra o e-mail mais recente e toque no link para criar sua senha. Se não chegar em alguns minutos, confira o spam.';
+ }catch(e){
+  x.textContent='Não foi possível enviar agora. Confira o e-mail digitado, espere alguns minutos e tente de novo, ou peça para a proprietária reenviar o convite.';
+ }
+}
+document.getElementById('lginv').addEventListener('click',async function(){
+ /* Se a sessão do link existe mas a detecção não mostrou a tela, mostra agora. */
+ try{var r=await sb.auth.getSession();var sess=r.data&&r.data.session;
+  if(sess){needPassword=true;showPassword(sess);return}}catch(e){}
+ sendAccessLink('invite');
+});
+document.getElementById('lgforgot').addEventListener('click',function(){sendAccessLink('recovery')});
 sb.auth.getSession().then(async function(r){
  var sess=r.data&&r.data.session;
  if(!sess&&authCode&&sb.auth.exchangeCodeForSession){
@@ -829,13 +854,13 @@ sb.auth.getSession().then(async function(r){
  if(sess&&needPassword){showPassword(sess);return}
  if(sess){start(sess);return}
  L.style.display='flex';
- if(authErr||needPassword){var x=document.getElementById('lgx');if(x)x.textContent='Este link de convite expirou ou já foi usado. Peça para a proprietária reenviar o convite na aba Equipe.'}
+ if(authErr||needPassword){var iv=document.getElementById('lginvite');if(iv)iv.hidden=false;var b=document.getElementById('lginv');if(b)b.textContent='Receber novo link para criar minha senha'}
 });
 })();
 </script>
 <script>
 (function(){
-if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){});}
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(function(r){if(r&&r.update)r.update()}).catch(function(){});}
 var standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone;
 if(standalone)return;
 try{if(localStorage.getItem('nl-instalar-dispensado'))return;}catch(e){}
