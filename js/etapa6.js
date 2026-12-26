@@ -236,7 +236,6 @@ function vMember(){
     <div class="tools">
       <button class="btn" onclick="openF('people','${m.id}')">Editar cadastro</button>
       <button class="btn ghost" onclick="db.preview='${m.id}';save();nav('home')">Ver como ${esc(m.nome.split(' ')[0])}</button>
-      ${CL.on?`<button class="btn ghost" onclick="linkOpen('${m.id}',this)">${m.uid?'Trocar login':'Vincular manualmente'}</button>`:''}
     </div></div>
   <div class="vgr" style="align-items:start">
     <div class="tcard"><h3 style="margin-top:0">Informações</h3>

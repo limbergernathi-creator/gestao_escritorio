@@ -99,6 +99,30 @@ textarea{min-height:70px;resize:vertical}
 .bar2{display:grid;grid-template-columns:150px 1fr 64px 64px;gap:10px;align-items:center;margin-bottom:10px}.bar2 i{display:block;height:10px;border-radius:5px;background:var(--nude)}.bar2 small{color:var(--muted)}
 td.wr{white-space:normal;min-width:150px;font-size:13px;color:var(--muted)}
 .ci{padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
+/* lista de itens do orçamento de obra e cadastro dentro do memorial: estética limpa,
+   linhas separadas por fio fino, sem caixas em volta dos textos e campos */
+.obq-clean table{min-width:0}
+.obq-clean th{font-size:10.5px;letter-spacing:.08em;padding:7px 8px;border-bottom:1px solid var(--line)}
+.obq-clean td{padding:7px 8px;border-bottom:1px solid var(--line)}
+.obq-clean th.num,.obq-clean td.num{text-align:right}
+.obq-clean td.num input{text-align:right}
+.obq-clean .ci,.obq-clean td select,.obq-clean .cks-h select.ci{border:0;background:transparent;border-radius:4px;padding:4px 2px;box-shadow:none}
+.obq-clean .ci:hover,.obq-clean td select:hover{background:var(--chip)}
+.obq-clean .ci:focus,.obq-clean td select:focus{background:var(--chip);outline:0}
+.obq-clean input[type=number]{background-image:none!important;padding-right:2px!important}
+.obq-clean .add{border:0;background:transparent;padding:7px 2px}
+.obq-clean .add:hover,.obq-clean .add:focus{background:var(--chip);outline:0}
+.obq-clean tr.eh td{background:transparent;border-bottom:1px solid var(--line);padding-top:16px}
+.obq-clean .neg{color:var(--late)}
+.obq-cad{margin:14px 0 4px;border-top:1px solid var(--line);padding-top:10px}
+.obq-cad>h4{margin:0 0 2px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.obq-cad details{border-bottom:1px solid var(--line);padding:2px 0}
+.obq-cad summary{cursor:pointer;padding:7px 2px;font-weight:600;list-style:none;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.obq-cad summary::-webkit-details-marker{display:none}
+.obq-cad summary:before{content:"›";color:var(--muted);font-weight:400}
+.obq-cad details[open]>summary:before{content:"⌄"}
+.obq-cad summary .mu{font-weight:400;font-size:12.5px}
+.obq-cad .tools{margin:6px 0 10px}
 .cnt{color:var(--muted);font-weight:400;font-size:12px;margin-left:8px}
 .obs{min-width:230px;min-height:34px;resize:vertical}
 .theme{all:unset;cursor:pointer;margin:22px 8px 0;font-size:13px;color:var(--muted)}.theme:hover{color:var(--brand)}

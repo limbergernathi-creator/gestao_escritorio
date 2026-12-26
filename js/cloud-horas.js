@@ -6,7 +6,7 @@ function ordFix(arr){let last=null;arr.forEach((x,i)=>{if(x._o!=null){last=x._o;
 function cloudBn(){let h='';
 if(CL.offer&&CL.owner)h+=`<div class="bn">Seus dados estão <b>só neste navegador</b>. Para ter login, equipe e recados compartilhados, envie-os para a nuvem. <button class="btn" style="margin-left:10px" onclick="cloudPush()"${CL.busy?' disabled':''}>Enviar para a nuvem</button></div>`;
 else if(CL.offer)h+=`<div class="bn">A nuvem ainda não foi ativada pela proprietária. Você está vendo uma cópia local deste navegador.</div>`;
-if(CL.on&&!CL.owner&&!mem()&&!(typeof duMode==='function'&&duMode()))h+=`<div class="bn">Seu login ainda não está vinculado a uma pessoa da equipe. Peça à proprietária para vincular na aba Equipe.</div>`;
+if(CL.on&&!CL.owner&&!mem()&&!(typeof duMode==='function'&&duMode()))h+=`<div class="bn">Seu login ainda não está ligado a uma pessoa da equipe. Peça à proprietária para enviar o convite para o seu e-mail na aba Equipe.</div>`;
 if(CL.on&&CL.err)h+=`<div class="bn" style="color:var(--late)">Erro de sincronização (${esc(CL.err)}). Algumas alterações podem não ter chegado à nuvem.</div>`;
 return h}
 function cloudSave(){
@@ -27,7 +27,7 @@ let crT=null;
 function cloudRender(f){clearTimeout(crT);crT=setTimeout(()=>{const a=document.activeElement,busy=a&&((a.closest&&a.closest('#main')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||a.isContentEditable);if(busy&&!f){cloudRender();return}applyLook();render()},f?0:350)}
 function cloudStart(){return new Promise(res=>{
 const names=SHARED.concat(['meta']).concat(CL.uid?['personal']:[]);let left=names.length;
-const fin=()=>{if(--left===0){CL.on=true;CL.email=window.NL_USER_EMAIL||CL.email||'';if(typeof inviteAutoLink==='function')inviteAutoLink();if(!db.cfg&&typeof defCfg==='function')db.cfg=defCfg();if(CL.owner){seedTpl();seedCkt();seedCkt2();seedTipoTpl();seedOrcTpl()}res();cloudRender(true)}};
+const fin=()=>{if(--left===0){CL.on=true;CL.email=window.NL_USER_EMAIL||CL.email||'';if(typeof inviteAutoLink==='function')inviteAutoLink();if(!db.cfg&&typeof defCfg==='function')db.cfg=defCfg();if(CL.owner){seedTpl();seedCkt();seedCkt2();seedTipoTpl();seedOrcTpl();if(typeof seedFrm==='function')seedFrm();save()}res();cloudRender(true)}};
 const sub=(path,apply)=>{let first=true;const done=()=>{if(first){first=false;fin()}};try{CL.subs.push(CL.db.collection(path).onSnapshot(sn=>{const ch=apply(sn,first);if(first){first=false;fin()}else if(ch)cloudRender()},e=>{CL.err=(e&&e.code)||'erro';done()}))}catch(e){CL.err='assinatura';done()}};
 SHARED.forEach(c=>sub(c,(sn,first)=>{const sp=CL.snap[c]=first?{}:(CL.snap[c]||{});const arr=first?[]:(db[c]||[]);let ch=first;
  sn.docChanges().forEach(d=>{const id=d.doc.id;if(d.type==='removed'){if(CL.pend[c+'/'+id]>0)return;const i=arr.findIndex(x=>x.id===id);if(i>=0){arr.splice(i,1);ch=true}delete sp[id];return}
@@ -51,9 +51,8 @@ if(db.cfg)await CL.db.doc('meta/cfg').set(clone(db.cfg));if(db.look&&Object.keys
 if(CL.uid)for(const x of (db.quick||[]))await CL.db.doc('data/users/'+CL.uid+'/'+x.id).set(Object.assign({kind:'quick'},clone(x)));
 if(CL.uid)for(const x of (db.pessoal||[]))await CL.db.doc('data/users/'+CL.uid+'/'+x.id).set(Object.assign({kind:'pess'},clone(x)));CL.offer=false;CL.snap={};await cloudStart();toast('Pronto: seus dados agora estão na nuvem.')}catch(e){CL.err=(e&&e.code)||'erro';toast('Não foi possível enviar para a nuvem: '+((e&&e.message)||'erro'))}CL.busy=false;render()}
 async function loadNames(){if(!CL.user||!CL.user.profiles)return;const ids=[...new Set(db.people.map(p=>p.uid).filter(x=>x&&CL.names[x]==null))];if(!ids.length)return;ids.forEach(i=>CL.names[i]='');try{const ps=await CL.user.profiles(ids);ids.forEach(i=>{CL.names[i]=(ps&&ps[i]&&ps[i].name)||'Pessoa vinculada'});render()}catch(e){ids.forEach(i=>{CL.names[i]='Pessoa vinculada'})}}
-function linkOpen(id,btn){const r=btn.getBoundingClientRect();pops={id,kind:'l'};$('#pop').innerHTML=`<div class="ptt" style="cursor:default">Vincular login</div><input id="lkq" placeholder="Buscar pessoa pelo nome…" oninput="linkQ('${id}',this.value)"><div id="lkr" style="margin-top:8px;max-height:200px;overflow:auto"></div><div class="ppa" style="margin-top:8px"><button class="btn ghost" onclick="linkSet('${id}',CL.uid)">Sou eu</button><button class="btn ghost" onclick="popClose()">Fechar</button></div>`;popPlace(r);linkQ(id,'')}
-async function linkQ(id,q){if(!CL.user||!CL.user.search)return;let hs=[];try{hs=await CL.user.search(q||'')}catch(e){}const el=document.getElementById('lkr');if(el)el.innerHTML=hs.map(h=>`<button class="btn ghost" style="display:block;width:100%;text-align:left;margin-bottom:4px" onclick="linkSet('${id}','${esc(h.id)}')">${esc(h.name||'Pessoa')}</button>`).join('')||'<small class="more">Ninguém encontrado.</small>'}
-function linkSet(id,uid){const m=db.people.find(p=>p.id===id);if(!m||!uid)return;db.people.forEach(p=>{if(p.uid===uid&&p!==m){p.uid='';if(p.inviteStatus==='active')p.inviteStatus='sent'}});m.uid=uid;m.inviteStatus='active';m.inviteAcceptedAt=m.inviteAcceptedAt||new Date().toISOString();save();popClose();render()}
+/* Manutenção interna de vínculo, sem interface: o acesso da equipe é só por convite por e-mail (convite.js). */
+function linkSet(id,uid){const m=db.people.find(p=>p.id===id);if(!m||!uid)return;db.people.forEach(p=>{if(p.uid===uid&&p!==m){p.uid='';if(p.inviteStatus==='active')p.inviteStatus='sent'}});m.uid=uid;m.inviteStatus='active';m.inviteAcceptedAt=m.inviteAcceptedAt||new Date().toISOString();save();render()}
 const DOCC=['Contratos','Propostas e orçamentos','Briefing e atendimento','Apresentações','Projeto executivo','Obra','Financeiro','Outros'];
 const MSGC=['Atendimento','Orçamento','Cobrança','Obra','Pós-entrega','Outros'];
 S.pdocs={t:'documento modelo',f:[['cat','Categoria','sel',DOCC],['titulo','Título','text'],['desc','Quando usar (opcional)','text'],['link','Link do Drive','text']]};
@@ -66,7 +65,7 @@ var lko={};
 const lkCats=()=>db.links.filter(x=>x.t==='cat');
 const lkIn=cid=>db.links.filter(x=>x.t==='lk'&&x.cat===cid);
 const lkHost=u=>String(u||'').replace(/^https?:\/\//i,'').replace(/\/$/,'');
-const lkOpen=id=>lko[id]!==undefined?lko[id]:((lkCats()[0]||{}).id===id);
+const lkOpen=id=>!!lko[id];
 function lkTog(id){lko[id]=!lkOpen(id);render()}
 function lkCatAdd(nome){nome=(nome||'').trim();if(!nome)return;if(lkCats().some(c=>nrm(c.nome)===nrm(nome))){toast('Já existe uma categoria com esse nome.');return}const id=uid();db.links.push({id,t:'cat',nome});lko[id]=true;save();render()}
 function lkCatSeed(){['Iluminação','Marcenaria','Metais e louças','Móveis','Revestimentos','Tintas','Inspiração'].forEach(n=>{if(!lkCats().some(c=>c.nome===n))db.links.push({id:uid(),t:'cat',nome:n})});save();render()}

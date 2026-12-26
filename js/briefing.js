@@ -37,7 +37,8 @@ const frmPub=id=>(db.pform||[]).find(f=>f.id===id);
 
 function seedFrm(){
 db.ftpl=db.ftpl||[];db.pform=db.pform||[];
-if(db.ftpl.length)return;
+if(db.ftpl.length){if(db.cfg)db.cfg.frmSeeded=1;return}
+if(db.cfg&&db.cfg.frmSeeded)return;
 const estilo=()=>frmQ('imagens','Quais estilos mais combinam com você?',['Contemporâneo','Minimalista','Clássico','Rústico / natural','Industrial','Escandinavo']);
 const refs=()=>frmQ('upload','Envie imagens de referência do que você gosta');
 const prefBanho=()=>frmQ('imagem','No banheiro principal, você prefere cuba dupla ou cuba simples?',['Cuba dupla','Cuba simples']);
@@ -78,6 +79,7 @@ db.ftpl=[
  frmSec('Operação',[frmQ('multi','Quais áreas são necessárias?',['Vitrine','Área de vendas','Caixa','Provadores','Estoque','Copa / equipe','Banheiro de clientes']),frmQ('simnao','Precisa de cozinha ou área de preparo?'),frmQ('longa','Como o cliente circula e compra hoje?')]),
  frmSec('Identidade e investimento',[frmQ('simnao','A marca tem identidade visual definida?'),frmQ('imagem','Qual clima combina com a marca?',['Premium e elegante','Jovem e colorido','Natural e artesanal','Industrial']),frmQ('unica','Qual investimento imaginam?',['Até R$ 80 mil','R$ 80 a 200 mil','Acima de R$ 200 mil']),refs()])]}
 ];
+if(db.cfg)db.cfg.frmSeeded=1;
 save()}
 
 /* ---------- Configurações: modelos ---------- */

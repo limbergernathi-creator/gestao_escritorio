@@ -55,7 +55,7 @@ function seedOrcTpl(){if(CL.on&&!CL.owner)return;if(!db.tpl.length||db.tpl.some(
 var pgc={};
 function pgTog(k){pgc[k]=!pgc[k];render()}
 function pgGroups(pu){const G=[['Nath','Nath'],['Du','Du'],['Divisão','Divisão (50% cada)'],['Outro','Outro']].map(([k,l])=>[k,l,pu.filter(x=>qOf(x)===k)]).filter(g=>g[2].length);
-return G.map(([k,l,L])=>{const o=!pgc[k],tot=L.reduce((a,x)=>a+Number(x.valor||0),0),cor=PCOL[k==='Divisão'?'Nath':k];
+return G.map(([k,l,L])=>{const o=!!pgc[k],tot=L.reduce((a,x)=>a+Number(x.valor||0),0),cor=PCOL[k==='Divisão'?'Nath':k];
 return `<div class="pgrp"><button class="pgt" onclick="pgTog('${k}')"><span class="chv${o?' o':''}">›</span><span class="pill" style="background:${cor};color:#fff;margin:0">${esc(l)}</span><span class="cnt">${L.length} gasto${L.length===1?'':'s'}</span><b style="margin-left:auto">${brl(tot)}</b></button>${o?`<div class="tw"><table style="min-width:520px"><tr><th>Data</th><th>Descrição</th><th>Valor</th><th></th></tr>${L.map(x=>`<tr><td>${fd(x.data)}</td><td>${esc(x.desc)}${x.fx?' <span class="chip">fixa</span>':''}<small>${[x.cat,k==='Outro'&&x.com?x.com:''].filter(Boolean).map(esc).join(' · ')}</small></td><td><b>${brl(x.valor)}</b></td><td><button class="btn ghost" onclick="pfOpen('fin','${x.id}')">Editar</button></td></tr>`).join('')}</table></div>`:''}</div>`}).join('')}
 
 /* ===== editor de listas (modelos) no estilo checklist ===== */
