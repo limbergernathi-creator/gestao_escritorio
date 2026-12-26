@@ -97,11 +97,33 @@ function homeIntegracoes(and){
    Falha de sincronização nunca bloqueia salvar no sistema: vira aviso
    discreto no card da agenda. Notificação no celular vem do app Google
    Agenda (lembrete padrão do evento). */
-const GCAL_ESCOPO='https://www.googleapis.com/auth/calendar.events';
+const GCAL_ESCOPO='https://www.googleapis.com/auth/calendar.events openid email';
 const gcalClientId=()=>((window.NL_CONFIG||{}).googleClientId||'').trim();
 let gcalToken='',gcalTokenExp=0,gcalErro='',gcalFila=Promise.resolve(),gcalClient=null,gcalPendente=null;
+let gcalEstado='',gcalTentativaSilenciosa=0,gcalRenovando=null;
 const gcalLigado=()=>{try{return localStorage.getItem('nl-gcal-on')==='1'}catch(e){return false}};
-function gcalStatus(){if(!gcalClientId())return 'sem-credencial';return gcalLigado()?'conectado':'nao-conectado'}
+const gcalConta=()=>{try{return localStorage.getItem('nl-gcal-email')||''}catch(e){return ''}};
+const gcalTokenValido=()=>!!gcalToken&&Date.now()<gcalTokenExp-60000;
+function gcalStatus(){
+  if(!gcalClientId())return 'sem-credencial';
+  if(!gcalLigado())return 'nao-conectado';
+  if(gcalTokenValido())return 'conectado';
+  return gcalEstado==='reconecte'?'reconecte':'renovando';
+}
+function gcalGuardaConta(email){
+  try{
+    localStorage.setItem('nl-gcal-on','1');
+    if(email)localStorage.setItem('nl-gcal-email',email);
+    localStorage.setItem('nl-gcal-last-ok',String(Date.now()));
+  }catch(e){}
+}
+async function gcalDescobreConta(){
+  if(!gcalTokenValido())return;
+  try{
+    const r=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+gcalToken}});
+    if(r.ok){const d=await r.json().catch(()=>null);gcalGuardaConta(d&&d.email?d.email:'')}
+  }catch(e){}
+}
 function gcalEvento(e){
   if(!e||!e.data)return null;
   const ini=e.hora||'09:00',fim=e.fim||'';
@@ -123,22 +145,48 @@ function gcalCarregaGIS(){
   });
 }
 async function gcalPedeToken(interativo){
-  if(gcalToken&&Date.now()<gcalTokenExp-60000)return gcalToken;
-  await gcalCarregaGIS();
-  return new Promise((res,rej)=>{
-    if(!gcalClient){
-      gcalClient=google.accounts.oauth2.initTokenClient({
-        client_id:gcalClientId(),scope:GCAL_ESCOPO,
-        callback:r=>{
-          if(r&&r.access_token){gcalToken=r.access_token;gcalTokenExp=Date.now()+(Number(r.expires_in)||3600)*1000;if(gcalPendente)gcalPendente.res(gcalToken)}
-          else if(gcalPendente)gcalPendente.rej(new Error('Autorização do Google não concluída.'));
-          gcalPendente=null;
-        },
-        error_callback:err=>{if(gcalPendente)gcalPendente.rej(new Error((err&&err.message)||'Autorização do Google cancelada.'));gcalPendente=null}
-      });
-    }
-    gcalPendente={res,rej};
-    try{gcalClient.requestAccessToken({prompt:interativo?'':'none'})}catch(e){gcalPendente=null;rej(e)}
+  if(gcalTokenValido())return gcalToken;
+  if(gcalRenovando&&!interativo)return gcalRenovando;
+  const pedido=(async()=>{
+    await gcalCarregaGIS();
+    return new Promise((res,rej)=>{
+      if(!gcalClient){
+        gcalClient=google.accounts.oauth2.initTokenClient({
+          client_id:gcalClientId(),scope:GCAL_ESCOPO,
+          callback:r=>{
+            if(r&&r.access_token){
+              gcalToken=r.access_token;gcalTokenExp=Date.now()+(Number(r.expires_in)||3600)*1000;
+              gcalEstado='conectado';gcalGuardaConta('');
+              if(gcalPendente)gcalPendente.res(gcalToken);
+            }else if(gcalPendente)gcalPendente.rej(new Error('Autorização do Google não concluída.'));
+            gcalPendente=null;
+          },
+          error_callback:err=>{if(gcalPendente)gcalPendente.rej(new Error((err&&err.message)||'Autorização do Google cancelada.'));gcalPendente=null}
+        });
+      }
+      gcalPendente={res,rej};
+      const opcoes={prompt:interativo?'':'none'};
+      if(gcalConta())opcoes.hint=gcalConta();
+      try{gcalClient.requestAccessToken(opcoes)}catch(e){gcalPendente=null;rej(e)}
+    });
+  })();
+  if(!interativo){
+    gcalRenovando=pedido;
+    pedido.then(()=>{if(gcalRenovando===pedido)gcalRenovando=null},()=>{if(gcalRenovando===pedido)gcalRenovando=null});
+  }
+  return pedido;
+}
+function gcalRenovaSilencioso(){
+  if(!gcalClientId()||!gcalLigado()||gcalTokenValido())return;
+  const agora=Date.now();
+  if(agora-gcalTentativaSilenciosa<5*60*1000)return;
+  gcalTentativaSilenciosa=agora;gcalEstado='renovando';
+  gcalPedeToken(false).then(async()=>{
+    gcalEstado='conectado';gcalErro='';await gcalDescobreConta();
+    if(typeof view!=='undefined'&&view==='agenda'&&typeof render==='function')render();
+  }).catch(()=>{
+    gcalEstado='reconecte';
+    if(typeof view!=='undefined'&&view==='agenda'&&typeof render==='function')render();
   });
 }
 async function gcalApi(metodo,caminho,corpo){
@@ -146,7 +194,7 @@ async function gcalApi(metodo,caminho,corpo){
   const r=await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events'+caminho,{
     method:metodo,headers:{Authorization:'Bearer '+tk,'Content-Type':'application/json'},
     body:corpo?JSON.stringify(corpo):undefined});
-  if(r.status===401){gcalToken='';gcalTokenExp=0;throw new Error('Sessão do Google expirada. Reconecta no card da agenda.')}
+  if(r.status===401){gcalToken='';gcalTokenExp=0;gcalEstado='reconecte';throw new Error('O Google pediu uma nova autorização. Toca em Reconectar no card da agenda, tua conexão e teus eventos continuam guardados.')}
   if(!r.ok&&r.status!==404&&r.status!==410)throw new Error('Google Agenda respondeu '+r.status+'.');
   return r;
 }
@@ -180,7 +228,7 @@ async function gcalConnect(){
   if(!gcalClientId())return;
   try{
     await gcalPedeToken(true);
-    try{localStorage.setItem('nl-gcal-on','1')}catch(e){}
+    gcalEstado='conectado';gcalGuardaConta('');await gcalDescobreConta();
     gcalAvisa('');
     const hoje=iso(new Date());
     db.events.filter(e=>e.data&&e.data>=hoje).forEach(gcalSync);
@@ -190,25 +238,30 @@ async function gcalConnect(){
 }
 function gcalDisconnect(){
   try{if(gcalToken&&window.google&&google.accounts&&google.accounts.oauth2)google.accounts.oauth2.revoke(gcalToken,()=>{})}catch(e){}
-  gcalToken='';gcalTokenExp=0;
-  try{localStorage.removeItem('nl-gcal-on')}catch(e){}
+  gcalToken='';gcalTokenExp=0;gcalEstado='';gcalTentativaSilenciosa=0;
+  try{localStorage.removeItem('nl-gcal-on');localStorage.removeItem('nl-gcal-email');localStorage.removeItem('nl-gcal-last-ok')}catch(e){}
   gcalAvisa('');
   if(typeof toast==='function')toast('Google Agenda desconectado. Os eventos já criados lá continuam lá.');
   render();
 }
 function gcalCard(){
-  const st=gcalStatus();
-  const titulo=st==='conectado'?'Google Agenda: conectado':st==='sem-credencial'?'Google Agenda: não conectado':'Google Agenda: não conectado';
+  if(gcalLigado()&&!gcalTokenValido())setTimeout(gcalRenovaSilencioso,0);
+  const st=gcalStatus(),conta=gcalConta();
+  const titulo=st==='conectado'?'Google Agenda: conectado':st==='renovando'?'Google Agenda: renovando conexão':st==='reconecte'?'Google Agenda: reconecte pra sincronizar':'Google Agenda: não conectado';
   const corpo=st==='sem-credencial'
     ?'<p class="more" style="padding:0">Falta o Client ID no config.js pra conectar.</p>'
-    :st==='conectado'
-    ?`<p class="more" style="padding:0 0 8px">Compromissos criados, editados ou excluídos aqui sincronizam com teu Google Agenda, e a notificação no celular vem do app dele.</p>
+    :st==='conectado'||st==='renovando'||st==='reconecte'
+    ?`<p class="more" style="padding:0 0 8px">${st==='conectado'
+        ?`Compromissos criados, editados ou excluídos aqui sincronizam com teu Google Agenda${conta?' ('+esc(conta)+')':''}, e a notificação no celular vem do app dele.`
+        :st==='renovando'
+        ?`Tua conexão${conta?' com '+esc(conta):''} continua guardada. Estou renovando a autorização do Google em silêncio.`
+        :`Tua conexão${conta?' com '+esc(conta):''} continua guardada, mas o Google pediu uma nova autorização neste aparelho. Um toque em Reconectar resolve, sem perder eventos nem compromissos.`}</p>
       ${gcalErro?`<p class="more" style="padding:0 0 8px;color:var(--late)">${esc(gcalErro)}</p>`:''}
-      <button class="btn ghost" onclick="gcalConnect()">Reconectar</button> <button class="btn ghost" onclick="gcalDisconnect()">Desconectar</button>`
-    :`<p class="more" style="padding:0 0 8px">Conecta tua conta Google pra os compromissos daqui aparecerem no teu Google Agenda e notificarem no celular. A autorização é na tela do próprio Google, nenhuma senha é pedida aqui.</p>
+      <button class="btn${st==='reconecte'?'':' ghost'}" onclick="gcalConnect()">Reconectar</button> <button class="btn ghost" onclick="gcalDisconnect()">Desconectar</button>`
+    :`<p class="more" style="padding:0 0 8px">Conecta tua conta Google pra os compromissos daqui aparecerem no teu Google Agenda e notificarem no celular. A autorização é na tela do próprio Google, nenhuma senha é pedida aqui. Cada aparelho e navegador conecta uma vez.</p>
       ${gcalErro?`<p class="more" style="padding:0 0 8px;color:var(--late)">${esc(gcalErro)}</p>`:''}
       <button class="btn" onclick="gcalConnect()">Conectar Google Agenda</button>`;
-  return `<details ${st!=='conectado'?'open ':''}style="border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:12px 16px;margin-bottom:16px">
+  return `<details ${st==='reconecte'||st==='nao-conectado'?'open ':''}style="border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:12px 16px;margin-bottom:16px">
     <summary style="cursor:pointer;font-weight:600">${titulo}</summary>
     <div style="margin-top:10px">${corpo}</div>
   </details>`;

@@ -23,7 +23,7 @@ const EV=['Reunião com cliente','Visita à obra','Compras','Equipe','Outro'];
 const FT=['Parcela','Extra','Custo'];
 const S={
 clients:{t:'cliente',f:[['nome','Nome','text'],['tel','WhatsApp','text'],['email','E-mail','email'],['origem','Como chegou até você','orig'],['cidade','Cidade','text'],['status','Status','sel',CS],['obs','Observações','area']]},
-projects:{t:'projeto',f:[['nome','Nome do projeto','text'],['cid','Cliente','client'],['tipo','Tipo de projeto','tipo'],['escopo','Escopo do projeto','escopo'],['cidade','Cidade','text'],['endereco','Endereço da obra','text'],['metragem','Metragem (m²)','number'],['valor','Valor do projeto (R$)','number'],['parcelas','Nº de parcelas (criadas no financeiro)','number'],['venc1','Vencimento da 1ª parcela (vazio = sem data prevista)','date'],['contrato','Contrato assinado em','date'],['etapa','Etapa atual','sel',ET],['obs','Observações','area']]},
+projects:{t:'projeto',f:[['nome','Nome do projeto','text'],['cid','Cliente','client'],['tipo','Tipo de projeto','tipo'],['escopo','Escopo do projeto','escopo'],['cidade','Cidade','text'],['endereco','Endereço da obra','text'],['metragem','Metragem (m²)','number'],['valor','Valor do projeto (R$)','number'],['parcelas','Nº de parcelas (criadas no financeiro)','number'],['venc1','Vencimento da 1ª parcela (vazio = sem data prevista)','date'],['contrato','Contrato assinado em','date'],['etapa','Etapa atual','sel',ET],['tags','Status (tags)','ptags'],['obs','Observações','area']]},
 events:{t:'compromisso',f:[['titulo','Título','text'],['data','Data','date'],['hora','Hora','time'],['tipo','Tipo','sel',EV],['resp','Responsável','person'],['cid','Cliente','client'],['obs','Observações','area']]},
 tasks:{t:'tarefa',f:[['txt','Tarefa','text'],['pid','Projeto','project'],['gp','Grupo','sel',GN],['resp','Responsável','person'],['prazo','Prazo','date'],['obs','Observação','area']]},
 fin:{t:'lançamento',f:[['desc','Descrição','text'],['pid','Projeto','project'],['cid','Cliente','client'],['tipo','Tipo','sel',FT],['valor','Valor (R$)','number'],['data','Vencimento (vazio = sem data prevista)','date'],['cat','Categoria da despesa','ocat'],['forma','Forma de pagamento','text'],['pago','Pago','chk']]}
@@ -43,7 +43,7 @@ let pc='',cm=iso(new Date()).slice(0,7);
 let hv='proj',hm=iso(new Date()).slice(0,7),ap='',apo=0;
 function nav(v,id){if(v==='tasks'){v='agenda';atab='tk'}view=v;cur=id||'';Q={};etm=false;if(v==='project')ptab='vg';document.body.classList.remove('menu');render();window.scrollTo(0,0)}
 function render(){
-if(OW())genFixas();if(view==='pess'&&!PRV())view='home';if(view==='frela'&&!PRV())view='home';if(view==='pess'&&PRV())genFixasP();
+if(OW())genFixas();if(view==='pess'&&!PRV())view='home';if(view==='frela'&&!PRV())view='home';if(view==='pess'&&PRV()){genFixasP();if(typeof syncFatDu==='function')syncFatDu()}
 if(typeof canView==='function'&&!canView(view))view='home'; /* etapa 6: permissões configuráveis */
 if(typeof navPerms==='function')navPerms();
 document.body.classList.toggle('collab',!OW());
