@@ -48,7 +48,7 @@ argamassa:{n:'Argamassa por betonada (contrapiso, assentamento…)',nota:'Planil
  in:[obqN('area','Área',0,'m²'),obqN('esp','Espessura (se usar área x espessura)',5,'cm'),obqN('rend','Ou rendimento (substitui a espessura)',0,'m³/m²'),obqN('vol','Ou volume direto',0,'m³'),obqN('marg','Margem',5,'%')].concat(OBQ_TRACO(1,0,6)),
  out:[{k:'vol',l:'Volume com margem',u:'m³',info:1},{k:'bet',l:'Nº de betonadas',u:'un',info:1},{k:'cim',l:'Cimento (sacos 50 kg)',u:'un'},{k:'cal',l:'Cal (sacos 20 kg)',u:'un'},{k:'afina',l:'Areia fina',u:'m³'},{k:'amedia',l:'Areia média',u:'m³'},{k:'agrossa',l:'Areia grossa',u:'m³'}],
  calc:i=>{const v0=i.vol>0?i.vol:(i.rend>0?i.area*i.rend:i.area*i.esp/100),v=obqMg(v0,i.marg);return Object.assign({vol:v},obqBet(v,i.tcim,i.tcal,i.tare,i.tipo))}},
-reboco:{n:'Chapisco, reboco e massa finaliza',nota:'Planilha: reboco de 1,5 cm com margem de 5%, traço interno 1:2:9 (areia média) e externo 1:1:6 (areia fina), por betonada na regra da engenheira: parte de cimento = saco de 50 kg, parte de cal = saco de 20 kg, parte de areia = balde de 18 L. Chapisco externo de 0,5 cm, traço 1:3 com areia grossa, margem de 5%. Massa finaliza: o 1,5 da planilha é rendimento em m² por kg por demão (fabricante: 1,5 a 2,3 m²/kg/demão), então kg = área x demãos / rendimento, com 5%, dividido pelo saco de 15 kg. A planilha dividia área por (1,5 x demãos) e subestimava em 4x.',
+reboco:{n:'Chapisco, reboco e massa finaliza',nota:'Nas paredes, área interna e externa puxam as faces internas e externas líquidas do cadastro de paredes da alvenaria, sem cadastrar de novo; no teto, vale o cadastro próprio da laje. Planilha: reboco de 1,5 cm com margem de 5%, traço interno 1:2:9 (areia média) e externo 1:1:6 (areia fina), por betonada na regra da engenheira: parte de cimento = saco de 50 kg, parte de cal = saco de 20 kg, parte de areia = balde de 18 L. Chapisco externo de 0,5 cm, traço 1:3 com areia grossa, margem de 5%. Massa finaliza: o 1,5 da planilha é rendimento em m² por kg por demão (fabricante: 1,5 a 2,3 m²/kg/demão), então kg = área x demãos / rendimento, com 5%, dividido pelo saco de 15 kg. A planilha dividia área por (1,5 x demãos) e subestimava em 4x.',
  in:[obqN('aint','Área interna (paredes ou teto)',0,'m²'),obqN('aext','Área externa',0,'m²'),obqN('area','Área única (orçamentos antigos, se as de cima estiverem zeradas)',0,'m²'),
   obqH('Reboco'),obqN('ere','Espessura',1.5,'cm'),obqN('mre','Margem',5,'%'),
   obqN('ic','Interno: cimento',1,'partes'),obqN('ical','Interno: cal',2,'partes'),obqN('ia','Interno: areia',9,'partes'),{k:'it',l:'Interno: tipo de areia',t:'sel',s:1,o:['Fina','Média','Grossa'],d:'Média'},
@@ -59,21 +59,21 @@ reboco:{n:'Chapisco, reboco e massa finaliza',nota:'Planilha: reboco de 1,5 cm c
  calc:i=>{const ai=i.aint>0?i.aint:0,ae=i.aext>0?i.aext:(ai>0?0:i.area),v=(a)=>obqMg(a*i.ere/100,i.mre);
   const r=obqSum(obqBet(v(ai),i.ic,i.ical,i.ia,i.it),obqBet(v(ae),i.ec,i.ecal,i.ea,i.et),i.chap>0?obqBet(obqMg(ae*i.ech/100,i.mre),i.cc,0,i.ca,'Grossa'):{});
   delete r.bet;const am=ai+ae;r.massa=(i.mcons>0&&i.mdem>0&&i.memb>0)?obqMg(am*i.mdem/i.mcons,i.mmarg)/i.memb:0;return r}},
-graute:{n:'Graute (pontos, viga cinta e vergas)',nota:'Planilha: volume = comprimento total dos furos x área do furo, com margem de 5%, somando pontos, viga cinta e vergas/contravergas no mesmo cálculo. Pontos: furo de 10 x 10 cm. Viga cinta e vergas: furo de canaleta de 9 x 16 cm, comprimento da cinta igual ao das canaletas e o das vergas igual ao da treliça H6. Betonada única de 0,2835 m³ nos dois: cimento 1 saco, água 2 baldes, areia 6 baldes, brita 0 5,75 baldes. A planilha usava areia/brita x 0,036 só nos pontos (betonada 0,495), o que baixava o cimento dos pontos de 176 para 101 kg/m³; unificado no balde de 18 L. Cimento 1 parte = 1 saco. Barras = comprimento total / 12 m, com margem de 5%.',
+graute:{n:'Graute (pontos, viga cinta e vergas)',nota:'Planilha: volume = comprimento total dos furos x área do furo, com margem de 5%, somando pontos, viga cinta e vergas/contravergas no mesmo cálculo. Pontos: furo de 10 x 10 cm. Viga cinta e vergas: furo de canaleta de 9 x 16 cm, comprimento da cinta igual ao das canaletas e o das vergas igual ao da treliça H6. Betonada única de 0,2835 m³ nos dois: cimento 1 saco, água 2 baldes, areia 6 baldes, brita 0 5,75 baldes. A planilha usava areia/brita x 0,036 só nos pontos (betonada 0,495), o que baixava o cimento dos pontos de 176 para 101 kg/m³; unificado no balde de 18 L. Cimento 1 parte = 1 saco. Barras = comprimento total / 12 m, com margem de 5%. Pontos de graute cadastrados na alvenaria (quantidade x altura) alimentam o comprimento dos furos e o das barras, com transpasse de 0,80 m por ponto, igual à planilha. Viga cinta puxa a soma dos comprimentos das paredes e vergas/contravergas puxam a treliça H6 dos vãos.',
  in:[{k:'var',l:'Tipo',t:'sel',s:1,o:['Pontos','Viga cinta / vergas'],d:'Pontos'},obqN('compf','Comprimento total dos furos',0,'m'),obqN('furos','Ou nº de furos',0,'un'),obqN('alt','Altura de cada furo',2.9,'m'),obqN('afuro','Área do furo dos pontos (10 x 10)',100,'cm²'),obqN('compcinta','Comprimento da viga cinta',0,'m'),obqN('compverga','Comprimento de vergas e contravergas',0,'m'),obqN('afurocinta','Área do furo da canaleta (9 x 16)',144,'cm²'),obqN('marg','Margem',5,'%'),
   obqH('Traço'),obqN('tcim','Cimento',1,'partes'),obqN('tagua','Água',2,'partes'),obqN('tare','Areia média',6,'partes'),obqN('tbrita','Brita 0',5.75,'partes'),
-  obqH('Armadura'),obqN('compb','Comprimento total das barras (com transpasse)',0,'m'),obqN('nb','Ou nº de barras',0,'un'),obqN('nbl','Comprimento de cada barra',3,'m'),obqN('bar','Comprimento da barra comercial',12,'m'),obqN('maco','Margem do aço',5,'%')],
+  obqH('Armadura'),obqN('compb','Comprimento total das barras (com transpasse)',0,'m'),obqN('transp','Transpasse por ponto de graute',0.8,'m'),obqN('nb','Ou nº de barras',0,'un'),obqN('nbl','Comprimento de cada barra',3,'m'),obqN('bar','Comprimento da barra comercial',12,'m'),obqN('maco','Margem do aço',5,'%')],
  out:[{k:'vol',l:'Volume com margem',u:'m³',info:1},{k:'bet',l:'Nº de betonadas',u:'un',info:1},{k:'cim',l:'Cimento (sacos 50 kg)',u:'un'},{k:'amedia',l:'Areia média',u:'m³'},{k:'brita0',l:'Brita 0',u:'m³'},{k:'barras',l:'Barras de aço',u:'un'}],
  calc:i=>{const comp=i.compf>0?i.compf:i.furos*i.alt,v=obqMg((comp*i.afuro+(i.compcinta+i.compverga)*i.afurocinta)/10000,i.marg),va=0.018,tot=0.036*i.tcim+0.018*i.tagua+va*(i.tare+i.tbrita),n=tot>0?v/tot:0,cb=i.compb>0?i.compb:i.nb*i.nbl;
   return {vol:v,bet:n,cim:i.tcim*n,amedia:va*i.tare*n,brita0:va*i.tbrita*n,barras:obqMg(obqD(cb,i.bar),i.maco)}}},
-alv_est:{n:'Alvenaria estrutural',nota:'Planilha: blocos orçados por m² de parede líquida e canaleta por metro linear, sem perda. Argamassa de assentamento = área líquida x 0,011 m³/m², com margem de 10%, traço 1:6 por betonada. Treliça H6 (vergas e contravergas, largura + 30 cm) e H8 (viga cinta) em metros lineares. Impermeabilizante Sikatop 100 = área x 2 kg/m² / caixa de 18 kg. Escoras de verga = soma das alturas / 5,40 m.',
- in:[obqN('area','Área bruta de paredes',0,'m²'),obqN('vaos','Área de vãos (portas e janelas)',0,'m²'),obqN('canal','Comprimento de canaletas (viga cinta)',0,'m'),obqN('th6','Comprimento de treliça H6 (vergas + 30 cm)',0,'m'),obqN('th8','Comprimento de treliça H8 (viga cinta)',0,'m'),
+alv_est:{n:'Alvenaria estrutural',nota:'Cadastro de dados só com paredes (comprimento, altura, quantidade e faces), vãos das aberturas e pontos de graute. Daí sai: área bruta menos vãos pra alvenaria; soma dos comprimentos das paredes pra canaleta e treliça H8 da viga cinta; vergas e contravergas dos vãos com largura + 30 cm no total por trecho pra treliça H6 e canaletas de verga/contraverga; faces internas e externas líquidas pra reboco, chapisco e pintura; impermeabilização das primeiras fiadas pelo comprimento das paredes com face interna x altura do bloco x fiadas x 2 faces, mais as áreas molhadas. Blocos por m² de parede líquida, sem perda. Argamassa de assentamento = área líquida x 0,011 m³/m², com margem de 10%, traço 1:6. Sikatop 100 = área x 2 kg/m² / caixa de 18 kg. Escoras de verga = soma das alturas / 5,40 m. Campo derivado editado na mão vira ajuste manual visível, com botão pra voltar ao cadastro.',
+ in:[obqN('area','Área bruta de paredes',0,'m²'),obqN('vaos','Área de vãos (portas e janelas)',0,'m²'),obqN('canal','Canaletas da viga cinta',0,'m'),obqN('canalverga','Canaletas de vergas e contravergas',0,'m'),obqN('th6','Comprimento de treliça H6 (vergas + 30 cm)',0,'m'),obqN('th8','Comprimento de treliça H8 (viga cinta)',0,'m'),
   obqH('Argamassa de assentamento'),obqN('rend','Rendimento',0.011,'m³/m²'),obqN('marg','Margem',10,'%'),obqN('tcim','Cimento',1,'partes'),obqN('tare','Areia média',6,'partes'),
-  obqH('Impermeabilização e escoras'),obqN('aimp','Área a impermeabilizar (fiadas + áreas molhadas)',0,'m²'),obqN('rimp','Consumo Sikatop 100',2,'kg/m²'),obqN('eimp','Caixa',18,'kg'),obqN('escalt','Soma das alturas das escoras de verga',0,'m'),obqN('tabc','Comprimento da tábua',5.4,'m'),
+  obqH('Impermeabilização e escoras'),obqN('aimp','Área a impermeabilizar',0,'m²'),obqN('impaltbloco','Altura do bloco',14,'cm'),obqN('impfiadas','Fiadas impermeabilizadas',4,'fiadas'),obqN('impmolhadas','Áreas molhadas a somar',0,'m²'),obqN('rimp','Consumo Sikatop 100',2,'kg/m²'),obqN('eimp','Caixa',18,'kg'),obqN('escalt','Soma das alturas das escoras de verga',0,'m'),obqN('tabc','Comprimento da tábua',5.4,'m'),
   obqH('Barra de amarração'),obqN('amarr','Comprimento total das barras de amarração',0,'m'),obqN('amarrbar','Comprimento da barra comercial',12,'m'),obqN('amarrmarg','Margem da amarração',5,'%')],
  out:[{k:'bloco',l:'Blocos estruturais (área de parede)',u:'m²'},{k:'canaleta',l:'Blocos canaleta',u:'m'},{k:'cim',l:'Cimento (sacos 50 kg)',u:'un'},{k:'amedia',l:'Areia média',u:'m³'},{k:'tH6',l:'Treliça H6',u:'m'},{k:'tH8',l:'Treliça H8',u:'m'},{k:'imp',l:'Impermeabilizante Sikatop 100 (caixas)',u:'un'},{k:'escoras',l:'Escoras de verga (tábuas)',u:'un'},{k:'amarr',l:'Barras de amarração com perda',u:'un'}],
  calc:i=>{const a=Math.max(0,i.area-i.vaos),arg=obqBet(obqMg(a*i.rend,i.marg),i.tcim,0,i.tare,'Média');
-  return {bloco:a,canaleta:i.canal,cim:arg.cim||0,amedia:arg.amedia||0,tH6:i.th6,tH8:i.th8,imp:obqD(i.aimp*i.rimp,i.eimp),escoras:obqD(i.escalt,i.tabc),amarr:obqMg(obqD(i.amarr,i.amarrbar),i.amarrmarg)}}},
+  return {bloco:a,canaleta:i.canal+i.canalverga,cim:arg.cim||0,amedia:arg.amedia||0,tH6:i.th6,tH8:i.th8,imp:obqD(i.aimp*i.rimp,i.eimp),escoras:obqD(i.escalt,i.tabc),amarr:obqMg(obqD(i.amarr,i.amarrbar),i.amarrmarg)}}},
 pedra:{n:'Pedra grês do muro',nota:'Planilha: área do muro = comprimento x altura. Área da pedra = 0,21 x 0,42 m = 0,088 m². Pedras = área do muro / área da pedra, com margem de 5% de perda. Exemplo: 12 x 1,1 m = 13,2 m², 149,66 pedras, 157,14 com perda. Argamassa de assentamento no cálculo próprio, com rendimento de 0,026 m³/m² e traço 1:6.',
  in:[obqN('comp','Comprimento do muro',0,'m'),obqN('alt','Altura do muro',1.1,'m'),obqN('palt','Altura da pedra',21,'cm'),obqN('pcomp','Comprimento da pedra',42,'cm'),obqN('marg','Margem / perda',5,'%')],
  out:[{k:'area',l:'Área do muro',u:'m²',info:1},{k:'apedra',l:'Área da pedra',u:'m²',info:1,dec:3,dep:'area'},{k:'pedrasSem',l:'Pedras grês (sem perda)',u:'un',info:1},{k:'pedras',l:'Pedras grês com perda',u:'un'}],
@@ -99,10 +99,10 @@ telhado:{n:'Telhado',nota:'Planilha: telhas = área do telhado x rendimento (30 
  in:[obqN('area','Área do telhado',0,'m²'),obqN('tm2','Rendimento da telha',30,'un/m²'),obqN('marg','Margem das telhas',5,'%'),obqN('cum','Comprimento de cumeeira',0,'m'),obqN('cumpeca','Comprimento útil da peça de cumeeira',0.32,'m'),obqN('calha','Comprimento de calha',0,'m'),obqN('rip','Espaçamento das ripas (0 = não calcular)',0,'m'),obqN('cai','Espaçamento dos caibros (0 = não calcular)',0,'m')],
  out:[{k:'telha',l:'Telhas com margem',u:'un'},{k:'cumeeira',l:'Peças de cumeeira',u:'un'},{k:'calha',l:'Calha',u:'m'},{k:'ripas',l:'Ripas',u:'m'},{k:'caibros',l:'Caibros',u:'m'}],
  calc:i=>({telha:obqMg(i.area*i.tm2,i.marg),cumeeira:obqD(i.cum,i.cumpeca),calha:i.calha,ripas:i.rip>0?obqD(i.area,i.rip):0,caibros:i.cai>0?obqD(i.area,i.cai):0})},
-prod:{n:'Pintura por rendimento da lata',nota:'Planilha: latas = área x (1 + margem de 5%) / rendimento da lata. Rendimentos dela: tinta interna e externa 100 m² por lata de 18 L, velvet 14 m² por lata, fundo preparador 270 m² por lata (15 m²/L x 18 L).',
- in:[obqN('area','Área a pintar',0,'m²'),obqN('marg','Margem',5,'%'),obqN('rendLata','Rendimento da lata',100,'m²/lata')],
+prod:{n:'Pintura por rendimento da lata',nota:'Pintura interna e externa puxam as faces internas e externas líquidas do cadastro de paredes da alvenaria, sem cadastrar de novo; teto e outros trechos entram na área extra. Planilha: latas = área x (1 + margem de 5%) / rendimento da lata. Rendimentos dela: tinta interna e externa 100 m² por lata de 18 L, velvet 14 m² por lata, fundo preparador 270 m² por lata (15 m²/L x 18 L).',
+ in:[obqN('area','Área a pintar',0,'m²'),obqN('extra','Área extra (teto etc., somada à área)',0,'m²'),obqN('marg','Margem',5,'%'),obqN('rendLata','Rendimento da lata',100,'m²/lata')],
  out:[{k:'un',l:'Latas necessárias',u:'un'}],
- calc:i=>({un:obqD(obqMg(i.area,i.marg),i.rendLata)})},
+ calc:i=>({un:obqD(obqMg(i.area+i.extra,i.marg),i.rendLata)})},
 areaq:{n:'Área com margem (piso e revestimentos)',nota:'Planilha: quantidade = (área - vãos) x (1 + margem). Margens dela: piso 10%, revestimento de banheiro 10%, pedra de fachada 10%, cozinha 5%.',
  in:[obqN('area','Área',0,'m²'),obqN('vaos','Desconto de vãos',0,'m²'),obqN('marg','Margem',10,'%')],
  out:[{k:'qtd',l:'Quantidade com margem',u:'m²'}],
@@ -172,7 +172,7 @@ function obqMuroCompCad(b,bl){if(!b||!bl||(bl.tp!=='pedra'&&bl.tp!=='aco_muro'&&
  if((obqCadG(bl,'comp').linhas||[]).length)return 0;
  const sib=Object.values(b.bl||{}).find(z=>z.gp===bl.gp&&z.id!==bl.id&&(z.tp==='pedra'||z.tp==='aco_muro'||z.tp==='imp_muro'));
  return sib&&obqCadAtivo(sib,def)?obqCadTot(sib,def).tot:0}
-function obqBlk(b){const R={};Object.values(b.bl||{}).forEach(k=>{const d=OBQ_BT[k.tp];if(!d)return;try{const i=obqCadEff(k,obqInp(d,k.i)),mc=obqMuroCompCad(b,k);if(mc>0)i.comp=mc;R[k.id]=d.calc(i)}catch(e){R[k.id]={}}});return R}
+function obqBlk(b){const R={};Object.values(b.bl||{}).forEach(k=>{const d=OBQ_BT[k.tp];if(!d)return;try{const i=obqCadEff(b,k,obqInp(d,k.i)),mc=obqMuroCompCad(b,k);if(mc>0)i.comp=mc;R[k.id]=d.calc(i)}catch(e){R[k.id]={}}});return R}
 /* ---- padrão editável (aba Etapas padrão na página inicial) ----
    Guardado em db.cfg.obqPadrao: sincroniza junto das configurações, sem
    coleção nova no banco. Nasce da semente OBQ_ET/OBQ_TPL com os mesmos ids
@@ -259,7 +259,7 @@ function obqEnsure(b){if(!Array.isArray(b.it)){const m=obqMk();b.gp=m.gp;b.bl=m.
  b.gp.forEach(g=>{const key='gp:'+g.id,html=b.nt[key];if(html==null)return;delete b.nt[key];
   if(!String(html).replace(/<[^>]*>/g,'').trim())return;
   b.nt[g.et]=(b.nt[g.et]||'')+'<p><b>'+esc(g.nome)+'</b></p>'+html});
- obqMigraEstacas(b);obqMigraMuro(b);obqMigraNovos(b);obqMigraContrapiso(b)}
+ obqMigraEstacas(b);obqMigraMuro(b);obqMigraNovos(b);obqMigraContrapiso(b);obqMigraAlvenaria(b)}
 /* muro de contenção: pedra grês e aço longitudinal são memoriais separados.
    Orçamento antigo tinha os dois juntos no memorial da pedra, com o nº de
    barras digitado: aqui nasce o memorial do aço com os mesmos dados (barras
@@ -555,7 +555,11 @@ function obqPadTab(){const p=obqPad();
  return `<p class="more" style="margin-bottom:12px">Aqui tu configura as etapas, subetapas e itens que nascem em todo orçamento novo. <b>Orçamento que já existe não muda</b>: ele só recebe o padrão novo quando tu clicar em “Restaurar itens padrão” na linha da etapa, e aí só entram os itens que faltam, sem apagar nem renomear o que já está lá. Item com ⚙ tem a quantidade calculada no memorial da etapa. Para reordenar item, segura no ⠿ da linha e arrasta. A categoria nasce automática pelo nome do material; trocar na lista fixa a escolha no padrão.</p>
  ${corpo||'<p class="empty">Nenhuma etapa padrão. Adicione a primeira abaixo.</p>'}
  <div class="tools" style="margin-top:14px;flex-wrap:wrap"><input class="add" style="max-width:420px" placeholder="+ Adicionar etapa padrão (Enter)" onkeydown="if(event.key==='Enter'){obqPadAddEt(this.value)}"><button class="btn ghost" onclick="obqPadReset(this)">Voltar ao padrão original</button></div>`}
-function obqBIn(bid,k,v){const b=obqCur(),bl=b&&b.bl[bid],d=bl&&OBQ_BT[bl.tp];if(!d)return;const f=d.in.find(x=>x.k===k);bl.i=bl.i||{};bl.i[k]=f&&f.s?v:obqPNum(v);const def=obqCadDefs(bl).find(x=>x.k===k||x.k2===k||x.k3===k);if(def&&(obqCadG(bl,def.k).linhas||[]).length)obqCadG(bl,def.k,1).manual=1;save();render()}
+function obqBIn(bid,k,v){const b=obqCur(),bl=b&&b.bl[bid],d=bl&&OBQ_BT[bl.tp];if(!d)return;const f=d.in.find(x=>x.k===k);bl.i=bl.i||{};bl.i[k]=f&&f.s?v:obqPNum(v);
+ if(obqCampoDerivavel(bl,k))obqCadG(bl,k,1).manual=1;
+ else{const def=obqCadDefs(bl).find(x=>x.k===k||x.k2===k||x.k3===k);
+  if(def&&(obqCadG(bl,def.k).linhas||[]).length)obqCadG(bl,def.k,1).manual=1}
+ save();render()}
 function obqBSet(bid,v){const b=obqCur();if(b&&b.bl[bid]){b.bl[bid].nome=v;save()}}
 function obqDelB(bid,btn){const b=obqCur();if(!b||!sure(btn,'obqb'+bid,'Excluir cálculo'))return;delete b.bl[bid];save();render()}
 function obqLink(bid,k){const b=obqCur(),bl=b&&b.bl[bid],d=bl&&OBQ_BT[bl.tp],o=d&&d.out.find(x=>x.k===k);if(!o)return;b.it.push({id:uid(),tid:'',gp:bl.gp,desc:o.l,und:o.u,qtd:'',fonte:'',bk:bid,out:k,preco:'',forn:'',obs:'',perda:0});save();render()}
@@ -572,8 +576,11 @@ radier:[{k:'area',t:'Áreas do radier',tipo:'m2',ex:'L01',u:'m²'},{k:'per',t:'P
 argamassa:[{k:'area',t:'Áreas de assentamento',tipo:'m2',ex:'Trecho 1',u:'m²'}],
 reboco:[{k:'aint',t:'Paredes / teto internos',tipo:'m2',ex:'P01 interna',u:'m²'},{k:'aext',t:'Paredes externas',tipo:'m2',ex:'P01 externa',u:'m²'}],
 graute:[{k:'compf',t:'Pontos / trechos de graute',tipo:'m',ex:'G01',u:'m'},{k:'compcinta',t:'Viga cinta (comprimentos)',tipo:'m',ex:'Trecho 1',u:'m'},{k:'compverga',t:'Vergas e contravergas (comprimentos)',tipo:'m',ex:'J01 verga',u:'m'},{k:'compb',t:'Barras (comprimentos com transpasse)',tipo:'m',ex:'Barra 1',u:'m'}],
-alv_est:[{k:'area',k2:'vaos',t:'Paredes (área bruta e vãos)',tipo:'parede',ex:'P01',u:'m²'},
+alv_est:[{k:'area',t:'Paredes',tipo:'parede',ex:'P01',u:'m²'},
+ {k:'vaos',t:'Vãos das aberturas',tipo:'vao',ex:'J01',u:'m²'},
+ {k:'grautePontos',t:'Pontos de graute',tipo:'ponto',ex:'G01',u:'m'},
  {k:'canal',t:'Canaletas / viga cinta (comprimentos)',tipo:'m',ex:'Trecho 1',u:'m'},
+ {k:'canalverga',t:'Canaletas de vergas e contravergas',tipo:'m',ex:'J01 verga',u:'m'},
  {k:'th6',t:'Treliça H6: vergas e contravergas (+30 cm)',tipo:'m',ex:'J01 verga',u:'m'},
  {k:'th8',t:'Treliça H8: viga cinta (comprimentos)',tipo:'m',ex:'Trecho 1',u:'m'},
  {k:'aimp',t:'Áreas a impermeabilizar',tipo:'m2',ex:'Fiadas / área molhada',u:'m²'},
@@ -590,6 +597,16 @@ telhado:[{k:'area',t:'Águas do telhado (áreas)',tipo:'m2',ex:'Água 1',u:'m²'
 prod:[{k:'area',t:'Áreas a pintar',tipo:'m2',ex:'Parede 1',u:'m²'}],
 areaq:[{k:'area',k2:'vaos',t:'Áreas e vãos',tipo:'parede',ex:'Ambiente 1',u:'m²'}]};
 const obqCadDefs=bl=>OBQ_CAD[bl.tp]||[];
+/* grupos que aparecem na pílula Cadastro de dados: na alvenaria só
+   paredes, vãos e pontos de graute; graute, reboco das paredes e
+   pintura interna/externa puxam daí e não cadastram de novo. Os
+   grupos antigos continuam guardados em bl.cad, sem aparecer. */
+function obqCadDefsVisiveis(bl){const defs=obqCadDefs(bl),nome=String(bl.nome||'').toLowerCase();
+ if(bl.tp==='alv_est')return defs.filter(d=>['area','vaos','grautePontos'].includes(d.k));
+ if(bl.tp==='graute')return [];
+ if(bl.tp==='reboco')return (bl.tid==='rb_laje'||/teto|laje/.test(nome))?defs:[];
+ if(bl.tp==='prod')return (bl.tid==='pi_int'||bl.tid==='pi_ext'||/pintura interna|pintura externa/.test(nome))?[]:defs;
+ return defs}
 /* título do grupo com o nome do próprio memorial (a chave interna não muda,
    então linhas já cadastradas continuam valendo) */
 function obqCadTitulo(bl,def){const nome=String(bl.nome||'').trim(),baixo=nome.toLowerCase();
@@ -604,35 +621,52 @@ function obqCadTitulo(bl,def){const nome=String(bl.nome||'').trim(),baixo=nome.t
 const obqCadG=(bl,k,criar)=>{bl.cad=bl.cad||{};if(criar&&!bl.cad[k])bl.cad[k]={linhas:[],manual:0};return bl.cad[k]||{linhas:[],manual:0}};
 const obqCadQ=l=>{const q=obqPNum(l.qtd);return q>0?q:1};
 function obqCadSub(def,l){const q=obqCadQ(l),c=obqPNum(l.comp),a=obqPNum(l.alt),v=obqPNum(l.vaos),ar=obqPNum(l.area);
- if(def.tipo==='m'||def.tipo==='estaca')return q*c;
+ if(def.tipo==='m'||def.tipo==='estaca'||def.tipo==='ponto')return q*(def.tipo==='ponto'?a:c);
+ if(def.tipo==='vao')return q*(ar>0?ar:obqPNum(l.larg)*a);
  const bruta=ar>0?ar:c*a;
  if(def.tipo==='parede')return q*bruta;
  return q*Math.max(0,bruta-v)}
 function obqCadTot(bl,def){const g=obqCadG(bl,def.k),ls=g.linhas||[];
  const tot=ls.reduce((s,l)=>s+obqCadSub(def,l),0);
  let tot2=0;
- if(def.tipo==='parede')tot2=ls.reduce((s,l)=>s+obqCadQ(l)*obqPNum(l.vaos),0);
+ if(def.tipo==='parede')tot2=ls.reduce((s,l)=>s+obqCadQ(l)*obqPNum(l.comp),0);
  if(def.tipo==='estaca'){const q=ls.reduce((s,l)=>s+obqCadQ(l),0),
   conc=ls.reduce((s,l)=>s+obqCadQ(l)*Math.PI*Math.pow(obqPNum(l.dia)/200,2)*obqPNum(l.comp),0),
   dias=[...new Set(ls.map(l=>obqPNum(l.dia)).filter(x=>x>0))];
   return {tot:q,tot2:q>0?tot/q:0,tot3:tot>0&&conc>0?Math.sqrt(conc/(Math.PI*tot))*200:(dias[0]||0),metros:tot,conc,dias,n:ls.length,manual:!!g.manual}}
  return {tot,tot2,n:ls.length,manual:!!g.manual}}
 const obqCadAtivo=(bl,def)=>{const t=obqCadTot(bl,def);return t.n>0&&t.tot>0&&!t.manual};
-function obqCadEff(bl,i){obqCadDefs(bl).forEach(def=>{if(!obqCadAtivo(bl,def))return;const t=obqCadTot(bl,def);
- i[def.k]=t.tot;if(def.k2)i[def.k2]=t.tot2;if(def.k3&&t.tot3)i[def.k3]=t.tot3;
- if(def.tipo==='estaca')i.estacas=(obqCadG(bl,def.k).linhas||[]).map(l=>({qtd:obqCadQ(l),comp:obqPNum(l.comp),dia:obqPNum(l.dia)}));
- if(bl.tp==='graute'&&def.k==='compf')i.furos=0;
- if(bl.tp==='graute'&&def.k==='compb')i.nb=0});return i}
-const obqCadLinha=(nome,x)=>Object.assign({id:uid(),nome:nome||'',qtd:1,comp:'',alt:'',vaos:'',area:'',dia:''},x||{});
+function obqCadEff(b,bl,i){
+ /* compatível com chamada antiga sem orçamento */
+ if(bl&&bl.tp===undefined&&i===undefined){i=bl;bl=b;b=null}
+ obqCadDefs(bl).forEach(def=>{if(!obqCadAtivo(bl,def))return;const t=obqCadTot(bl,def);
+  /* grupo antigo continua alimentando quando o derivado da alvenaria
+     não existe; quando existe e não é ajuste manual, ele sobrescreve
+     logo abaixo */
+  i[def.k]=t.tot;if(def.k2)i[def.k2]=t.tot2;if(def.k3&&t.tot3)i[def.k3]=t.tot3;
+  if(def.tipo==='estaca')i.estacas=(obqCadG(bl,def.k).linhas||[]).map(l=>({qtd:obqCadQ(l),comp:obqPNum(l.comp),dia:obqPNum(l.dia)}));
+  if(bl.tp==='graute'&&def.k==='compf')i.furos=0;
+  if(bl.tp==='graute'&&def.k==='compb')i.nb=0});
+ if(b){const d=OBQ_BT[bl.tp];
+  (d?d.in:[]).forEach(f=>{if(f.h||f.s)return;const der=obqDerivado(b,bl,f.k);
+   if(der&&!der.manual)i[f.k]=der.valor});
+  if(bl.tp==='graute'){const der=obqDerivado(b,bl,'compf');if(der&&!der.manual)i.furos=0;
+   const derB=obqDerivado(b,bl,'compb');if(derB&&!derB.manual)i.nb=0}}
+ return i}
+const obqCadLinha=(nome,x)=>Object.assign({id:uid(),nome:nome||'',qtd:1,comp:'',alt:'',vaos:'',area:'',dia:'',larg:'',faces:'ext_int',paredeId:'',parede:'',verga:1,contra:1},x||{});
 function obqCadAdd(bid,k){const b=obqCur(),bl=b&&b.bl[bid],def=bl&&obqCadDefs(bl).find(d=>d.k===k);if(!def)return;
  const g=obqCadG(bl,k,1),n=g.linhas.length+1;
  const nova=obqCadLinha(def.ex.replace(/\d+$/,String(n).padStart(2,'0')));
  if(def.tipo==='estaca'){const ult=g.linhas[g.linhas.length-1];
   nova.comp=ult&&Number(ult.comp)>0?Number(ult.comp):(Number(bl.i&&bl.i.comp)>0?Number(bl.i.comp):3.5);
   nova.dia=ult&&Number(ult.dia)>0?Number(ult.dia):(Number(bl.i&&bl.i.dia)>0?Number(bl.i.dia):25)}
+ if(def.tipo==='parede'){const ult=g.linhas[g.linhas.length-1];
+  nova.alt=ult&&Number(ult.alt)>0?Number(ult.alt):2.75;nova.faces=ult&&ult.faces?ult.faces:'ext_int'}
+ if(def.tipo==='ponto'){const ult=g.linhas[g.linhas.length-1];
+  nova.alt=ult&&Number(ult.alt)>0?Number(ult.alt):2.9}
  g.linhas.push(nova);g.manual=0;save();render()}
 function obqCadSet(bid,k,lid,f,v){const b=obqCur(),bl=b&&b.bl[bid],g=bl&&obqCadG(bl,k),l=g&&(g.linhas||[]).find(x=>x.id===lid);if(!l)return;
- l[f]=f==='nome'?v:(v===''?'':obqPNum(v));save();render()}
+ l[f]=['nome','faces','paredeId','parede'].includes(f)?v:(v===''?'':obqPNum(v));save();render()}
 function obqCadDel(bid,k,lid){const b=obqCur(),bl=b&&b.bl[bid],g=bl&&obqCadG(bl,k);if(!g)return;
  g.linhas=(g.linhas||[]).filter(x=>x.id!==lid);save();render()}
 function obqCadDup(bid,k,lid){const b=obqCur(),bl=b&&b.bl[bid],g=bl&&obqCadG(bl,k),i=g?(g.linhas||[]).findIndex(x=>x.id===lid):-1;if(i<0)return;
@@ -642,30 +676,153 @@ function obqCadMove(bid,k,lid,d){const b=obqCur(),bl=b&&b.bl[bid],g=bl&&obqCadG(
  [g.linhas[i],g.linhas[j]]=[g.linhas[j],g.linhas[i]];save();render()}
 function obqCadManual(bid,k,on){const b=obqCur(),bl=b&&b.bl[bid];if(!bl)return;
  const g=obqCadG(bl,k,1);g.manual=on?1:0;save();render()}
+
+/* ---- alvenaria: cadastro só com paredes, vãos e pontos de graute ----
+   Paredes: comprimento, altura, quantidade e faces (externa+interna,
+   2 internas, só interna ou só externa). Vãos: largura, altura,
+   quantidade, parede a que pertence, verga e contraverga. Pontos de
+   graute: quantidade e altura. Todo o resto é derivado daí dentro dos
+   memoriais: canaleta/H8 da viga cinta = soma dos comprimentos das
+   paredes; H6 e canaletas de verga/contraverga = largura + 30 cm no
+   total por trecho (planilha: =largura+0,3); faces internas/externas
+   líquidas alimentam reboco, chapisco e pintura; impermeabilização
+   das primeiras fiadas = comprimento das paredes com face interna x
+   altura do bloco x fiadas x 2 faces + áreas molhadas (planilha:
+   48,15 m de paredes térreas x 0,14 x 4 x 2 = 53,93 m² + 20,76 de
+   áreas molhadas = 74,69 m²). Grupo antigo de cadastro dessas áreas
+   fica guardado, sem aparecer, e o valor que já estava vira ajuste
+   manual visível quando o derivado não reproduz o número dela. */
+const OBQ_FACES={ext_int:[1,1,'Externa + interna'],int_int:[2,0,'2 faces internas'],int:[1,0,'Só interna'],ext:[0,1,'Só externa']};
+const obqFacesDe=l=>OBQ_FACES[l&&l.faces]||OBQ_FACES.ext_int;
+const obqAlvBl=b=>b&&b.bl?Object.values(b.bl).find(k=>k.tp==='alv_est'):null;
+function obqAlvDados(b,alv){alv=alv||obqAlvBl(b);if(!alv)return null;
+ const paredes=(obqCadG(alv,'area').linhas||[]),vaos=(obqCadG(alv,'vaos').linhas||[]),
+  pontos=(obqCadG(alv,'grautePontos').linhas||[]);
+ if(!paredes.length&&!vaos.length&&!pontos.length)return null;
+ const vaoArea=l=>obqCadQ(l)*(obqPNum(l.area)>0?obqPNum(l.area):obqPNum(l.larg)*obqPNum(l.alt));
+ const vaosTot=vaos.reduce((a,l)=>a+vaoArea(l),0);
+ const th6=vaos.reduce((a,l)=>a+obqCadQ(l)*((Number(l.verga)?obqPNum(l.larg)+0.3:0)+(Number(l.contra)?obqPNum(l.larg)+0.3:0)),0);
+ let bruta=0,compParedes=0,faceInt=0,faceExt=0,compImp=0,vaosLigados=0;
+ paredes.forEach(l=>{const q=obqCadQ(l),br=q*(obqPNum(l.area)>0?obqPNum(l.area):obqPNum(l.comp)*obqPNum(l.alt));
+  const meus=vaos.filter(v=>(v.paredeId&&v.paredeId===l.id)||(!v.paredeId&&v.parede&&l.nome&&v.parede===l.nome))
+   .reduce((a,v)=>a+vaoArea(v),0);
+  vaosLigados+=meus;const liq=Math.max(0,br-meus),f=obqFacesDe(l);
+  bruta+=br;compParedes+=q*obqPNum(l.comp);faceInt+=liq*f[0];faceExt+=liq*f[1];
+  if(f[0]>0)compImp+=q*obqPNum(l.comp)});
+ const vaosSolto=Math.max(0,vaosTot-vaosLigados);
+ if(vaosSolto>0){if(faceInt>0)faceInt=Math.max(0,faceInt-vaosSolto);
+  if(faceExt>0)faceExt=Math.max(0,faceExt-vaosSolto)}
+ const ai=alv.i||{},altImp=(Number(ai.impaltbloco)>0?Number(ai.impaltbloco):14)/100,
+  fiadas=Number(ai.impfiadas)>0?Number(ai.impfiadas):4;
+ const pontosComp=pontos.reduce((a,l)=>a+obqCadQ(l)*obqPNum(l.alt),0),
+  pontosQtd=pontos.reduce((a,l)=>a+obqCadQ(l),0);
+ return {alv,paredes,vaos,pontos,bruta,vaosTot,liquida:Math.max(0,bruta-vaosTot),
+  compParedes,faceInt,faceExt,th6,impFiadas:compImp*altImp*fiadas*2,
+  imp:compImp*altImp*fiadas*2+(Number(ai.impmolhadas)||0),
+  pontosComp,pontosQtd,
+  temParedes:paredes.length>0,temVaos:vaos.length>0,temPontos:pontos.length>0}}
+/* campo derivado de um memorial: valor que vem do cadastro da alvenaria,
+   ou null quando o cadastro não tem linha pra derivar. O ajuste manual
+   mora em bl.cad[campo].manual, igual aos grupos antigos. */
+function obqDerivado(b,bl,campo){const D=obqAlvDados(b);if(!D||!bl)return null;
+ const ehRebocoParedes=bl.tp==='reboco'&&bl.tid!=='rb_laje'&&!/teto|laje/.test(String(bl.nome||'').toLowerCase());
+ const ehPintInt=bl.tp==='prod'&&(bl.tid==='pi_int'||/pintura interna/.test(String(bl.nome||'').toLowerCase()));
+ const ehPintExt=bl.tp==='prod'&&(bl.tid==='pi_ext'||/pintura externa/.test(String(bl.nome||'').toLowerCase()));
+ let v=null;
+ if(bl.tp==='alv_est'){
+  if(campo==='area'&&D.temParedes&&D.bruta>0)v=D.bruta;
+  else if(campo==='vaos'&&D.temVaos)v=D.vaosTot;
+  else if((campo==='canal'||campo==='th8')&&D.temParedes)v=D.compParedes;
+  else if((campo==='canalverga'||campo==='th6')&&D.temVaos)v=D.th6;
+  else if(campo==='aimp'&&D.temParedes)v=D.imp}
+ else if(bl.tp==='graute'){
+  if(campo==='compf'&&D.temPontos)v=D.pontosComp;
+  else if(campo==='compb'&&D.temPontos)v=D.pontosComp+D.pontosQtd*(Number(bl.i&&bl.i.transp)>0?Number(bl.i.transp):0.8);
+  else if(campo==='compcinta'&&D.temParedes)v=D.compParedes;
+  else if(campo==='compverga'&&D.temVaos)v=D.th6}
+ else if(ehRebocoParedes||ehPintInt||ehPintExt){
+  if(!D.temParedes)v=null;
+  else if(campo==='aint'||(ehPintInt&&campo==='area'))v=D.faceInt;
+  else if(campo==='aext'||(ehPintExt&&campo==='area'))v=D.faceExt}
+ if(v==null)return null;
+ return {valor:v,manual:!!obqCadG(bl,campo).manual}}
+function obqCampoDerivavel(bl,campo){if(!bl)return false;
+ const nome=String(bl.nome||'').toLowerCase();
+ if(bl.tp==='alv_est')return ['area','vaos','canal','canalverga','th6','th8','aimp'].includes(campo);
+ if(bl.tp==='graute')return ['compf','compb','compcinta','compverga'].includes(campo);
+ if(bl.tp==='reboco'&&bl.tid!=='rb_laje'&&!/teto|laje/.test(nome))return ['aint','aext'].includes(campo);
+ if(bl.tp==='prod'&&(bl.tid==='pi_int'||bl.tid==='pi_ext'||/pintura interna|pintura externa/.test(nome)))return campo==='area';
+ return false}
+/* migração uma vez: vão que estava dentro da linha da parede vira linha
+   do grupo de vãos, sem perder o número; valor já existente que o
+   derivado não reproduz (canaletas 107,15 m, impermeabilizante
+   74,69 m², reboco e pintura pelas faces da planilha) vira ajuste
+   manual visível, com o valor guardado no campo, em vez de mudar em
+   silêncio. Depois disso, editar o campo derivado também vira manual
+   e o botão usar cadastro volta pro derivado. */
+function obqMigraAlvenaria(b){if(!b||!b.bl)return;b.mig26c=b.mig26c||{};
+ if(b.mig26c.alvFaces26)return;b.mig26c.alvFaces26=1;
+ const alv=obqAlvBl(b);if(!alv)return;
+ const gP=obqCadG(alv,'area',1),gV=obqCadG(alv,'vaos',1);
+ gP.linhas=gP.linhas||[];gV.linhas=gV.linhas||[];
+ const vaosAntigos=gP.linhas.reduce((a,l)=>a+obqCadQ(l)*obqPNum(l.vaos),0);
+ if(vaosAntigos>0&&!gV.linhas.length){
+  gV.linhas.push({id:uid(),nome:'Vãos atuais',qtd:1,larg:'',alt:'',area:Math.round(vaosAntigos*100)/100,paredeId:'',parede:'',verga:0,contra:0,comp:'',vaos:'',dia:''});
+  gP.linhas.forEach(l=>{l.vaos=''})}
+ Object.values(b.bl).forEach(bl=>{const d=OBQ_BT[bl.tp];if(!d)return;
+  d.in.forEach(f=>{if(f.h||f.s)return;const der=obqDerivado(b,bl,f.k);if(!der)return;
+   const def=obqCadDefs(bl).find(x=>x.k===f.k);
+   const atual=def&&obqCadAtivo(bl,def)?obqCadTot(bl,def).tot:(Number(bl.i&&bl.i[f.k])||0);
+   if(atual>0&&Math.abs(atual-der.valor)>0.005){
+    bl.i=bl.i||{};bl.i[f.k]=atual;obqCadG(bl,f.k,1).manual=1}})})}
 function obqCadGrupo(b,bl,def){const g=obqCadG(bl,def.k),ls=g.linhas||[],t=obqCadTot(bl,def);
  const d=OBQ_BT[bl.tp],campo=(d.in.find(f=>f.k===def.k)||{}).l||def.k;
  const i=obqInp(d,bl.i),mc=def.k==='comp'?obqMuroCompCad(b,bl):0,usado=obqCadAtivo(bl,def)?t.tot:(mc>0?mc:(Number(i[def.k])||0));
  const inp=(l,f,w)=>`<input type="number" step="any" min="0" class="ci" style="width:${w}px" value="${obqV(l[f])}" onchange="obqCadSet('${bl.id}','${def.k}','${l.id}','${f}',this.value)" aria-label="${f}">`;
+ const sel=(l,f,opts,w)=>`<select class="ci" style="width:${w}px" onchange="obqCadSet('${bl.id}','${def.k}','${l.id}','${f}',this.value)" aria-label="${f}">${opts.map(([v,t])=>`<option value="${esc(v)}"${String(l[f]||'')===String(v)?' selected':''}>${esc(t)}</option>`).join('')}</select>`;
+ const D=bl.tp==='alv_est'?obqAlvDados(b,bl):null;
+ const paredesOpts=[['','Sem parede']].concat((D?D.paredes:[]).map(x=>[x.id,x.nome||'Parede']));
  const cols=def.tipo==='m'?`<th class="num">Qtd.</th><th class="num">${esc(def.lc||'Comp. unit. (m)')}</th>`
   :def.tipo==='estaca'?'<th class="num">Qtd. de estacas</th><th class="num">Profundidade (m)</th><th class="num">Diâmetro (cm)</th>'
+  :def.tipo==='parede'?'<th class="num">Qtd.</th><th class="num">Comprimento (m)</th><th class="num">Altura (m)</th><th class="num">Área direta (m², opcional)</th><th>Faces</th>'
+  :def.tipo==='vao'?'<th class="num">Qtd.</th><th class="num">Largura (m)</th><th class="num">Altura (m)</th><th class="num">Área direta (m², opcional)</th><th>Parede</th><th>Verga</th><th>Contraverga</th>'
+  :def.tipo==='ponto'?'<th class="num">Qtd. de pontos</th><th class="num">Altura (m)</th>'
   :'<th class="num">Qtd.</th><th class="num">Comprimento (m)</th><th class="num">Altura / largura (m)</th><th class="num">Área direta (m², opcional)</th><th class="num">Vãos (m²)</th>';
  const cells=l=>def.tipo==='estaca'
   ?`<td class="num">${inp(l,'qtd',64)}</td><td class="num">${inp(l,'comp',96)}</td><td class="num">${inp(l,'dia',96)}</td>`
+  :def.tipo==='parede'
+  ?`<td class="num">${inp(l,'qtd',64)}</td><td class="num">${inp(l,'comp',96)}</td><td class="num">${inp(l,'alt',96)}</td><td class="num">${inp(l,'area',110)}</td><td>${sel(l,'faces',Object.entries(OBQ_FACES).map(([v,f])=>[v,f[2]]),170)}</td>`
+  :def.tipo==='vao'
+  ?`<td class="num">${inp(l,'qtd',64)}</td><td class="num">${inp(l,'larg',96)}</td><td class="num">${inp(l,'alt',96)}</td><td class="num">${inp(l,'area',110)}</td><td>${sel(l,'paredeId',paredesOpts,150)}</td><td>${sel(l,'verga',[[1,'Sim'],[0,'Não']],80)}</td><td>${sel(l,'contra',[[1,'Sim'],[0,'Não']],80)}</td>`
+  :def.tipo==='ponto'
+  ?`<td class="num">${inp(l,'qtd',80)}</td><td class="num">${inp(l,'alt',96)}</td>`
   :def.tipo==='m'
   ?`<td class="num">${inp(l,'qtd',64)}</td><td class="num">${inp(l,'comp',96)}</td>`
   :`<td class="num">${inp(l,'qtd',64)}</td><td class="num">${inp(l,'comp',96)}</td><td class="num">${inp(l,'alt',96)}</td><td class="num">${inp(l,'area',110)}</td><td class="num">${inp(l,'vaos',84)}</td>`;
  const rows=ls.map(l=>`<tr><td><input class="ci" style="width:100%;min-width:150px" value="${esc(l.nome)}" onchange="obqCadSet('${bl.id}','${def.k}','${l.id}','nome',this.value)" aria-label="Nome da linha"></td>${cells(l)}<td class="num"><b>${obqF(obqCadSub(def,l))} ${def.tipo==='estaca'?'m':esc(def.u)}</b></td><td style="white-space:nowrap"><button class="x" title="Subir linha" onclick="obqCadMove('${bl.id}','${def.k}','${l.id}',-1)">↑</button><button class="x" title="Descer linha" onclick="obqCadMove('${bl.id}','${def.k}','${l.id}',1)">↓</button><button class="x" title="Duplicar linha" onclick="obqCadDup('${bl.id}','${def.k}','${l.id}')">⧉</button><button class="x" title="Excluir linha" onclick="obqCadDel('${bl.id}','${def.k}','${l.id}')">×</button></td></tr>`).join('');
  const totTxt=def.tipo==='estaca'
   ?`Total: <b>${obqF(t.tot)} estacas</b>, profundidade média <b>${obqF(t.tot2)} m</b>${t.dias&&t.dias.length===1?', diâmetro <b>'+obqF(t.dias[0])+' cm</b>':t.dias&&t.dias.length>1?', diâmetros <b>'+t.dias.map(obqF).join(' / ')+' cm</b>':''} (${obqF(t.metros)} m de escavação, ${obqF(t.conc)} m³ de concreto sem perda)`
-  :def.tipo==='parede'
-  ?`Total: <b>${obqF(t.tot)} m² brutos</b> e <b>${obqF(t.tot2)} m² de vãos</b> (líquida ${obqF(Math.max(0,t.tot-t.tot2))} m²)`
+  :def.tipo==='parede'&&D
+  ?`Total: <b>${obqF(D.bruta)} m² brutos</b>, vãos <b>${obqF(D.vaosTot)} m²</b>, líquida <b>${obqF(D.liquida)} m²</b> · comprimento das paredes <b>${obqF(D.compParedes)} m</b> (canaleta e H8 da viga cinta) · faces internas <b>${obqF(D.faceInt)} m²</b> · faces externas <b>${obqF(D.faceExt)} m²</b>`
+  :def.tipo==='vao'&&D
+  ?`Total: <b>${obqF(D.vaosTot)} m² de vãos</b> · vergas e contravergas <b>${obqF(D.th6)} m</b> (largura + 30 cm por trecho, treliça H6 e canaletas)`
+  :def.tipo==='ponto'&&D
+  ?`Total: <b>${obqF(D.pontosQtd)} pontos</b>, <b>${obqF(D.pontosComp)} m</b> de furos de graute`
   :`Total do grupo: <b>${obqF(t.tot)} ${esc(def.u)}</b>`;
  const estado=!ls.length
   ?(mc>0&&!obqCadAtivo(bl,def)
    ?`<span class="mu">Sem linhas aqui: vale o cadastro de trechos do outro memorial do muro (${obqF(mc)} ${esc(def.u)}).</span>`
+   :def.tipo==='parede'?'<span class="mu">Sem paredes: vale o valor digitado no cálculo. Cadastra parede por parede com as faces pra reboco, pintura, canaletas e impermeabilização puxarem daqui.</span>'
+   :def.tipo==='vao'?'<span class="mu">Sem vãos: vale o valor digitado no cálculo. Cadastra porta e janela com largura e altura pra verga e contraverga saírem daqui.</span>'
+   :def.tipo==='ponto'?'<span class="mu">Sem pontos: vale o valor digitado no cálculo de graute.</span>'
    :`<span class="mu">Sem linhas: vale o valor digitado no cálculo (${obqF(usado)} ${esc(def.u)}).</span>`)
+  :t.manual&&(def.tipo==='parede'||def.tipo==='vao')
+  ?`<span class="late">Ajuste manual ativo no campo “${esc(campo)}”: o cálculo usa ${obqF(usado)} ${esc(def.u)}, diferente do cadastro (${obqF(t.tot)} ${esc(def.u)}).</span> <button class="lnk" onclick="obqCadManual('${bl.id}','${def.k}',0)">Voltar a usar o total do cadastro</button>`
   :t.manual
   ?`<span class="late">Ajuste manual ativo: o cálculo usa ${obqF(usado)} ${esc(def.u)}, diferente do cadastro (${obqF(t.tot)} ${esc(def.u)}).</span> <button class="lnk" onclick="obqCadManual('${bl.id}','${def.k}',0)">Voltar a usar o total do cadastro</button>`
+  :def.tipo==='parede'?'<span class="pill">alimenta os cálculos</span> <span class="mu">alvenaria, canaleta/H8 da viga cinta, faces pra reboco e pintura e primeiras fiadas</span>'
+  :def.tipo==='vao'?'<span class="pill">alimenta os cálculos</span> <span class="mu">área de vãos, treliça H6 e canaletas de verga/contraverga</span>'
+  :def.tipo==='ponto'?'<span class="pill">alimenta o cálculo</span> <span class="mu">furos e barras do graute, com transpasse por ponto</span>'
   :`<span class="pill">alimenta o cálculo</span> <span class="mu">campo “${esc(campo)}” de ${esc(bl.nome)}</span>`;
  const resumo=ls.length?totTxt.replace(/<\/?b>/g,''):'sem linhas ainda';
  const ck='cad:'+bl.id+':'+def.k;
@@ -738,7 +895,7 @@ const blks=[];gs.forEach(g=>Object.values(b.bl).filter(k=>k.gp===g.id).forEach(k
 const curto=n=>String(n||'').replace(/\s*\([^)]*\)\s*/g,' ').trim();
 const contGps=gs.filter(g=>g.tid==='p12'||(obqSlug(g.nome)==='contencao'&&blks.some(x=>x.g.id===g.id&&x.k.tp==='pedra')));
 const naCont=x=>contGps.some(g=>g.id===x.g.id);
-const cadBlks=blks.filter(x=>obqCadDefs(x.k).length);
+const cadBlks=blks.filter(x=>obqCadDefsVisiveis(x.k).length);
 /* contenção é por parte da obra: Baldrame (o memorial do baldrame) e
    Muro (pedra, aço longitudinal, impermeabilização e argamassa de
    assentamento). Nas outras etapas, uma pílula por subetapa com
@@ -756,16 +913,16 @@ const pills=pillsList.length>1?`<div class="ckp-pills obq-mem-pills">${pillsList
 const doItem=(pill==='Cadastro de dados'||pill==='Anotações')?[]:(pill==='Baldrame'||pill==='Muro')?blks.filter(x=>naCont(x)&&parteDe(x)===pill):blks.filter(x=>x.g.id===pill);
 const sel=doItem.find(x=>x.k.id===obqMemSub[selKey])||doItem[0];
 const subPills=doItem.length>1?`<div class="ckp-pills obq-mem-pills obq-mem-sub">${doItem.map(x=>`<button class="${sel&&x.k.id===sel.k.id?'on':''}" title="${esc(x.k.nome)} · ${esc(x.g.nome)}" onclick="obqMemSub['${selKey}']='${x.k.id}';render()">${esc(curto(x.k.nome))}</button>`).join('')}</div>`:'';
-const cadView=`<div class="tcard obq-mem-card"><div class="tctop" style="margin:0 0 4px"><h3 style="margin:0;font-size:16px">Cadastro de dados da etapa</h3></div><p class="more" style="margin:0 0 6px">Todos os grupos de medidas da etapa num lugar só, linha a linha igual aos memoriais da planilha. O total de cada grupo alimenta o cálculo correspondente, sem digitar a metragem duas vezes. Campo em destaque creme dentro do memorial é número que veio daqui.</p><div class="obq-cad obq-clean">${cadBlks.map(x=>`<h4 style="margin-top:16px">${esc(x.k.nome)} <span class="mu" style="text-transform:none;letter-spacing:0">· ${esc(x.g.nome)}</span></h4>${obqCadDefs(x.k).map(def=>obqCadGrupo(b,x.k,def)).join('')}`).join('')}</div></div>`;
+const cadView=`<div class="tcard obq-mem-card"><div class="tctop" style="margin:0 0 4px"><h3 style="margin:0;font-size:16px">Cadastro de dados da etapa</h3></div><p class="more" style="margin:0 0 6px">Todos os grupos de medidas da etapa num lugar só, linha a linha igual aos memoriais da planilha. Na alvenaria, cadastra só paredes com as faces, vãos das aberturas e pontos de graute: canaletas, treliças, reboco, pintura e impermeabilização das primeiras fiadas puxam daí, sem cadastrar a mesma parede de novo. Campo em destaque creme dentro do memorial é número que veio daqui; campo derivado editado na mão vira ajuste manual visível.</p><div class="obq-cad obq-clean">${cadBlks.map(x=>`<h4 style="margin-top:16px">${esc(x.k.nome)} <span class="mu" style="text-transform:none;letter-spacing:0">· ${esc(x.g.nome)}</span></h4>${obqCadDefsVisiveis(x.k).map(def=>obqCadGrupo(b,x.k,def)).join('')}`).join('')}</div></div>`;
 const blk=({k,g})=>{const d=OBQ_BT[k.tp];if(!d)return '';
- const eff=obqCadEff(k,obqInp(d,k.i));
+ const eff=obqCadEff(b,k,obqInp(d,k.i));
  /* memorial completo do tipo, com todos os itens dele. Só o diâmetro
     das estacas não aparece aqui: ele fica no cadastro de dados. */
  const campoVis=f=>!(k.tp==='estaca'&&f.k==='dia');
  const inp=(()=>{let pendH='',out='';
   d.in.forEach(f=>{if(f.h){pendH=`<div class="obq-fh">${esc(f.h)}</div>`;return}
    if(!campoVis(f))return;out+=pendH;pendH='';
-   out+=(()=>{const def=obqCadDefs(k).find(x=>x.k===f.k||x.k2===f.k||x.k3===f.k),t=def?obqCadTot(k,def):null,ativo=def&&obqCadAtivo(k,def),muroCad=f.k==='comp'?obqMuroCompCad(b,k):0,v=ativo?eff[f.k]:(muroCad>0?muroCad:(k.i&&k.i[f.k]!=null?k.i[f.k]:f.d)),h=`obqBIn('${k.id}','${f.k}',this.value)`,badge=def&&t.n>0?(ativo?` <button type="button" class="pill" style="border:0;cursor:pointer;font:inherit" title="Abrir a pílula Cadastro de dados" onclick="obqMemSel['${selKey}']='Cadastro de dados';render()">do cadastro: ${obqF(f.k===def.k?t.tot:f.k===def.k2?t.tot2:t.tot3)}</button>`:` <span class="late">manual, cadastro: ${obqF(f.k===def.k?t.tot:f.k===def.k2?t.tot2:t.tot3)}</span> <button class="lnk" onclick="obqCadManual('${k.id}','${def.k}',0)">usar cadastro</button>`):(muroCad>0?` <button type="button" class="pill" style="border:0;cursor:pointer;font:inherit" title="Abrir a pílula Cadastro de dados" onclick="obqMemSel['${selKey}']='Cadastro de dados';render()">do cadastro do muro: ${obqF(muroCad)}</button>`:'');return `<div${ativo||muroCad>0?' class="obq-from-cad"':''}><label>${esc(f.l)}${f.u?' ('+esc(f.u)+')':''}${badge}</label>${f.t==='sel'?`<select onchange="${h}">${f.o.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input type="number" step="any" min="0" value="${obqV(v)}" onchange="${h}">`}</div>`})()});
+   out+=(()=>{const der=obqDerivado(b,k,f.k),def=obqCadDefs(k).find(x=>x.k===f.k||x.k2===f.k||x.k3===f.k),t=def?obqCadTot(k,def):null,ativo=der?!der.manual:(def&&obqCadAtivo(k,def)),muroCad=f.k==='comp'?obqMuroCompCad(b,k):0,v=ativo?eff[f.k]:(muroCad>0?muroCad:(k.i&&k.i[f.k]!=null?k.i[f.k]:f.d)),h=`obqBIn('${k.id}','${f.k}',this.value)`,badge=der?(!der.manual?` <button type="button" class="pill" style="border:0;cursor:pointer;font:inherit" title="Abrir a pílula Cadastro de dados" onclick="obqMemSel['${selKey}']='Cadastro de dados';render()">do cadastro: ${obqF(der.valor)}</button>`:` <span class="late">ajuste manual, cadastro: ${obqF(der.valor)}</span> <button class="lnk" onclick="obqCadManual('${k.id}','${f.k}',0)">usar cadastro</button>`):def&&t.n>0?(ativo?` <button type="button" class="pill" style="border:0;cursor:pointer;font:inherit" title="Abrir a pílula Cadastro de dados" onclick="obqMemSel['${selKey}']='Cadastro de dados';render()">do cadastro: ${obqF(f.k===def.k?t.tot:f.k===def.k2?t.tot2:t.tot3)}</button>`:` <span class="late">manual, cadastro: ${obqF(f.k===def.k?t.tot:f.k===def.k2?t.tot2:t.tot3)}</span> <button class="lnk" onclick="obqCadManual('${k.id}','${def.k}',0)">usar cadastro</button>`):(muroCad>0?` <button type="button" class="pill" style="border:0;cursor:pointer;font:inherit" title="Abrir a pílula Cadastro de dados" onclick="obqMemSel['${selKey}']='Cadastro de dados';render()">do cadastro do muro: ${obqF(muroCad)}</button>`:'');return `<div${ativo||muroCad>0?' class="obq-from-cad"':''}><label><span>${esc(f.l)}${f.u?' ('+esc(f.u)+')':''}</span>${badge?`<span class="obq-badge">${badge}</span>`:''}</label>${f.t==='sel'?`<select onchange="${h}">${f.o.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input type="number" step="any" min="0" value="${obqV(v)}" onchange="${h}">`}</div>`})()});
   return out})();
  const resCalc=d.out.filter(o=>(Number((C.R[k.id]||{})[o.k])>0&&(!o.dep||Number((C.R[k.id]||{})[o.dep])>0))||b.it.some(x=>x.bk===k.id&&x.out===o.k&&Number(x.perda)>0));
  const res=resCalc.length?resCalc.map(o=>{const its=b.it.filter(x=>x.bk===k.id&&x.out===o.k);
