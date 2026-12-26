@@ -326,7 +326,7 @@ const OBQ_CAD={
 viga:[{k:'comp',t:'Vigas / baldrames (comprimentos)',tipo:'m',ex:'VB01',u:'m'}],
 estaca:[{k:'qtd',k2:'comp',t:'Estacas (quantidade e profundidade)',tipo:'estaca',ex:'E01',u:'un'}],
 radier:[{k:'area',t:'Áreas do radier',tipo:'m2',ex:'L01',u:'m²'},{k:'per',t:'Perímetro (espelho do radier)',tipo:'m',ex:'Trecho 1',u:'m'}],
-argamassa:[{k:'area',t:'Áreas (contrapiso / assentamento)',tipo:'m2',ex:'Ambiente 1',u:'m²'}],
+argamassa:[{k:'area',t:'Áreas de assentamento',tipo:'m2',ex:'Trecho 1',u:'m²'}],
 reboco:[{k:'aint',t:'Paredes / teto internos',tipo:'m2',ex:'P01 interna',u:'m²'},{k:'aext',t:'Paredes externas',tipo:'m2',ex:'P01 externa',u:'m²'}],
 graute:[{k:'compf',t:'Pontos / trechos de graute',tipo:'m',ex:'G01',u:'m'},{k:'compb',t:'Barras (comprimentos com transpasse)',tipo:'m',ex:'Barra 1',u:'m'}],
 alv_est:[{k:'area',k2:'vaos',t:'Paredes (área bruta e vãos)',tipo:'parede',ex:'P01',u:'m²'},
@@ -340,9 +340,20 @@ laje:[{k:'area',t:'Áreas da laje',tipo:'m2',ex:'Laje 1',u:'m²'}],
 telhado:[{k:'area',t:'Águas do telhado (áreas)',tipo:'m2',ex:'Água 1',u:'m²'},
  {k:'cum',t:'Cumeeira (comprimentos)',tipo:'m',ex:'Trecho 1',u:'m'},
  {k:'calha',t:'Calhas (comprimentos)',tipo:'m',ex:'Trecho 1',u:'m'}],
-prod:[{k:'area',t:'Paredes / teto a pintar',tipo:'m2',ex:'Parede 1',u:'m²'}],
-areaq:[{k:'area',k2:'vaos',t:'Áreas e vãos (piso / revestimento)',tipo:'parede',ex:'Ambiente 1',u:'m²'}]};
+prod:[{k:'area',t:'Áreas a pintar',tipo:'m2',ex:'Parede 1',u:'m²'}],
+areaq:[{k:'area',k2:'vaos',t:'Áreas e vãos',tipo:'parede',ex:'Ambiente 1',u:'m²'}]};
 const obqCadDefs=bl=>OBQ_CAD[bl.tp]||[];
+/* título do grupo com o nome do próprio memorial (a chave interna não muda,
+   então linhas já cadastradas continuam valendo) */
+function obqCadTitulo(bl,def){const nome=String(bl.nome||'').trim(),baixo=nome.toLowerCase();
+ if(bl.tp==='argamassa'){if(/contrapiso/.test(baixo))return 'Áreas do contrapiso';
+  const resto=nome.replace(/^argamassa\s+(de\s+)?/i,'').trim();
+  return resto?'Áreas de '+resto.charAt(0).toLowerCase()+resto.slice(1):def.t}
+ if(bl.tp==='areaq')return nome?'Áreas e vãos de '+baixo:def.t;
+ if(bl.tp==='prod')return nome?'Áreas de '+baixo:def.t;
+ if(bl.tp==='reboco'&&def.k==='aint'&&/teto|laje/.test(baixo))return 'Áreas do teto';
+ if(bl.tp==='viga')return nome?nome+' (comprimentos)':def.t;
+ return def.t}
 const obqCadG=(bl,k,criar)=>{bl.cad=bl.cad||{};if(criar&&!bl.cad[k])bl.cad[k]={linhas:[],manual:0};return bl.cad[k]||{linhas:[],manual:0}};
 const obqCadQ=l=>{const q=obqPNum(l.qtd);return q>0?q:1};
 function obqCadSub(def,l){const q=obqCadQ(l),c=obqPNum(l.comp),a=obqPNum(l.alt),v=obqPNum(l.vaos),ar=obqPNum(l.area);
@@ -387,7 +398,7 @@ function obqCadFill(bid,k,silencioso){const b=obqCur(),bl=b&&b.bl[bid],def=bl&&o
  if(!silencioso){save();render()}return 1}
 function obqCadFillAll(){const b=obqCur();if(!b)return;let n=0;
  Object.values(b.bl||{}).forEach(bl=>obqCadDefs(bl).forEach(def=>{n+=obqCadFill(bl.id,def.k,1)}));
- save();render();toast(n?n+' grupo(s) preenchido(s) a partir dos valores atuais. Desdobre em linhas quando quiser.':'Nada a preencher: os grupos já têm linhas ou os valores atuais estão zerados.')}
+ save();render();toast(n?'Cadastro criado com os valores atuais em '+n+' grupo(s). Detalha em linhas quando quiser, o resultado não muda.':'Nada a criar: os grupos já têm cadastro ou os valores atuais estão zerados.')}
 function obqCadGrupo(b,bl,def){const g=obqCadG(bl,def.k),ls=g.linhas||[],t=obqCadTot(bl,def);
  const d=OBQ_BT[bl.tp],campo=(d.in.find(f=>f.k===def.k)||{}).l||def.k;
  const i=obqInp(d,bl.i),usado=obqCadAtivo(bl,def)?t.tot:(Number(i[def.k])||0);
@@ -405,13 +416,13 @@ function obqCadGrupo(b,bl,def){const g=obqCadG(bl,def.k),ls=g.linhas||[],t=obqCa
   ?`Total: <b>${obqF(t.tot)} m² brutos</b> e <b>${obqF(t.tot2)} m² de vãos</b> (líquida ${obqF(Math.max(0,t.tot-t.tot2))} m²)`
   :`Total do grupo: <b>${obqF(t.tot)} ${esc(def.u)}</b>`;
  const estado=!ls.length
-  ?`<span class="mu">Sem linhas: vale o valor digitado no cálculo (${obqF(usado)} ${esc(def.u)}).</span> ${usado>0?`<button class="lnk" onclick="obqCadFill('${bl.id}','${def.k}')">Preencher a partir do valor atual</button>`:''}`
+  ?`<span class="mu">Sem linhas: vale o valor digitado no cálculo (${obqF(usado)} ${esc(def.u)}).</span> ${usado>0?`<button class="lnk" onclick="obqCadFill('${bl.id}','${def.k}')">Criar cadastro com o valor atual</button>`:''}`
   :t.manual
   ?`<span class="late">Ajuste manual ativo: o cálculo usa ${obqF(usado)} ${esc(def.u)}, diferente do cadastro (${obqF(t.tot)} ${esc(def.u)}).</span> <button class="lnk" onclick="obqCadManual('${bl.id}','${def.k}',0)">Voltar a usar o total do cadastro</button>`
   :`<span class="pill">alimenta o cálculo</span> <span class="mu">campo “${esc(campo)}” de ${esc(bl.nome)}</span>`;
  const resumo=ls.length?totTxt.replace(/<\/?b>/g,''):'sem linhas ainda';
  const ck='cad:'+bl.id+':'+def.k;
- return `<details${obqOpen[ck]?' open':''}><summary onclick="obqOpen['${ck}']=!this.parentNode.open">${esc(def.t)} <span class="mu">${resumo}</span>${t.manual?' <span class="late">ajuste manual ativo</span>':ls.length?' <span class="pill">alimenta o cálculo</span>':''}</summary>
+ return `<details${obqOpen[ck]?' open':''}><summary onclick="obqOpen['${ck}']=!this.parentNode.open">${esc(obqCadTitulo(bl,def))} <span class="mu">${resumo}</span>${t.manual?' <span class="late">ajuste manual ativo</span>':ls.length?' <span class="pill">alimenta o cálculo</span>':''}</summary>
  <div class="tw"><table style="min-width:640px"><tr><th>Identificação</th>${cols}<th class="num">Subtotal</th><th></th></tr>${rows||'<tr><td colspan="8" class="mu">Nenhuma linha cadastrada ainda. Adicione uma linha por parede, viga ou trecho, igual ao memorial da planilha.</td></tr>'}<tr><td colspan="8">${totTxt} &nbsp; ${estado}</td></tr></table></div>
  <div class="tools"><button class="btn ghost" onclick="obqCadAdd('${bl.id}','${def.k}')">+ Adicionar linha</button></div></details>`}
 /* seção de cadastro dentro do próprio memorial: os grupos daquele cálculo,
@@ -454,13 +465,19 @@ const semCalc=gs.filter(g=>!Object.values(b.bl).some(k=>k.gp===g.id));
 const sel=blks.find(x=>x.k.id===obqMemSel[eid])||blks[0];
 const curto=n=>String(n||'').replace(/\s*\([^)]*\)\s*/g,' ').trim();
 const pills=blks.length>1?`<div class="ckp-pills obq-mem-pills">${blks.map(x=>`<button class="${sel&&x.k.id===sel.k.id?'on':''}" title="${esc(x.k.nome)} · ${esc(x.g.nome)}" onclick="obqMemSel['${eid}']='${x.k.id}';render()">${esc(curto(x.k.nome))}</button>`).join('')}</div>`:'';
+const cadBlks=blks.filter(x=>obqCadDefs(x.k).length);
+const cadCriavel=cadBlks.some(x=>obqCadDefs(x.k).some(def=>!(obqCadG(x.k,def.k).linhas||[]).length&&Number(obqInp(OBQ_BT[x.k.tp],x.k.i)[def.k])>0));
+const cadBtn=!cadBlks.length?'':cadCriavel
+ ?'<div style="margin:14px 0 2px"><button class="btn ghost" onclick="obqCadFillAll()">Criar cadastro com os valores atuais</button><p class="more" style="margin:6px 0 0">Cria uma linha com o total que já tá no cálculo, pra tu detalhar depois sem mudar o resultado.</p></div>'
+ :'<div style="margin:14px 0 2px"><button class="btn ghost" disabled style="opacity:.55;cursor:not-allowed">Criar cadastro com os valores atuais</button><p class="more" style="margin:6px 0 0">Já tem cadastro nesta etapa, ou os valores atuais estão zerados. Edita as linhas dentro de cada memorial.</p></div>';
 const blk=({k,g})=>{const d=OBQ_BT[k.tp];if(!d)return '';
  const eff=obqCadEff(k,obqInp(d,k.i));
  const inp=d.in.map(f=>{if(f.h)return `<div class="obq-fh">${esc(f.h)}</div>`;const def=obqCadDefs(k).find(x=>x.k===f.k||x.k2===f.k),t=def?obqCadTot(k,def):null,ativo=def&&obqCadAtivo(k,def),v=ativo?eff[f.k]:(k.i&&k.i[f.k]!=null?k.i[f.k]:f.d),h=`obqBIn('${k.id}','${f.k}',this.value)`,badge=def&&t.n>0?(ativo?` <span class="pill">do cadastro: ${obqF(f.k===def.k?t.tot:t.tot2)}</span>`:` <span class="late">manual, cadastro: ${obqF(f.k===def.k?t.tot:t.tot2)}</span> <button class="lnk" onclick="obqCadManual('${k.id}','${def.k}',0)">usar cadastro</button>`):'';return `<div><label>${esc(f.l)}${f.u?' ('+esc(f.u)+')':''}${badge}</label>${f.t==='sel'?`<select onchange="${h}">${f.o.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input type="number" step="any" min="0" value="${esc(v)}" onchange="${h}">`}</div>`}).join('');
- const res=d.out.map(o=>{const it=b.it.find(x=>x.bk===k.id&&x.out===o.k);return `<div class="obq-res-it"><div class="obq-res-v"><b id="bo_${k.id}_${o.k}">${obqF((C.R[k.id]||{})[o.k])}</b><span>${esc(o.u)}</span></div><div class="obq-res-l">${esc(o.l)}</div><div class="obq-res-dest">${it?'→ '+C.cod[it.id]+' '+esc(it.desc)+(it.qtd!==''&&it.qtd!=null?' <span class="late">(quantidade editada na lista)</span>':''):(o.info?'informativo':`<button class="lnk" style="margin:0" onclick="obqLink('${k.id}','${o.k}')">+ adicionar à lista</button>`)}</div></div>`}).join('');
+ const resCalc=d.out.filter(o=>Number((C.R[k.id]||{})[o.k])>0);
+ const res=resCalc.length?resCalc.map(o=>{const it=b.it.find(x=>x.bk===k.id&&x.out===o.k);return `<div class="obq-res-it"><div class="obq-res-v"><b id="bo_${k.id}_${o.k}">${obqF((C.R[k.id]||{})[o.k])}</b><span>${esc(o.u)}</span></div><div class="obq-res-l">${esc(o.l)}</div><div class="obq-res-dest">${it?'→ '+C.cod[it.id]+' '+esc(it.desc)+(it.qtd!==''&&it.qtd!=null?' <span class="late">(quantidade editada na lista)</span>':''):(o.info?'informativo':`<button class="lnk" style="margin:0" onclick="obqLink('${k.id}','${o.k}')">+ adicionar à lista</button>`)}</div></div>`}).join(''):'<p class="more" style="margin:2px 0">Preenche os campos abaixo pra calcular.</p>';
  const nk='nota:'+k.id;
  return `<div class="tcard obq-mem-card"><div class="tctop" style="justify-content:space-between;margin:0 0 4px;flex-wrap:nowrap"><input class="ti" style="flex:1;font-weight:600;font-size:16px" value="${esc(k.nome)}" onchange="obqBSet('${k.id}',this.value)" aria-label="Nome do cálculo"><span class="mu" style="white-space:nowrap">${esc(d.n)}</span><button class="x" title="Excluir cálculo" onclick="obqDelB('${k.id}',this)">×</button></div><div class="mu" style="font-size:12.5px;margin-bottom:14px">${C.cod[g.id]} · ${esc(g.nome)}</div><div class="obq-res"><div class="obq-res-t">Resultado</div><div class="obq-res-grid">${res}</div></div>${obqCadSecao(b,k)}<div class="ofg obq-fields">${inp}</div><details class="obq-nota"${obqOpen[nk]?' open':''}><summary onclick="obqOpen['${nk}']=!this.parentNode.open">Como é calculado</summary><p class="more" style="margin:8px 0 0">${esc(d.nota)}</p></details></div>`};
-return `<div style="margin:6px 0 4px"><button class="lnk" style="margin:0" onclick="obqEt='';render()">← Lista de itens</button></div><h2 style="font-size:24px;margin:6px 0 14px">${ei+1} · ${esc(en)} <span class="cnt">${E.tot?brl(E.tot):''}</span></h2>${pills}${sel?blk(sel):'<p class="empty">Nenhum cálculo automático nesta etapa.</p>'}${semCalc.length?`<p class="more" style="margin-top:10px">Sem cálculo automático: ${semCalc.map(g=>esc(g.nome)).join(', ')}. As quantidades desses grupos são digitadas na lista de itens.</p>`:''}${gs.some(g=>Object.values(b.bl).some(k=>k.gp===g.id&&obqCadDefs(k).length))?'<div class="tools" style="margin:12px 0 2px"><button class="btn ghost" onclick="obqCadFillAll()">Preencher cadastros vazios a partir dos valores atuais</button></div>':''}
+return `<div style="margin:6px 0 4px"><button class="lnk" style="margin:0" onclick="obqEt='';render()">← Lista de itens</button></div><h2 style="font-size:24px;margin:6px 0 14px">${ei+1} · ${esc(en)} <span class="cnt">${E.tot?brl(E.tot):''}</span></h2>${pills}${sel?blk(sel):'<p class="empty">Nenhum cálculo automático nesta etapa.</p>'}${semCalc.length?`<p class="more" style="margin-top:10px">Sem cálculo automático: ${semCalc.map(g=>esc(g.nome)).join(', ')}. As quantidades desses grupos são digitadas na lista de itens.</p>`:''}${cadBtn}
 <h3 class="sec" style="margin:30px 0 8px">Observações da etapa</h3>${ntEditor('obqnt',(b.nt||{})[eid]||'',`obqNtSave('${eid}')`)}<p class="more" style="margin-top:8px">Salva sozinho enquanto você escreve. Use para anotar premissas, contatos, medidas conferidas no local…</p>`}
 function obqBuy(b,C){const tg=`<div class="ckp-pills"><button class="${obqBy==='et'?'on':''}" onclick="obqBy='et';render()">Por etapa</button><button class="${obqBy==='forn'?'on':''}" onclick="obqBy='forn';render()">Por fornecedor</button></div>`,S=C.streams;
 if(!S.length)return tg+'<p class="empty">Preencha as quantidades na lista de itens para ver aqui o plano de compras.</p>';

@@ -147,7 +147,9 @@ td.wr{white-space:normal;min-width:150px;font-size:13px;color:var(--muted)}
 .obq-mem-card{padding:20px 22px;border-radius:18px}
 .obq-res{background:var(--chip);border-radius:16px;padding:16px 20px 18px;margin-bottom:16px}
 .obq-res-t{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--brand);margin-bottom:8px}
-.obq-res-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px 22px}
+.obq-res-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px 24px;align-items:stretch}
+.obq-res-it{display:flex;flex-direction:column}
+.obq-res-dest{margin-top:auto;padding-top:3px}
 .obq-res-v{display:flex;align-items:baseline;gap:7px}
 .obq-res-v b{font-size:32px;line-height:1.1;font-weight:700;color:var(--ink)}
 .obq-res-v span{font-size:14px;color:var(--muted)}
@@ -161,11 +163,13 @@ td.wr{white-space:normal;min-width:150px;font-size:13px;color:var(--muted)}
 .obq-cadbar>summary>span{flex:1}
 .obq-cadbar-tot{color:var(--brand);white-space:nowrap}
 .obq-cadbar .obq-cad{margin:6px 0 0;border-top:0;padding:6px 2px 0}
-.obq-fields{margin-bottom:16px}
+.obq-fields{margin-bottom:16px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:18px 24px;align-items:start}
+.obq-fields>div{display:flex;flex-direction:column;min-width:0}
+.obq-fields>div>label{min-height:38px;display:flex;align-items:flex-end;flex-wrap:wrap;gap:4px 8px;line-height:1.35;margin-bottom:2px}
 .obq-fields label{font-size:12.5px;color:var(--muted)}
-.obq-fields input,.obq-fields select{border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:6px 2px;font-size:16px}
+.ofg.obq-fields input,.ofg.obq-fields select{border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:6px 2px;font-size:16px;height:42px;box-sizing:border-box;width:100%}
 .obq-fields input:focus,.obq-fields select:focus{outline:0;border-bottom-color:var(--brand)}
-.obq-fh{grid-column:1/-1;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:10px}
+.obq-fh{grid-column:1/-1;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:8px;min-height:0}
 .obq-nota>summary{cursor:pointer;list-style:none;display:inline-block;color:var(--brand);text-decoration:underline;text-underline-offset:3px;font-size:14px}
 .obq-nota>summary::-webkit-details-marker{display:none}
 @media(max-width:640px){.obq-mem-card{padding:16px}.obq-res{padding:14px 16px}.obq-res-v b{font-size:27px}}
