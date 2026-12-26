@@ -28,7 +28,7 @@ events:{t:'compromisso',f:[['titulo','Título','text'],['data','Data','date'],['
 tasks:{t:'tarefa',f:[['txt','Tarefa','text'],['pid','Projeto','project'],['gp','Grupo','sel',GN],['resp','Responsável','person'],['prazo','Prazo','date'],['obs','Observação','area']]},
 fin:{t:'lançamento',f:[['desc','Descrição','text'],['pid','Projeto','project'],['cid','Cliente','client'],['tipo','Tipo','sel',FT],['valor','Valor (R$)','number'],['data','Vencimento (vazio = sem data prevista)','date'],['cat','Categoria da despesa','ocat'],['forma','Forma de pagamento','text'],['pago','Pago','chk']]}
 };
-S.people={t:'membro',f:[['nome','Nome','text'],['funcao','Função (ex.: arquiteta, estagiário)','text'],['email','E-mail','email'],['tel','WhatsApp','text'],['papel','Acesso no sistema','sel',['Colaborador','Proprietária']],['aniv','Aniversário','date'],['cor','Cor nas etiquetas','cor']]};
+S.people={t:'membro',f:[['nome','Nome','text'],['funcao','Função (ex.: arquiteta, estagiário)','text'],['email','E-mail','email'],['tel','WhatsApp','text'],['papel','Acesso no sistema','sel',['Colaborador','Proprietária']],['roleId','Papel (permissões)','role'],['aniv','Aniversário','date'],['cor','Cor nas etiquetas','cor']]};
 S.holidays={t:'feriado',f:[['nome','Nome','text'],['data','Data','date']]};
 const cn=id=>(db.clients.find(c=>c.id===id)||{}).nome||'';
 const pn=id=>(db.projects.find(p=>p.id===id)||db.pessoal.find(p=>p.id===id&&p.k==='fprj')||{}).nome||'';
@@ -47,9 +47,9 @@ if(OW())genFixas();if(view==='pess'&&!PRV())view='home';if(view==='frela'&&!PRV(
 if(typeof canView==='function'&&!canView(view))view='home'; /* etapa 6: permissões configuráveis */
 if(typeof navPerms==='function')navPerms();
 document.body.classList.toggle('collab',!OW());
-const on=({client:'clients',project:'projects'})[view]||view;
+const on=({client:'clients',project:'projects',member:'team'})[view]||view;
 document.querySelectorAll('nav button[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===on));
-$('#main').innerHTML=bn()+({obq:()=>(typeof obqView==='function'?obqView():'<h1>Orçamento de obra</h1><p class="empty">Não foi possível carregar o módulo. Confira se o arquivo obra.js foi enviado ao GitHub junto com o index.html.</p>'),pess:vPess,frela:vFrela,forn:vForn,conv:vConv,team:vTeam,pad:vPad,cfg2:vCfg2,home:vHome,agenda:vAgenda,clients:vClients,client:vClient,orc:vOrc,hours:vHours,portal:vPortal,projects:vProjects,project:vProject,cfg:vCfg,tasks:vTasks,fin:vFin})[view]();drawT();drawFav();drawUsr();drawBell();scrollChat();
+$('#main').innerHTML=bn()+({obq:()=>(typeof obqView==='function'?obqView():'<h1>Orçamento de obra</h1><p class="empty">Não foi possível carregar o módulo. Confira se o arquivo obra.js foi enviado ao GitHub junto com o index.html.</p>'),pess:vPess,frela:vFrela,forn:vForn,conv:vConv,team:vTeam,member:typeof vMember==='function'?vMember:vTeam,pad:vPad,cfg2:vCfg2,home:vHome,agenda:vAgenda,clients:vClients,client:vClient,orc:vOrc,hours:vHours,portal:vPortal,projects:vProjects,project:vProject,cfg:vCfg,tasks:vTasks,fin:vFin})[view]();drawT();drawFav();drawUsr();drawBell();scrollChat();
 }
 const opts=(l,c)=>l.map(o=>`<option${o===c?' selected':''}>${esc(o)}</option>`).join('');
 const ST=['Não iniciada','Em andamento','Em revisão','Finalizada'];

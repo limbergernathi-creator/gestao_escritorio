@@ -3,6 +3,11 @@ if(!db.cfg)db.cfg=defCfg();
 let arm='';
 function sure(btn,key,label){if(arm===key){arm='';return true}arm=key;btn.dataset.t=btn.dataset.t||btn.textContent;btn.textContent=btn.dataset.t==='×'?'Excluir?':(label||'Confirmar exclusão');btn.style.color='var(--late)';btn.style.borderColor='var(--late)';setTimeout(()=>{if(arm===key){arm='';btn.textContent=btn.dataset.t;btn.style.color='';btn.style.borderColor=''}},4000);return false}
 function del(k,id,btn){
+if(typeof can==='function'){
+  if(k==='projects'&&!can('projExcluir')){toast('Seu papel não permite excluir projetos.');return}
+  if(k==='tasks'&&!can('projExcluirTarefas')){toast('Seu papel não permite excluir tarefas.');return}
+  if(k==='people'&&typeof permActor==='function'&&permActor()){toast('O cadastro completo da equipe é só da proprietária.');return}
+}
 if(!sure(btn,k+id))return;
 const evDel=k==='events'?db.events.find(x=>x.id===id):null;
 db[k]=db[k].filter(x=>x.id!==id);

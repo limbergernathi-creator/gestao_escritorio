@@ -4,24 +4,108 @@
    look.perms, look.etapas, look.status, look.statusDone, look.logoMini,
    look.nude/late/ok. Conteúdo do editor continua HTML no campo de sempre. */
 
-/* ================= permissões por tipo de acesso ================= */
+/* ================= papéis e permissões por pessoa =================
+   Papéis padrão editáveis em db.look.roles; personalização por pessoa em
+   people[].perms (por cima do papel); papel da pessoa em people[].roleId.
+   A configuração antiga por área (look.perms.collab) continua valendo como
+   base para quem não tem papel/personalização, para não mudar acesso atual.
+   Proprietária nunca é travada. Cadastro completo da equipe: só ela. */
 const PERM_AREAS=[
 ['home','Início',1],['projects','Projetos',1],['agenda','Agenda e tarefas',1],
 ['conv','Conversas',1],['hours','Controle de horas',1],['pad','Padrões e processos',1],
 ['clients','Clientes',1],['fin','Financeiro',0],['orc','CRM',0],
-['obq','Orçamento de obra',0],['team','Equipe',0],['forn','Fornecedores',0],
+['obq','Orçamento de obra',0],['team','Equipe (nome e contato)',1],['forn','Fornecedores',0],
 ['proj:ac','Área do cliente (dentro do projeto)',0],
 ['cfg2','Configurações',0,'lock'],['pess','Meu espaço',0,'lock'],['frela','Freelas',0,'lock']];
 const PERM_ALIAS={client:'clients',project:'projects',tasks:'agenda',cfg:'cfg2',portal:'proj:ac'};
+const PERM_GROUPS=[
+['Projetos',[
+ ['projAtua','Ver projetos onde atua'],
+ ['projEtapasAtua','Ver apenas etapas e tarefas onde atua'],
+ ['projArquivos','Ver arquivos dos projetos'],
+ ['projCriar','Criar projetos'],
+ ['projVerTodos','Ver todos os projetos'],
+ ['projEditarTodos','Editar todos os projetos'],
+ ['projComentar','Comentar e reagir às tarefas a que tem acesso'],
+ ['projExcluirTarefas','Excluir tarefas, subtarefas e etapas com tarefas (as horas apontadas nelas saem junto)'],
+ ['projExcluir','Excluir projetos']]],
+['Comercial',[['comOportunidades','Ver oportunidades']]],
+['Financeiro geral',[
+ ['finVer','Ver o financeiro geral (contas, fluxo de caixa, DRE e relatórios)'],
+ ['finLancar','Lançar e editar no financeiro geral e aprovar despesas'],
+ ['finSalarios','Ver salários da equipe']]],
+['Financeiro dos projetos',[
+ ['finProjVer','Ver o financeiro dos projetos'],
+ ['finProjLancar','Lançar e editar no financeiro dos projetos'],
+ ['finProjLucro','Ver custos e lucro dos projetos']]],
+['Agenda, clientes e equipe',[
+ ['agendaVer','Ver agenda e tarefas'],
+ ['tarefasEditar','Criar e editar tarefas'],
+ ['horasVer','Ver e lançar as próprias horas'],
+ ['clientesVer','Ver clientes'],
+ ['conversasVer','Ver conversas'],
+ ['padroesVer','Ver padrões e processos'],
+ ['fornecedoresVer','Ver fornecedores'],
+ ['obraVer','Ver orçamento de obra'],
+ ['areaCliente','Ver a área do cliente dentro do projeto'],
+ ['equipeVer','Ver a equipe (só nome e contato)']]],
+];
+const PERM_KEYS=PERM_GROUPS.flatMap(g=>g[1].map(x=>x[0]));
+const PERM_LEGACY={finVer:'fin',finLancar:'fin',comOportunidades:'orc',equipeVer:'team',agendaVer:'agenda',horasVer:'hours',clientesVer:'clients',conversasVer:'conv',padroesVer:'pad',fornecedoresVer:'forn',obraVer:'obq',areaCliente:'proj:ac'};
+const ROLE_DEF=[
+ {id:'arquiteto',nome:'Arquiteto',perms:{projAtua:1,projEtapasAtua:0,projArquivos:1,projCriar:1,projVerTodos:1,projEditarTodos:1,projComentar:1,projExcluirTarefas:1,projExcluir:0,comOportunidades:1,finVer:0,finLancar:0,finSalarios:0,finProjVer:1,finProjLancar:1,finProjLucro:0,agendaVer:1,tarefasEditar:1,horasVer:1,clientesVer:1,conversasVer:1,padroesVer:1,fornecedoresVer:1,obraVer:1,areaCliente:1,equipeVer:1}},
+ {id:'estagiario',nome:'Estagiário',perms:{projAtua:1,projEtapasAtua:1,projArquivos:1,projCriar:0,projVerTodos:0,projEditarTodos:0,projComentar:1,projExcluirTarefas:0,projExcluir:0,comOportunidades:0,finVer:0,finLancar:0,finSalarios:0,finProjVer:0,finProjLancar:0,finProjLucro:0,agendaVer:1,tarefasEditar:1,horasVer:1,clientesVer:0,conversasVer:1,padroesVer:1,fornecedoresVer:0,obraVer:0,areaCliente:0,equipeVer:1}},
+ {id:'colaborador',nome:'Colaborador',perms:{projAtua:1,projEtapasAtua:0,projArquivos:1,projCriar:0,projVerTodos:1,projEditarTodos:0,projComentar:1,projExcluirTarefas:0,projExcluir:0,comOportunidades:0,finVer:0,finLancar:0,finSalarios:0,finProjVer:0,finProjLancar:0,finProjLucro:0,agendaVer:1,tarefasEditar:1,horasVer:1,clientesVer:1,conversasVer:1,padroesVer:1,fornecedoresVer:0,obraVer:0,areaCliente:0,equipeVer:1}},
+];
+function rolesList(){
+  const r=db.look&&db.look.roles;
+  if(Array.isArray(r)&&r.length&&r.every(x=>x&&x.id&&x.nome))return r;
+  return ROLE_DEF.map(x=>({id:x.id,nome:x.nome,perms:Object.assign({},x.perms)}));
+}
+function rolesSave(list){db.look=db.look||{};db.look.roles=list;save()}
+function roleOf(m){
+  const list=rolesList();
+  return list.find(x=>x.id===(m&&m.roleId))||list.find(x=>x.id==='colaborador')||list[0];
+}
+function permActor(){
+  const pv=typeof prev==='function'?prev():null;
+  if(pv)return pv;
+  if(typeof CL!=='undefined'&&CL.on){
+    if(CL.owner)return null; /* proprietária logada */
+    const m=typeof mem==='function'?mem():null;
+    return m||{nome:'',papel:'Colaborador'};
+  }
+  return null; /* sem nuvem: uso local da proprietária */
+}
+function can(k){
+  const a=permActor();
+  if(!a||a.papel==='Proprietária')return true;
+  if(a.perms&&typeof a.perms[k]==='boolean')return a.perms[k];
+  if(a.roleId){const r=roleOf(a);if(r&&r.perms&&typeof r.perms[k]==='boolean')return r.perms[k]}
+  const leg=PERM_LEGACY[k],p=db.look&&db.look.perms&&db.look.perms.collab;
+  if(leg&&p&&typeof p[leg]==='boolean')return p[leg];
+  const r=roleOf(a);
+  return !!(r&&r.perms&&r.perms[k]);
+}
+function projAtua(p){
+  const me=typeof ME==='function'?ME():'';
+  if(!me||!p)return false;
+  return db.tasks.some(t=>t.pid===p.id&&t.resp===me)||db.hours.some(h=>h.pid===p.id&&h.pessoa===me);
+}
 function canView(v){
+  if(v==='member')return !permActor(); /* cadastro completo: só proprietária */
   v=PERM_ALIAS[v]||v;
-  if(OW())return true; /* proprietária nunca é travada */
+  if(OW()&&!permActor())return true;
   const a=PERM_AREAS.find(x=>x[0]===v);
+  if(a&&a[3]==='lock')return false;
+  const map={fin:'finVer',orc:'comOportunidades',team:'equipeVer',agenda:'agendaVer',hours:'horasVer',clients:'clientesVer',conv:'conversasVer',pad:'padroesVer',forn:'fornecedoresVer',obq:'obraVer','proj:ac':'areaCliente'};
+  if(v==='projects'||v==='project')return can('projVerTodos')||can('projAtua');
+  if(map[v])return can(map[v]);
+  if(v==='home')return true;
   if(!a)return false;
-  if(a[3]==='lock')return false; /* configurações e áreas pessoais: sempre só proprietária */
   const p=db.look&&db.look.perms&&db.look.perms.collab;
   if(p&&typeof p[v]==='boolean')return p[v];
-  return !!a[2]; /* sem configuração salva, vale o acesso atual */
+  return !!a[2];
 }
 function permSet(k,on){
   db.look=db.look||{};db.look.perms=db.look.perms||{};db.look.perms.collab=db.look.perms.collab||{};
@@ -37,20 +121,137 @@ function navPerms(){
   });
   if(gt)gt.style.display=any?'':'none';
 }
-function permsHtml(){
-  const rows=PERM_AREAS.map(([k,l,def,lock])=>{
-    const on=lock?false:canViewCollab(k,def);
-    return `<tr><td>${l}${lock?' <small class="mu">(sempre só proprietária)</small>':''}</td>
-    <td style="text-align:center"><input type="checkbox" checked disabled aria-label="Proprietária vê ${l}"></td>
-    <td style="text-align:center"><input type="checkbox"${on?' checked':''}${lock?' disabled':''} onchange="permSet('${k}',this.checked)" aria-label="Colaborador vê ${l}"></td></tr>`;
-  }).join('');
-  return `<p class="more" style="margin-bottom:10px">Marque o que cada tipo de acesso pode visualizar. Vale na hora, no menu e nas telas. Sem marcar nada, fica como hoje. Use “visualizar como” na Equipe para conferir como o colaborador enxerga.</p>
-  <div class="tw"><table style="min-width:480px"><tr><th>Área</th><th style="text-align:center">Proprietária</th><th style="text-align:center">Colaborador</th></tr>${rows}</table></div>
-  <p class="more" style="margin-top:10px">Isso controla o que aparece na tela. A proteção real no banco de dados continua sendo a do Supabase.</p>`;
-}
 function canViewCollab(k,def){
   const p=db.look&&db.look.perms&&db.look.perms.collab;
   return p&&typeof p[k]==='boolean'?p[k]:!!def;
+}
+/* interruptores agrupados com contagem, como no exemplo dela */
+let permDraft=null; /* {kind:'person'|'role',id,perms:{}} */
+function permGroupsHtml(perms,onchange){
+  return PERM_GROUPS.map(([g,items])=>{
+    const on=items.filter(([k])=>perms[k]).length;
+    return `<div class="pmg"><h4>${g} <span class="cnt">${on}/${items.length}</span></h4>${items.map(([k,l])=>`
+      <label class="pmr"><span>${l}</span><input type="checkbox" class="swt" ${perms[k]?'checked':''} onchange="${onchange}('${k}',this.checked)" aria-label="${esc(l)}"></label>`).join('')}</div>`;
+  }).join('');
+}
+function personPerms(m){
+  const base=Object.assign({},(roleOf(m)||{}).perms||{});
+  return Object.assign(base,m.perms||{});
+}
+function permDraftStart(kind,id,perms){permDraft={kind,id,perms:Object.assign({},perms)};render()}
+function permDraftSet(k,on){if(permDraft){permDraft.perms[k]=!!on;render()}}
+function permDraftCancel(){permDraft=null;render()}
+function permDraftSave(){
+  if(!permDraft)return;
+  const clean={};PERM_KEYS.forEach(k=>clean[k]=!!permDraft.perms[k]);
+  if(permDraft.kind==='person'){
+    const m=db.people.find(x=>x.id===permDraft.id);if(m)m.perms=clean;
+  }else{
+    const list=rolesList().map(r=>r.id===permDraft.id?Object.assign({},r,{perms:clean}):r);
+    db.look=db.look||{};db.look.roles=list;
+  }
+  permDraft=null;save();render();toast('Permissões salvas.');
+}
+function personPermsHtml(m){
+  const editing=permDraft&&permDraft.kind==='person'&&permDraft.id===m.id;
+  const perms=editing?permDraft.perms:personPerms(m);
+  const role=roleOf(m);
+  return `<div class="tcard"><div class="tctop" style="justify-content:space-between;margin:0 0 6px">
+    <h3 style="margin:0">Personalizar permissões</h3>
+    ${editing?`<span class="tools"><button class="btn ghost" onclick="permDraftCancel()">Cancelar</button><button class="btn" onclick="permDraftSave()">Salvar</button></span>`
+             :`<button class="btn ghost" onclick="permDraftStart('person','${m.id}',personPerms(db.people.find(x=>x.id==='${m.id}')))">Editar permissões</button>`}
+    </div>
+    <p class="more" style="margin:0 0 10px">Base do papel <b>${esc(role?role.nome:'Colaborador')}</b>${m.perms?' com personalização desta pessoa':''}. O que mudar aqui vale só para ${esc(m.nome.split(' ')[0])}.</p>
+    <div class="${editing?'':'pm-ro'}">${permGroupsHtml(perms,'permDraftSet')}</div>
+    ${m.perms&&!editing?`<button class="lnk" onclick="const m=db.people.find(x=>x.id==='${m.id}');if(m){delete m.perms;save();render()}">Voltar às permissões do papel</button>`:''}
+  </div>`;
+}
+function roleCreate(){
+  const sel=document.getElementById('rolebase'),nm=document.getElementById('rolename');
+  const nome=(nm&&nm.value||'').trim();if(!nome){toast('Dê um nome ao papel.');return}
+  const base=rolesList().find(r=>r.id===(sel&&sel.value))||rolesList()[0];
+  const list=rolesList().slice();
+  list.push({id:'papel'+Date.now(),nome,perms:Object.assign({},base?base.perms:{})});
+  rolesSave(list);render();toast('Papel criado a partir de '+(base?base.nome:'')+'.');
+}
+function roleRename(id,v){
+  v=(v||'').trim();if(!v){render();return}
+  rolesSave(rolesList().map(r=>r.id===id?Object.assign({},r,{nome:v}):r));render();
+}
+function roleDel(id,btn){
+  if(!sure(btn,'role'+id))return;
+  rolesSave(rolesList().filter(r=>r.id!==id));
+  db.people.forEach(m=>{if(m.roleId===id)m.roleId='colaborador'});
+  save();render();
+}
+function rolesHtml(){
+  const list=rolesList();
+  return `<p class="more" style="margin:0 0 12px">O papel define o que cada pessoa vê e faz. Crie um a partir de um papel parecido e ajuste só o que muda. Na ficha de cada pessoa dá para personalizar por cima do papel.</p>
+  <div class="tctop" style="margin:0 0 14px;flex-wrap:wrap">
+    <input id="rolename" class="ci" placeholder="Nome do novo papel (ex.: Arquiteto sênior)" style="flex:1;min-width:200px">
+    <select id="rolebase" class="ci" aria-label="Criar a partir de">${list.map(r=>`<option value="${r.id}">a partir de ${esc(r.nome)}</option>`).join('')}</select>
+    <button class="btn" onclick="roleCreate()">Criar um papel</button>
+    <button class="btn ghost" onclick="nav('team')">Membros da equipe</button>
+  </div>
+  ${list.map(r=>{
+    const editing=permDraft&&permDraft.kind==='role'&&permDraft.id===r.id;
+    const perms=editing?permDraft.perms:Object.assign({},r.perms||{});
+    const n=db.people.filter(m=>(m.roleId||'colaborador')===r.id).length;
+    const on=PERM_KEYS.filter(k=>perms[k]).length;
+    return `<div class="tcard" style="margin-bottom:12px">
+      <div class="tctop" style="justify-content:space-between;margin:0">
+        <span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input class="ti" style="font-weight:700;width:auto;min-width:150px" value="${esc(r.nome)}" onchange="roleRename('${r.id}',this.value)" aria-label="Nome do papel">
+          <span class="cnt">${n} pessoa${n===1?'':'s'} · ${on}/${PERM_KEYS.length} permissões</span></span>
+        <span class="tools">${editing
+          ?`<button class="btn ghost" onclick="permDraftCancel()">Cancelar</button><button class="btn" onclick="permDraftSave()">Salvar</button>`
+          :`<button class="btn ghost" onclick="permDraftStart('role','${r.id}',Object.assign({},(rolesList().find(x=>x.id==='${r.id}')||{}).perms||{}))">Ver papéis e permissões</button>
+            ${r.id!=='colaborador'?`<button class="btn ghost" onclick="roleDel('${r.id}',this)">Excluir papel</button>`:''}`}</span>
+      </div>
+      ${editing?`<div style="margin-top:10px">${permGroupsHtml(perms,'permDraftSet')}</div>`:''}
+    </div>`;
+  }).join('')}
+  <p class="more">Isso controla o que aparece na tela e as ações dentro do sistema. A proteção real no banco de dados continua sendo a do Supabase. Configurações, Meu espaço, Freelas e o cadastro completo da equipe são sempre só da proprietária.</p>`;
+}
+function permsHtml(){return rolesHtml()}
+/* página da pessoa (só proprietária), como a ficha do cliente */
+function vMember(){
+  if(permActor()){view='team';return vTeam()}
+  const m=db.people.find(x=>x.id===cur);
+  if(!m){view='team';return vTeam()}
+  if(CL.on)loadNames();
+  const mk=iso(new Date()).slice(0,7);
+  const ab=db.tasks.filter(t=>t.resp===m.nome&&!dn(t));
+  const h2=sumH(db.hours.filter(h=>h.pessoa===m.nome&&(h.data||'').slice(0,7)===mk));
+  const role=roleOf(m);
+  const info=[['Função',m.funcao],['E-mail',m.email],['WhatsApp',m.tel],['Aniversário',m.aniv?fd(m.aniv):''],
+    ['Acesso no sistema',m.papel||'Colaborador'],['Papel (permissões)',role?role.nome:''],
+    ['Login vinculado',CL.on?(m.uid?(CL.names[m.uid]||'vinculado'):'não vinculado'):'sem nuvem'],
+    ['Tarefas abertas',String(ab.length)],['Horas no mês',fh(h2)]];
+  return `<div class="top" style="flex-direction:column;align-items:stretch">
+    <div><button class="lnk" style="margin:0 0 10px" onclick="nav('team')">← Equipe</button></div>
+    <div class="ttl-wrap"><h1 class="page-title" style="--len:${Math.max(1,(m.nome||'').length)}">${esc(m.nome)}</h1></div>
+    <div class="tools">
+      <button class="btn" onclick="openF('people','${m.id}')">Editar cadastro</button>
+      <button class="btn ghost" onclick="db.preview='${m.id}';save();nav('home')">Ver como ${esc(m.nome.split(' ')[0])}</button>
+      ${CL.on?`<button class="btn ghost" onclick="linkOpen('${m.id}',this)">${m.uid?'Trocar login':'Vincular login'}</button>`:''}
+    </div></div>
+  <div class="vgr" style="align-items:start">
+    <div class="tcard"><h3 style="margin-top:0">Informações</h3>
+      ${info.map(([l,v])=>`<div class="row"><span class="mu">${l}</span><b>${esc(v||'—')}</b></div>`).join('')}
+      <h3>Salário / retirada e horas por mês</h3>${rhCell(m)}
+      <h3>Papel</h3>
+      <select class="ci" onchange="const m=db.people.find(x=>x.id==='${m.id}');if(m){m.roleId=this.value;save();render()}" aria-label="Papel da pessoa">
+        ${rolesList().map(r=>`<option value="${r.id}"${role&&r.id===role.id?' selected':''}>${esc(r.nome)}</option>`).join('')}
+      </select>
+      <p class="more" style="margin-top:8px">Trocar o papel muda a base de permissões. A personalização abaixo continua valendo por cima.</p>
+    </div>
+    <div>${personPermsHtml(m)}
+      <div class="tcard"><h3 style="margin-top:0">Tarefas abertas <span class="cnt">${ab.length}</span></h3>
+      ${ab.slice(0,12).map(t=>`<div class="row"><span>${esc(t.txt)}<small>${esc(pn(t.pid))}${t.prazo?' · até '+fd(t.prazo):''}</small></span><span class="chip">${esc(t.status)}</span></div>`).join('')||'<p class="empty" style="padding:6px 0">Nenhuma tarefa aberta.</p>'}
+      </div>
+    </div>
+  </div>`;
 }
 
 /* ================= etapas e status padrão editáveis ================= */
@@ -441,6 +642,8 @@ async function ntImg(input,id){
   }catch(e){toast('Não foi possível ler essa imagem.')}
 }
 function ntClick6(ev,id){
+  const a=ev.target&&ev.target.closest?ev.target.closest('a.nt-bm,a[href]'):null;
+  if(a&&/^https?:\/\//i.test(a.href||'')){ev.preventDefault();window.open(a.href,'_blank','noopener,noreferrer');return}
   const root=ntRoot(id);if(root)ntHover(ev,root); /* toque/clique também mostra a alça lateral */
   const li=ev.target;
   if(li&&li.matches&&li.matches('ul.cl>li')&&ev.offsetX<24){

@@ -5,6 +5,12 @@ function tg(k,id,f){const it=db[k].find(x=>x.id===id);if(it){it[f]=!it[f];save()
 function addTask(txt,resp,pid,gp){txt=txt.trim();if(!txt)return;db.tasks.push({id:'i'+Date.now(),txt,resp:resp||'',pid:pid||'',gp:gp||'',status:ST[0],prazo:''});save();render()}
 function projTagFormAdd(){const n=document.getElementById('ptagnew'),c=document.getElementById('ptagcor'),box=document.getElementById('ptagsbox');if(!n||!n.value.trim()){toast('Informe o nome da tag.');return}const t=tagAdd(n.value,c?c.value:'#815d46',false);if(t&&box&&!box.querySelector(`input[value="${t.id}"]`)){const l=document.createElement('label');l.className='ptag';l.style.cssText='cursor:pointer;margin:0';l.innerHTML=`<input type="checkbox" name="tags" value="${t.id}" checked style="width:auto"><i style="background:${esc(t.cor||'#999')}"></i>${esc(t.nome)}`;box.appendChild(l)}else if(t&&box){const cb=box.querySelector(`input[value="${t.id}"]`);if(cb)cb.checked=true}n.value=''}
 function openF(k,id,pre){
+if(typeof can==='function'){
+  if(k==='projects'&&!id&&!can('projCriar')){toast('Seu papel não permite criar projetos.');return}
+  if(k==='projects'&&id&&!can('projEditarTodos')&&!can('projAtua')){toast('Seu papel não permite editar projetos.');return}
+  if(k==='fin'&&!can('finLancar')&&!can('finProjLancar')){toast('Seu papel não permite lançar no financeiro.');return}
+  if(k==='people'&&typeof permActor==='function'&&permActor()){toast('O cadastro completo da equipe é só da proprietária.');return}
+}
 if(k==='events')return openEv(id,pre&&typeof pre==='object'?pre:{cid:pre||''});
 if(k==='tasks'&&id&&!db.tasks.some(x=>x.id===id)&&db.pessoal.some(x=>x.id===id&&x.k==='ftask'))return pfOpen('ftask',id);
 const sc=S[k],it=id?db[k].find(x=>x.id===id):(pre&&typeof pre==='object'?pre:{cid:pre||''});
@@ -12,6 +18,7 @@ const fields=sc.f.filter(f=>!(id&&['parcelas','venc1','cn','tel'].includes(f[0])
 const v=it[f]==null?'':it[f];let inp;
 if(t==='sel'){const oo=(k==='projects'&&f==='etapa')?etOf(it):(k==='tasks'&&f==='gp')?gpOf(it):o;inp=`<select name="${f}">${opts(oo,v||oo[0])}</select>`}
 else if(t==='client')inp=`<select name="${f}"><option value="">Sem cliente</option>${db.clients.map(c=>`<option value="${c.id}"${c.id===v?' selected':''}>${esc(c.nome)}</option>`).join('')}</select>`;
+else if(t==='role')inp=`<select name="${f}">${(typeof rolesList==='function'?rolesList():[]).map(r=>`<option value="${r.id}"${r.id===(v||'colaborador')?' selected':''}>${esc(r.nome)}</option>`).join('')}</select>`;
 else if(t==='cor')inp=`<select name="${f}"><option value="">Automática</option>${CORES.map(([n,c])=>`<option value="${c}"${c===v?' selected':''}>${n}</option>`).join('')}</select>`;
 else if(t==='escopo')inp=`<select name="${f}"><option value="">Não definido (como hoje)</option>${opts(ESCOPOS,v)}</select>`;
 else if(t==='tipo')inp=`<select name="${f}"><option value="">Selecione…</option>${opts(TP,v)}${v&&!TP.includes(v)?opts([v],v):''}</select>`;

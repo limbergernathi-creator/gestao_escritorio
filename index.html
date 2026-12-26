@@ -659,6 +659,37 @@ body.sbc aside:hover .tmr .btn{display:inline-block}
 .lmini{width:44px;height:44px;flex:none;border-radius:11px;background:var(--brand);color:var(--bg);display:flex;align-items:center;justify-content:center;font:600 20px 'Caveat',cursive;overflow:hidden}
 .lmini img{width:100%;height:100%;object-fit:contain}
 </style>
+
+<style id="lote-2026-12-26b-css">
+/* financeiro: icone cinza da categoria, categoria/conta ao lado do nome */
+.cat-ic{width:17px;height:17px;flex:none;color:#8a8a8a;vertical-align:-3px}
+.cat-lb{display:inline-flex;align-items:center;gap:7px;min-width:0}
+.prop-wrap{display:inline-flex;align-items:center;gap:5px}
+.lrw-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.lrw-top b{overflow:visible;text-overflow:clip}
+.lrw-top .props{margin-top:0}
+.fin-year{appearance:none;-webkit-appearance:none;border:0;padding-right:26px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
+.fin-year option{color:var(--ink);background:var(--surface)}
+/* titulo grande inteiro numa linha so: encolhe pra caber, sem quebrar nem cortar */
+.ttl-wrap{container-type:inline-size;min-width:0;width:100%}
+.page-title{white-space:nowrap;overflow:visible;margin:0;font-weight:700;line-height:1.15;
+  font-size:min(28px,calc(178cqw/var(--len,20)))}
+.page-title:focus{outline:0;background:var(--chip);border-radius:6px}
+.ph2>div{min-width:0;flex:1}
+.ph2{container-type:inline-size}
+.top>*{min-width:0}
+/* permissoes: grupos e interruptores como no exemplo */
+.pmg{margin:0 0 16px}
+.pmg h4{margin:0 0 6px;font-size:14px}
+.pmr{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:7px 0;border-bottom:1px solid var(--line);color:var(--ink);font-size:14px;cursor:pointer}
+.pmr span{min-width:0}
+.pm-ro .pmr{cursor:default}
+.pm-ro .swt{pointer-events:none;opacity:.85}
+input.swt{appearance:none;-webkit-appearance:none;width:46px;height:26px;flex:none;border-radius:999px;background:#c9c9c9;position:relative;cursor:pointer;transition:background .15s;margin:0}
+input.swt::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+input.swt:checked{background:#1f9d74}
+input.swt:checked::after{left:23px}
+</style>
 </head>
 <body>
 <button class="mbtn" onclick="document.body.classList.toggle('menu')" aria-label="Abrir menu">☰ Menu</button>
