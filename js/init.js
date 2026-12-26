@@ -17,6 +17,6 @@ document.addEventListener('mousedown',e=>{const i=e.target;if(!(i&&i.tagName==='
 document.addEventListener('mousemove',e=>{const i=e.target;if(i&&i.tagName==='INPUT'&&i.type==='number'){const r=i.getBoundingClientRect();i.style.cursor=e.clientX>=r.right-22?'pointer':''}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')popClose()});
 try{if(localStorage.getItem('nl-sb2')!=='0')document.body.classList.add('sbc')}catch(e){document.body.classList.add('sbc')}
-seedTpl();seedCkt();seedCkt2();seedTipoTpl();seedOrcTpl();applyLook();initFile();cloudInit();
+if(typeof seedFrm==='function')seedFrm();seedTpl();seedCkt();seedCkt2();seedTipoTpl();seedOrcTpl();applyLook();initFile();cloudInit();
 setInterval(tickT,1000);
 render();

@@ -1,5 +1,5 @@
 /* cloud-horas.js - Sincronização, links, padrões e controle de horas. Trecho movido do index.html original, sem mudança de lógica. */
-const SHARED=['clients','projects','events','tasks','people','holidays','hours','quotes','docs','obra','msgs','tpl','fin','orc','pdocs','pmsgs','rh','notifs','convs','cmsg','apr','fixas','forn','compras','base','ckt','play','opp','fpag','obq','links'];
+const SHARED=['clients','projects','events','tasks','people','holidays','hours','quotes','docs','obra','msgs','tpl','fin','orc','pdocs','pmsgs','rh','notifs','convs','cmsg','apr','fixas','forn','compras','base','ckt','play','opp','fpag','obq','links','ftpl','pform'];
 const stab=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
 const clone=o=>JSON.parse(JSON.stringify(o));
 function ordFix(arr){let last=null;arr.forEach((x,i)=>{if(x._o!=null){last=x._o;return}let nx=null;for(let j=i+1;j<arr.length;j++)if(arr[j]._o!=null){nx=arr[j]._o;break}x._o=last!=null&&nx!=null?(last+nx)/2:last!=null?last+1:nx!=null?nx-1:Date.now()+(CL.seq++)/1000;last=x._o})}

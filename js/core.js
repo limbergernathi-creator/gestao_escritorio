@@ -1,6 +1,6 @@
 /* core.js - Estado, utilidades, navegação e renderização. Trecho movido do index.html original, sem mudança de lógica. */
 const KEY='nl-gestao-v2';
-let db={clients:[],projects:[],events:[],tasks:[],fin:[],people:[],holidays:[],hours:[],quick:[],timer:null,quotes:[],docs:[],preview:'',obra:[],orc:[],cfg:null,msgs:[],tpl:[],look:{},pdocs:[],pmsgs:[],rh:[],notifs:[],convs:[],cmsg:[],apr:[],fixas:[],forn:[],compras:[],base:[],ckt:[],play:[],pessoal:[],opp:[],fpag:[],obq:[],links:[]};
+let db={clients:[],projects:[],events:[],tasks:[],fin:[],people:[],holidays:[],hours:[],quick:[],timer:null,quotes:[],docs:[],preview:'',obra:[],orc:[],cfg:null,msgs:[],tpl:[],look:{},pdocs:[],pmsgs:[],rh:[],notifs:[],convs:[],cmsg:[],apr:[],fixas:[],forn:[],compras:[],base:[],ckt:[],play:[],pessoal:[],opp:[],fpag:[],obq:[],links:[],ftpl:[],pform:[]};
 try{const s=localStorage.getItem(KEY);if(s)db=Object.assign(db,JSON.parse(s))}catch(e){}
 db.tasks.forEach(t=>{if(!t.status)t.status=t.done?((db.look&&db.look.statusDone)||'Finalizada'):((db.look&&db.look.status&&db.look.status[0])||'Não iniciada')}); /* etapa 6 */
 db.quick=(db.quick||[]).filter(q=>!q.done);
