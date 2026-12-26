@@ -6,18 +6,18 @@ function ordFix(arr){let last=null;arr.forEach((x,i)=>{if(x._o!=null){last=x._o;
 function cloudBn(){let h='';
 if(CL.offer&&CL.owner)h+=`<div class="bn">Seus dados estão <b>só neste navegador</b>. Para ter login, equipe e recados compartilhados, envie-os para a nuvem. <button class="btn" style="margin-left:10px" onclick="cloudPush()"${CL.busy?' disabled':''}>Enviar para a nuvem</button></div>`;
 else if(CL.offer)h+=`<div class="bn">A nuvem ainda não foi ativada pela proprietária. Você está vendo uma cópia local deste navegador.</div>`;
-if(CL.on&&!CL.owner&&!mem())h+=`<div class="bn">Seu login ainda não está vinculado a uma pessoa da equipe. Peça à proprietária para vincular na aba Equipe.</div>`;
+if(CL.on&&!CL.owner&&!mem()&&!(typeof duMode==='function'&&duMode()))h+=`<div class="bn">Seu login ainda não está vinculado a uma pessoa da equipe. Peça à proprietária para vincular na aba Equipe.</div>`;
 if(CL.on&&CL.err)h+=`<div class="bn" style="color:var(--late)">Erro de sincronização (${esc(CL.err)}). Algumas alterações podem não ter chegado à nuvem.</div>`;
 return h}
 function cloudSave(){
-if(!CL.on||!CL.db)return;const jobs=[];
+if(!CL.on||!CL.db)return;if(typeof duMode==='function'&&duMode())return;const jobs=[];
 const put=(key,path,fn,sn)=>jobs.push({key,path,fn,sn});
 SHARED.forEach(c=>{const arr=(db[c]||[]).filter(x=>x&&x.id);ordFix(arr);const sn=CL.snap[c]=CL.snap[c]||{},cur={};
  arr.forEach(x=>{cur[x.id]=1;const s=stab(x);if(sn[x.id]!==s){sn[x.id]=s;put(c+'/'+x.id,c+'/'+x.id,()=>CL.db.doc(c+'/'+x.id).set(clone(x)),()=>{delete sn[x.id]})}});
  Object.keys(sn).forEach(id=>{if(!cur[id]){delete sn[id];put(c+'/'+id,c+'/'+id,()=>CL.db.doc(c+'/'+id).delete(),()=>{})}})});
 const sm=CL.snap.meta=CL.snap.meta||{};
 const meta=(k,val)=>{const s=val==null?'':stab(val);if((sm[k]||'')!==s){sm[k]=s;put('meta/'+k,'meta/'+k,val==null?()=>CL.db.doc('meta/'+k).delete():()=>CL.db.doc('meta/'+k).set(clone(val)),()=>{delete sm[k]})}};
-meta('cfg',db.cfg);meta('look',db.look&&Object.keys(db.look).length?db.look:null);
+meta('cfg',db.cfg);meta('look',db.look&&Object.keys(db.look).length?db.look:null);if(CL.owner&&typeof duGuestDoc==='function')meta('duGuest',duGuestDoc());
 if(CL.uid){const sp=CL.snap.personal=CL.snap.personal||{},base='data/users/'+CL.uid+'/',cur={};
  (db.quick||[]).forEach(x=>{if(!x||!x.id)return;cur[x.id]=1;const s=stab(x);if(sp[x.id]!==s){sp[x.id]=s;put('p/'+x.id,base+x.id,()=>CL.db.doc(base+x.id).set(Object.assign({kind:'quick'},clone(x))),()=>{delete sp[x.id]})}});
  (db.pessoal||[]).forEach(x=>{if(!x||!x.id)return;cur[x.id]=1;const s=stab(x);if(sp[x.id]!==s){sp[x.id]=s;put('p/'+x.id,base+x.id,()=>CL.db.doc(base+x.id).set(Object.assign({kind:'pess'},clone(x))),()=>{delete sp[x.id]})}});Object.keys(sp).forEach(id=>{if(id!=='timer'&&!cur[id]){delete sp[id];put('p/'+id,base+id,()=>CL.db.doc(base+id).delete(),()=>{})}});
@@ -33,7 +33,7 @@ SHARED.forEach(c=>sub(c,(sn,first)=>{const sp=CL.snap[c]=first?{}:(CL.snap[c]||{
  sn.docChanges().forEach(d=>{const id=d.doc.id;if(d.type==='removed'){if(CL.pend[c+'/'+id]>0)return;const i=arr.findIndex(x=>x.id===id);if(i>=0){arr.splice(i,1);ch=true}delete sp[id];return}
   if(CL.pend[c+'/'+id]>0&&!first)return;const o=clone(d.doc.data()),s=stab(o);if(sp[id]===s&&!first)return;sp[id]=s;const i=arr.findIndex(x=>x.id===id);if(i>=0)arr[i]=o;else arr.push(o);ch=true});
  arr.sort((a,b)=>(a._o||0)-(b._o||0)||String(a.id).localeCompare(String(b.id)));db[c]=arr;return ch}));
-sub('meta',(sn,first)=>{const sm=CL.snap.meta=first?{}:(CL.snap.meta||{});let ch=false;sn.docChanges().forEach(d=>{const id=d.doc.id;if(id==='sys')return;if(d.type==='removed'){delete sm[id];return}const o=clone(d.doc.data());sm[id]=stab(o);if(id==='cfg')db.cfg=o;if(id==='look')db.look=o;ch=true});return ch||first});
+sub('meta',(sn,first)=>{const sm=CL.snap.meta=first?{}:(CL.snap.meta||{});let ch=false;sn.docChanges().forEach(d=>{const id=d.doc.id;if(id==='sys')return;if(d.type==='removed'){delete sm[id];if(id==='duGuest')CL.duGuest=null;return}const o=clone(d.doc.data());sm[id]=stab(o);if(id==='cfg')db.cfg=o;if(id==='look')db.look=o;if(id==='duGuest')CL.duGuest=o;ch=true});return ch||first});
 if(CL.uid)sub('data/users/'+CL.uid,(sn,first)=>{const sp=CL.snap.personal=first?{}:(CL.snap.personal||{});if(first)db.quick=[];let ch=first;sn.docChanges().forEach(d=>{const id=d.doc.id,o=d.type==='removed'?null:clone(d.doc.data());if(d.type==='removed'){db.pessoal=(db.pessoal||[]).filter(x=>x.id!==id);db.quick=db.quick.filter(x=>x.id!==id);if(id==='timer')db.timer=null;delete sp[id];ch=true;return}
  if(CL.pend['p/'+id]>0)return;sp[id]=stab(o);if(o.kind==='pess'){delete o.kind;db.pessoal=db.pessoal||[];const i=db.pessoal.findIndex(x=>x.id===id);if(i>=0)db.pessoal[i]=o;else db.pessoal.push(o);ch=true}else if(o.kind==='timer'){delete o.kind;db.timer=o;ch=true}else{delete o.kind;const i=db.quick.findIndex(x=>x.id===id);if(i>=0)db.quick[i]=o;else db.quick.push(o);ch=true}});return ch})})}
 async function cloudInit(){try{

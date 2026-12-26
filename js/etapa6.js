@@ -68,6 +68,7 @@ function roleOf(m){
   return list.find(x=>x.id===(m&&m.roleId))||list.find(x=>m&&x.nome.toLowerCase()===String(m.funcao||'').toLowerCase())||list.find(x=>x.id==='colaborador')||list[0];
 }
 function permActor(){
+  if(typeof duMode==='function'&&duMode())return {nome:'Du',papel:'Convidado',perms:{}};
   const pv=typeof prev==='function'?prev():null;
   if(pv)return pv;
   if(typeof CL!=='undefined'&&CL.on){
@@ -79,6 +80,7 @@ function permActor(){
 }
 function can(k){
   const a=permActor();
+  if(a&&a.papel==='Convidado')return false;
   if(!a||a.papel==='Proprietária')return true;
   if(a.perms&&typeof a.perms[k]==='boolean')return a.perms[k];
   if(a.roleId){const r=roleOf(a);if(r&&r.perms&&typeof r.perms[k]==='boolean')return r.perms[k]}
@@ -93,6 +95,7 @@ function projAtua(p){
   return db.tasks.some(t=>t.pid===p.id&&t.resp===me)||db.hours.some(h=>h.pid===p.id&&h.pessoa===me);
 }
 function canView(v){
+  if(typeof duMode==='function'&&duMode())return false;
   if(v==='member')return !permActor(); /* cadastro completo: só proprietária */
   v=PERM_ALIAS[v]||v;
   if(OW()&&!permActor())return true;

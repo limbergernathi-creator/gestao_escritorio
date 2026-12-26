@@ -199,6 +199,9 @@ body.sbc .tmr .btn{display:none}
 @media (max-width:820px){.sh2{grid-template-columns:1fr auto}.kp3{grid-template-columns:1fr}.kp3>div{border-right:0;border-bottom:1px solid var(--line)}.tr{grid-template-columns:24px minmax(0,1fr) 28px}.tr>*:nth-child(n+3):not(:last-child){grid-column:2}}
 .bn{background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:9px 14px;margin-bottom:18px;font-size:13px}
 body.collab [data-own]{display:none}
+body.duguest aside,body.duguest .mbtn{display:none!important}
+body.duguest .app{grid-template-columns:1fr!important}
+body.duguest main{max-width:1150px;margin:0 auto}
 .ad{margin-top:4px;color:#fff;border-radius:5px;padding:1px 6px;font-size:11px;cursor:pointer;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pop{position:fixed;z-index:60;width:304px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.25);padding:14px}
 .pop[hidden]{display:none}
@@ -789,7 +792,7 @@ try{if(localStorage.getItem('nl-uid')!==uid){localStorage.removeItem('nl-gestao-
 window.claude={use:async function(k){return k==='db'?{doc:docRef,collection:colRef}:k==='user'?user:null}};
 window.NL_UPLOAD=async function(blob){var path=uid+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';var r=await sb.storage.from('fotos').upload(path,blob,{contentType:'image/jpeg'});if(r.error)throw r.error;return sb.storage.from('fotos').getPublicUrl(path).data.publicUrl};
 window.NL_LOGOUT=async function(){try{localStorage.removeItem('nl-gestao-v2');localStorage.removeItem('nl-uid')}catch(e){}await sb.auth.signOut();location.reload()};
-window.__nlStarted=true;var NL_FILES=['js/core.js','js/inicio.js','js/clientes.js','js/projetos.js','js/agenda.js','js/equipe-horas.js','js/orcamentos.js','js/conversas.js','js/financeiro.js','js/padroes.js','js/pessoal-config.js','js/administracao.js','js/freelas.js','js/cloud-horas.js','js/formularios.js','js/geral.js','js/etapa6.js','js/integracoes.js','js/briefing.js','js/escopo.js','js/convite.js','js/init.js'];function nlLoad(i){if(i>=NL_FILES.length){L.style.display='none';return}var s=document.createElement('script');s.src=NL_FILES[i];s.onload=function(){nlLoad(i+1)};s.onerror=function(){box('Não foi possível carregar o arquivo <b>'+NL_FILES[i]+'</b>. Confira se a pasta <b>js</b> foi enviada ao GitHub junto com o index.html.')};document.body.appendChild(s)}nlLoad(0)}
+window.__nlStarted=true;var NL_FILES=['js/core.js','js/inicio.js','js/clientes.js','js/projetos.js','js/agenda.js','js/equipe-horas.js','js/orcamentos.js','js/conversas.js','js/financeiro.js','js/padroes.js','js/pessoal-config.js','js/administracao.js','js/freelas.js','js/cloud-horas.js','js/formularios.js','js/geral.js','js/etapa6.js','js/integracoes.js','js/briefing.js','js/escopo.js','js/convite.js','js/du.js','js/init.js'];function nlLoad(i){if(i>=NL_FILES.length){L.style.display='none';return}var s=document.createElement('script');s.src=NL_FILES[i];s.onload=function(){nlLoad(i+1)};s.onerror=function(){box('Não foi possível carregar o arquivo <b>'+NL_FILES[i]+'</b>. Confira se a pasta <b>js</b> foi enviada ao GitHub junto com o index.html.')};document.body.appendChild(s)}nlLoad(0)}
 function escHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function showPassword(sess){
  if(pwShown||started)return;pwShown=true;

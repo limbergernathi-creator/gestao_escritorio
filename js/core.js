@@ -7,7 +7,7 @@ db.quick=(db.quick||[]).filter(q=>!q.done);
 db.events.forEach(e=>{if(String(e.id).startsWith('m')&&e.off===undefined)e.off=false});
 (()=>{db.events.filter(e=>String(e.id).startsWith('m')).forEach(e=>{const t=db.tasks.find(x=>'m'+x.id===e.id);if(!t)return;if(t.pid){t.bd=e.data;t.bi=e.hora;t.bf=e.fim||'';db.events=db.events.filter(x=>x!==e)}else{db.tasks=db.tasks.filter(x=>x!==t)}})})();
 var CL={on:false,db:null,user:null,uid:'',owner:false,snap:{},subs:[],offer:false,err:'',q:Promise.resolve(),seq:0,pend:{},names:{},busy:false};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Não foi possível salvar neste navegador: o armazenamento está cheio (imagens de capa muito pesadas?).')}if(CL.on)cloudSave()};
+const save=()=>{if(typeof duMode==='function'&&duMode())return;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Não foi possível salvar neste navegador: o armazenamento está cheio (imagens de capa muito pesadas?).')}if(CL.on)cloudSave()};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const brl=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
@@ -41,8 +41,10 @@ let hmod='sem',ahm=iso(new Date()).slice(0,7),ot='opp',oc='';
 let pedit=true;
 let pc='',cm=iso(new Date()).slice(0,7);
 let hv='proj',hm=iso(new Date()).slice(0,7),ap='',apo=0;
-function nav(v,id){if(v==='tasks'){v='agenda';atab='tk'}view=v;cur=id||'';Q={};etm=false;if(v==='project')ptab='vg';document.body.classList.remove('menu');render();window.scrollTo(0,0)}
+function nav(v,id){if(typeof duMode==='function'&&duMode()){render();return}if(v==='tasks'){v='agenda';atab='tk'}view=v;cur=id||'';Q={};etm=false;if(v==='project')ptab='vg';document.body.classList.remove('menu');render();window.scrollTo(0,0)}
 function render(){
+if(typeof duMode==='function'&&duMode()){document.body.classList.add('duguest');$('#main').innerHTML=duGuestView();return}
+document.body.classList.remove('duguest');
 if(OW())genFixas();if(view==='pess'&&!PRV())view='home';if(view==='frela'&&!PRV())view='home';if(view==='pess'&&PRV()){genFixasP();if(typeof syncFatDu==='function')syncFatDu()}
 if(typeof canView==='function'&&!canView(view))view='home'; /* etapa 6: permissões configuráveis */
 if(typeof navPerms==='function')navPerms();
