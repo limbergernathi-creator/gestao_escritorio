@@ -66,14 +66,14 @@ graute:{n:'Graute (pontos, viga cinta e vergas)',nota:'Planilha: volume = compri
  out:[{k:'vol',l:'Volume com margem',u:'m³',info:1},{k:'bet',l:'Nº de betonadas',u:'un',info:1},{k:'cim',l:'Cimento (sacos 50 kg)',u:'un'},{k:'amedia',l:'Areia média',u:'m³'},{k:'brita0',l:'Brita 0',u:'m³'},{k:'barras',l:'Barras de aço',u:'un'}],
  calc:i=>{const comp=i.compf>0?i.compf:i.furos*i.alt,v=obqMg((comp*i.afuro+(i.compcinta+i.compverga)*i.afurocinta)/10000,i.marg),va=0.018,tot=0.036*i.tcim+0.018*i.tagua+va*(i.tare+i.tbrita),n=tot>0?v/tot:0,cb=i.compb>0?i.compb:i.nb*i.nbl;
   return {vol:v,bet:n,cim:i.tcim*n,amedia:va*i.tare*n,brita0:va*i.tbrita*n,barras:obqMg(obqD(cb,i.bar),i.maco)}}},
-alv_est:{n:'Alvenaria estrutural',nota:'Cadastro de dados só com paredes (comprimento, altura, quantidade e faces), vãos das aberturas e pontos de graute. Daí sai: área bruta menos vãos pra alvenaria; metragem de canaleta de cada parede (vazia vale o comprimento; inclinada e “não conta” da planilha ficam na linha) pra canaleta e treliça H8 da viga cinta; vergas e contravergas dos vãos com largura + 30 cm no total por trecho pra treliça H6 e canaletas de verga/contraverga; faces internas e externas líquidas pra reboco, chapisco e pintura (face direta na linha, quando preenchida, vale no lugar da conta pelas faces, caso da P09); impermeabilização das primeiras fiadas pelo comprimento das paredes com face interna x altura do bloco x fiadas x 2 faces, mais as áreas molhadas. Blocos por m² de parede líquida, sem perda. Argamassa de assentamento = área líquida x 0,011 m³/m², com margem de 10%, traço 1:6. Sikatop 100 = área x 2 kg/m² / caixa de 18 kg. Escoras de verga = soma das alturas / 5,40 m. Campo derivado editado na mão vira ajuste manual visível, com botão pra voltar ao cadastro.',
- in:[obqN('area','Área bruta de paredes',0,'m²'),obqN('vaos','Área de vãos (portas e janelas)',0,'m²'),obqN('canal','Canaletas da viga cinta',0,'m'),obqN('canalverga','Canaletas de vergas e contravergas',0,'m'),obqN('th6','Comprimento de treliça H6 (vergas + 30 cm)',0,'m'),obqN('th8','Comprimento de treliça H8 (viga cinta)',0,'m'),
+alv_est:{n:'Alvenaria estrutural',nota:'Cadastro de dados só com paredes (comprimento, altura, quantidade e faces), vãos das aberturas e pontos de graute. Daí sai: área bruta menos vãos pra alvenaria; metragem de canaleta de cada parede (vazia vale o comprimento; inclinada e “não conta” da planilha ficam na linha) pra canaleta e treliça H8 da viga cinta; vergas e contravergas dos vãos com largura + 30 cm no total por trecho pra treliça H6 e canaletas de verga/contraverga; faces internas e externas líquidas pra reboco, chapisco e pintura (face direta na linha, quando preenchida, vale no lugar da conta pelas faces, caso da P09); impermeabilização das primeiras fiadas pelo comprimento das paredes com face interna x altura do bloco x fiadas x 2 faces, mais as áreas molhadas. Blocos por m² de parede líquida, sem perda. Treliça H6 e H8 em unidades comerciais: metragem calculada dividida pelo comprimento comercial da treliça (padrão 6,00 m, editável), com a metragem continuando a aparecer no resultado e a perda do item valendo sobre as unidades, igual antes. Exemplo da planilha: H6 19,95 m = 3,33 unidades e H8 89,18 m = 14,86 unidades de 6 m. Argamassa de assentamento = área líquida x 0,011 m³/m², com margem de 10%, traço 1:6. Sikatop 100 = área x 2 kg/m² / caixa de 18 kg. Escoras de verga = soma das alturas / 5,40 m. Campo derivado editado na mão vira ajuste manual visível, com botão pra voltar ao cadastro.',
+ in:[obqN('area','Área bruta de paredes',0,'m²'),obqN('vaos','Área de vãos (portas e janelas)',0,'m²'),obqN('canal','Canaletas da viga cinta',0,'m'),obqN('canalverga','Canaletas de vergas e contravergas',0,'m'),obqN('th6','Metragem de treliça H6 (vergas + 30 cm)',0,'m'),obqN('th8','Metragem de treliça H8 (viga cinta)',0,'m'),obqN('trelicaComp','Comprimento comercial da treliça',6,'m'),
   obqH('Argamassa de assentamento'),obqN('rend','Rendimento',0.011,'m³/m²'),obqN('marg','Margem',10,'%'),obqN('tcim','Cimento',1,'partes'),obqN('tare','Areia média',6,'partes'),
   obqH('Impermeabilização e escoras'),obqN('aimp','Área a impermeabilizar',0,'m²'),obqN('impaltbloco','Altura do bloco',14,'cm'),obqN('impfiadas','Fiadas impermeabilizadas',4,'fiadas'),obqN('impmolhadas','Áreas molhadas a somar',0,'m²'),obqN('rimp','Consumo Sikatop 100',2,'kg/m²'),obqN('eimp','Caixa',18,'kg'),obqN('escalt','Soma das alturas das escoras de verga',0,'m'),obqN('tabc','Comprimento da tábua',5.4,'m'),
   obqH('Barra de amarração'),obqN('amarr','Comprimento total das barras de amarração',0,'m'),obqN('amarrbar','Comprimento da barra comercial',12,'m'),obqN('amarrmarg','Margem da amarração',5,'%')],
- out:[{k:'bloco',l:'Blocos estruturais (área de parede)',u:'m²'},{k:'canaleta',l:'Blocos canaleta',u:'m'},{k:'cim',l:'Cimento (sacos 50 kg)',u:'un'},{k:'amedia',l:'Areia média',u:'m³'},{k:'tH6',l:'Treliça H6',u:'m'},{k:'tH8',l:'Treliça H8',u:'m'},{k:'imp',l:'Impermeabilizante Sikatop 100 (caixas)',u:'un'},{k:'escoras',l:'Escoras de verga (tábuas)',u:'un'},{k:'amarr',l:'Barras de amarração com perda',u:'un'}],
- calc:i=>{const a=Math.max(0,i.area-i.vaos),arg=obqBet(obqMg(a*i.rend,i.marg),i.tcim,0,i.tare,'Média');
-  return {bloco:a,canaleta:i.canal+i.canalverga,cim:arg.cim||0,amedia:arg.amedia||0,tH6:i.th6,tH8:i.th8,imp:obqD(i.aimp*i.rimp,i.eimp),escoras:obqD(i.escalt,i.tabc),amarr:obqMg(obqD(i.amarr,i.amarrbar),i.amarrmarg)}}},
+ out:[{k:'bloco',l:'Blocos estruturais (área de parede)',u:'m²'},{k:'canaleta',l:'Blocos canaleta',u:'m'},{k:'cim',l:'Cimento (sacos 50 kg)',u:'un'},{k:'amedia',l:'Areia média',u:'m³'},{k:'tH6m',l:'Treliça H6 (metragem)',u:'m',info:1,dep:'tH6'},{k:'tH6',l:'Treliça H6',u:'un'},{k:'tH8m',l:'Treliça H8 (metragem)',u:'m',info:1,dep:'tH8'},{k:'tH8',l:'Treliça H8',u:'un'},{k:'imp',l:'Impermeabilizante Sikatop 100 (caixas)',u:'un'},{k:'escoras',l:'Escoras de verga (tábuas)',u:'un'},{k:'amarr',l:'Barras de amarração com perda',u:'un'}],
+ calc:i=>{const a=Math.max(0,i.area-i.vaos),arg=obqBet(obqMg(a*i.rend,i.marg),i.tcim,0,i.tare,'Média'),tc=i.trelicaComp>0?i.trelicaComp:6;
+  return {bloco:a,canaleta:i.canal+i.canalverga,cim:arg.cim||0,amedia:arg.amedia||0,tH6m:i.th6,tH6:obqD(i.th6,tc),tH8m:i.th8,tH8:obqD(i.th8,tc),imp:obqD(i.aimp*i.rimp,i.eimp),escoras:obqD(i.escalt,i.tabc),amarr:obqMg(obqD(i.amarr,i.amarrbar),i.amarrmarg)}}},
 pedra:{n:'Pedra grês do muro',nota:'Planilha: área do muro = comprimento x altura. Área da pedra = 0,21 x 0,42 m = 0,088 m². Pedras = área do muro / área da pedra, com margem de 5% de perda. Exemplo: 12 x 1,1 m = 13,2 m², 149,66 pedras, 157,14 com perda. Argamassa de assentamento no cálculo próprio, com rendimento de 0,026 m³/m² e traço 1:6.',
  in:[obqN('comp','Comprimento do muro',0,'m'),obqN('alt','Altura do muro',1.1,'m'),obqN('palt','Altura da pedra',21,'cm'),obqN('pcomp','Comprimento da pedra',42,'cm'),obqN('marg','Margem / perda',5,'%')],
  out:[{k:'area',l:'Área do muro',u:'m²',info:1},{k:'apedra',l:'Área da pedra',u:'m²',info:1,dec:3,dep:'area'},{k:'pedrasSem',l:'Pedras grês (sem perda)',u:'un',info:1},{k:'pedras',l:'Pedras grês com perda',u:'un'}],
@@ -87,6 +87,11 @@ imp_muro:{n:'Impermeabilização do muro',nota:'Planilha (2.4 da contenção): �
   obqH('Produto'),{k:'prod',l:'Produto',t:'sel',s:1,o:['Sikatop 100','Selamix','Sikafil concreto'],d:'Sikatop 100'},obqN('rend','Consumo (0 = do produto)',0,'kg/m²'),obqN('emb','Embalagem (0 = do produto)',0,'kg'),obqN('marg','Margem',0,'%')],
  out:[{k:'area',l:'Área a impermeabilizar',u:'m²',info:1},{k:'kg',l:'Quantidade',u:'kg',info:1,dep:'area'},{k:'un',l:'Impermeabilizante do muro (embalagens)',u:'un'}],
  calc:i=>{const P={'Sikatop 100':[3,18],'Selamix':[3,18],'Sikafil concreto':[1,15]}[i.prod]||[3,18],rend=i.rend>0?i.rend:P[0],emb=i.emb>0?i.emb:P[1],area=i.comp*(i.altbloco/100)*i.fiadas*i.faces,kg=obqMg(area*rend,i.marg);return {area,kg,un:obqD(kg,emb)}}},
+imp_fiadas:{n:'Impermeabilização das primeiras fiadas',nota:'Planilha (4. IMPERMEABILIZAÇÃO do Memorial Alvenaria): área a impermeabilizar = comprimento das paredes x altura do bloco (0,14 m) x nº de fiadas (4) x faces (2) + áreas molhadas. Exemplo dela: 48,15 m x 0,14 x 4 x 2 = 53,93 m² + 20,76 m² de áreas molhadas = 74,69 m². Na mesma subetapa da alvenaria, o comprimento puxa das paredes com face interna do cadastro de dados, sem cadastrar de novo. Sikatop 100: rendimento de 2 kg/m² na planilha (1 kg/m² por demão, 2 demãos; se forem 3 demãos, o rendimento vira 3 kg/m²), sem margem: kg = área x rendimento e caixas = kg / caixa de 18 kg. Exemplo: 74,69 x 2 = 149,38 kg = 8,30 caixas. Campo derivado editado na mão vira ajuste manual visível, com botão pra voltar ao cadastro.',
+ in:[obqH('Área a impermeabilizar'),obqN('comp','Comprimento das paredes',0,'m'),obqN('altbloco','Altura do bloco',14,'cm'),obqN('fiadas','Número de fiadas',4,'fiadas'),obqN('faces','Faces',2,'faces'),obqN('molhadas','Áreas molhadas a somar',0,'m²'),obqN('area','Área a impermeabilizar',0,'m²'),
+  obqH('Produto'),obqN('rend','Rendimento Sikatop 100',2,'kg/m²'),obqN('emb','Caixa',18,'kg'),obqN('marg','Margem',0,'%')],
+ out:[{k:'un',l:'Impermeabilizante Sikatop 100 (caixas)',u:'un'},{k:'kg',l:'Quantidade',u:'kg',info:1,dep:'area'},{k:'area',l:'Área a impermeabilizar',u:'m²',info:1}],
+ calc:i=>{const calc=i.comp*(i.altbloco/100)*i.fiadas*i.faces+i.molhadas,area=i.area>0?i.area:calc,kg=obqMg(area*i.rend,i.marg);return {area,kg,un:obqD(kg,i.emb)}}},
 concreto:{n:'Concreto (comprimento x espessura x altura)',nota:'Concreto de um trecho corrido: metros lineares x espessura x altura, com a margem informada aqui. Exemplo: 13,2 m x 0,05 m x 1 m = 0,66 m³.',
  in:[obqN('comp','Comprimento total',0,'m'),obqN('esp','Espessura',5,'cm'),obqN('alt','Altura',1,'m'),obqN('marg','Margem',0,'%')],
  out:[{k:'conc',l:'Concreto',u:'m³'}],
@@ -121,6 +126,10 @@ barra_aco:{n:'Barra de aço (quantidade x metragem)',nota:'Total de barra = quan
  in:[obqN('qtd','Quantidade de trechos / barras',1,'un'),obqN('comp','Comprimento de cada trecho',0,'m'),obqN('bar','Comprimento da barra comercial',12,'m'),obqN('marg','Margem / perda',5,'%')],
  out:[{k:'totalm',l:'Total de barra',u:'m',info:1},{k:'barras',l:'Barras de aço com margem',u:'un'}],
  calc:i=>{const tm=i.qtd*i.comp;return {totalm:tm,barras:obqMg(obqD(tm,i.bar),i.marg)}}},
+trelica:{n:'Treliça (metragem em unidades comerciais)',nota:'Unidades = metragem total / comprimento comercial da treliça (padrão 6,00 m, editável), com a margem informada aqui. A metragem continua aparecendo no resultado. A metragem pode vir do cadastro de dados, trecho a trecho.',
+ in:[obqN('comp','Metragem total',0,'m'),obqN('trelicaComp','Comprimento comercial da treliça',6,'m'),obqN('marg','Margem / perda',0,'%')],
+ out:[{k:'metragem',l:'Metragem total',u:'m',info:1,dep:'un'},{k:'un',l:'Treliça (unidades comerciais)',u:'un'}],
+ calc:i=>({metragem:i.comp,un:obqMg(obqD(i.comp,i.trelicaComp>0?i.trelicaComp:6),i.marg)})},
 agregado:{n:'Areia / brita (volume)',nota:'Volume do material solto: informe o volume direto, ou área x espessura, e a margem. Pra material que sai de um traço de argamassa ou concreto, usa o modelo Argamassa por betonada, que já separa cimento, cal e areia pela regra da engenheira. O volume pode vir do cadastro de dados.',
  in:[{k:'mat',l:'Material',t:'sel',s:1,o:['Areia fina','Areia média','Areia grossa','Brita 0','Brita 1'],d:'Areia média'},obqN('vol','Volume direto',0,'m³'),obqN('area','Ou área',0,'m²'),obqN('esp','Espessura da camada',0,'cm'),obqN('marg','Margem / perda',10,'%')],
  out:[{k:'vol',l:'Volume sem margem',u:'m³',info:1},{k:'qtd',l:'Material com margem',u:'m³'}],
@@ -138,9 +147,9 @@ formas_calc:{n:'Formas de madeira (área)',nota:'Área de forma = comprimento x 
 const OBQ_OUT_COM_MARGEM={viga:['barras','estribos','formas','imp'],estaca:['conc','barras','estribos'],
  radier:['brita','espelho'],argamassa:['cim','cal','afina','amedia','agrossa'],
  reboco:['cim','cal','afina','amedia','agrossa','massa'],graute:['cim','amedia','brita0','barras'],
- alv_est:['cim','amedia','amarr'],pedra:['pedras'],aco_muro:['barras'],imp_muro:['un'],
+ alv_est:['cim','amedia','amarr'],pedra:['pedras'],aco_muro:['barras'],imp_muro:['un'],imp_fiadas:['un'],
  concreto:['conc'],telhado:['telha'],prod:['un'],areaq:['qtd'],
- conc3d:['conc'],malha:['paineis'],barra_aco:['barras'],agregado:['qtd'],formas_calc:['tabuas']};
+ conc3d:['conc'],malha:['paineis'],barra_aco:['barras'],trelica:['un'],agregado:['qtd'],formas_calc:['tabuas']};
 function obqPerdaDuplicada(b,it){const k=it&&it.bk&&b&&b.bl&&b.bl[it.bk];
  return !!(k&&(OBQ_OUT_COM_MARGEM[k.tp]||[]).includes(it.out))}
 /* ---- lista padrão: [descrição, und, qtd, fonte, bloco, resultado] ---- */
@@ -156,7 +165,7 @@ const OBQ_TPL=[
  it:[['Concreto fck25','m³','','Memorial Fundação','fu_rad','conc'],['Vibrador','un',1,'Memorial Fundação'],['Lona preta 200 micras','m²','','Memorial Fundação','fu_rad','lona'],['Aterro entre vigas (terra)','m³','','Memorial Fundação','fu_rad','aterro'],['Malha 15x15 Ø4,2','un','','Memorial Fundação','fu_rad','malha'],['Prego 1727','caixa','','Memorial Fundação'],['Prego 1727 duplo','caixa','','Memorial Fundação'],['Brita 1','m³','','Memorial Fundação','fu_rad','brita'],['Espelho 7 cm','un','','Memorial Fundação','fu_rad','espelho']]},
 {et:'fund',id:'f24',n:'Instalações',it:[['Esgoto','un',1,'Memorial Fundação'],['Fossa e filtro','un',1,''],['Barra de esgoto 100 mm','un',4,'Memorial Fundação'],['Joelho 100 mm esgoto','un',4,'Memorial Fundação'],['T 100 com redução para 50 mm esgoto','un',4,'Memorial Fundação'],['Caixa sifonada 150x150 esgoto','un',2,'Memorial Fundação'],['Barra de esgoto 50 mm','un',4,'Memorial Fundação'],['Barra de esgoto 40 mm','un',4,'Memorial Fundação'],['Joelho 50 mm esgoto','un',5,'Memorial Fundação'],['Joelho 40 mm esgoto','un',5,'Memorial Fundação']]},
 {et:'estr',id:'e31',n:'Alvenaria estrutural',bl:[{id:'al_est',tp:'alv_est',n:'Alvenaria estrutural'}],
- it:[['Blocos estruturais 14x19x39','m²','','Orçamento fornecedor','al_est','bloco'],['Blocos canaleta','m','','Orçamento fornecedor','al_est','canaleta'],['Cimento','un','','Memorial Alvenaria','al_est','cim'],['Areia média','m³','','Memorial Alvenaria','al_est','amedia'],['Treliça H6','m','','Memorial Alvenaria','al_est','tH6'],['Treliça H8','m','','Memorial Alvenaria','al_est','tH8'],['Impermeabilizante Sikatop 100','un','','Memorial Alvenaria','al_est','imp'],['Escoras de vergas (tábua 5,40 m)','un','','Memorial Alvenaria','al_est','escoras'],['Aço barra 10 mm','un','','Memorial Alvenaria','al_est','amarr']]},
+ it:[['Blocos estruturais 14x19x39','m²','','Orçamento fornecedor','al_est','bloco'],['Blocos canaleta','m','','Orçamento fornecedor','al_est','canaleta'],['Cimento','un','','Memorial Alvenaria','al_est','cim'],['Areia média','m³','','Memorial Alvenaria','al_est','amedia'],['Treliça H6','un','','Memorial Alvenaria','al_est','tH6'],['Treliça H8','un','','Memorial Alvenaria','al_est','tH8'],['Impermeabilizante Sikatop 100','un','','Memorial Alvenaria','al_est','imp'],['Escoras de vergas (tábua 5,40 m)','un','','Memorial Alvenaria','al_est','escoras'],['Aço barra 10 mm','un','','Memorial Alvenaria','al_est','amarr']]},
 {et:'estr',id:'e32',n:'Graute',bl:[{id:'gr',tp:'graute',n:'Graute'}],
  it:[['Cimento','un','','Memorial Alvenaria','gr','cim'],['Areia média','m³','','Memorial Alvenaria','gr','amedia'],['Brita 0','m³','','Memorial Alvenaria','gr','brita0'],['Aço barra 10 mm','un','','Memorial Alvenaria','gr','barras']]},
 {et:'estr',id:'e33',n:'Chapisco / reboco das paredes',bl:[{id:'rb',tp:'reboco',n:'Chapisco e reboco das paredes'}],
@@ -196,6 +205,19 @@ function obqMuroCompCad(b,bl){if(!b||!bl||(bl.tp!=='pedra'&&bl.tp!=='aco_muro'&&
  const sib=Object.values(b.bl||{}).find(z=>z.gp===bl.gp&&z.id!==bl.id&&(z.tp==='pedra'||z.tp==='aco_muro'||z.tp==='imp_muro'));
  return sib&&obqCadAtivo(sib,def)?obqCadTot(sib,def).tot:0}
 function obqBlk(b){const R={};Object.values(b.bl||{}).forEach(k=>{const d=OBQ_BT[k.tp];if(!d)return;try{const i=obqCadEff(b,k,obqInp(d,k.i)),mc=obqMuroCompCad(b,k);if(mc>0)i.comp=mc;R[k.id]=d.calc(i)}catch(e){R[k.id]={}}});return R}
+/* impermeabilizante das primeiras fiadas tinha nascido como pintura por
+   rendimento da lata (área a pintar, área extra de teto e m²/lata):
+   memorial com esse nome e tipo prod vira imp_fiadas, com rendimento
+   do Sikatop 100 em kg/m². Pintura de verdade não é tocada. */
+function obqEhImpFiadas(tp,nome){return tp==='prod'&&/primeiras_fiadas/.test(obqSlug(nome))}
+function obqImpFiadasI(i,alvI,comp,area){const o=i||{},a=alvI||{};
+ return {comp:comp||0,
+  altbloco:Number(o.altbloco)>0?Number(o.altbloco):(Number(a.impaltbloco)>0?Number(a.impaltbloco):14),
+  fiadas:Number(o.fiadas)>0?Number(o.fiadas):(Number(a.impfiadas)>0?Number(a.impfiadas):4),
+  faces:Number(o.faces)>0?Number(o.faces):2,
+  molhadas:Number(o.molhadas)>0?Number(o.molhadas):(Number(a.impmolhadas)||0),
+  area:area||0,rend:Number(o.rend)>0?Number(o.rend):2,
+  emb:Number(o.emb)>0?Number(o.emb):18,marg:0}}
 /* ---- padrão editável (aba Etapas padrão na página inicial) ----
    Guardado em db.cfg.obqPadrao: sincroniza junto das configurações, sem
    coleção nova no banco. Nasce da semente OBQ_ET/OBQ_TPL com os mesmos ids
@@ -210,7 +232,11 @@ function obqPad(){db.cfg=db.cfg||{};const p=db.cfg.obqPadrao;
  if(!p||!Array.isArray(p.etapas)||!Array.isArray(p.grupos))db.cfg.obqPadrao=obqPadSeed();
  /* nome pedido em 26/12/2026: só troca quem ainda tem o nome antigo exato,
     sem sobrescrever renomeação manual dela no padrão */
- db.cfg.obqPadrao.grupos.forEach(g=>(g.bl||[]).forEach(k=>{if(k.n==='Baldrame e viga da contenção')k.n='Baldrame da contenção'}));
+ db.cfg.obqPadrao.grupos.forEach(g=>{(g.bl||[]).forEach(k=>{if(k.n==='Baldrame e viga da contenção')k.n='Baldrame da contenção';
+  if(obqEhImpFiadas(k.tp,k.n)){k.tp='imp_fiadas';k.i=obqImpFiadasI(k.i,null,0,(Number(k.i&&k.i.area)||0)+(Number(k.i&&k.i.extra)||0))}});
+  /* treliça em unidade comercial de 6 m, também no padrão salvo */
+  (g.it||[]).forEach(x=>{if((x.out==='tH6'||x.out==='tH8')&&x.und==='m'){x.und='un';
+   if(Number(x.qtd)>0)x.qtd=Math.round(Number(x.qtd)/6*10000)/10000}})});
  /* padrão salvo antes dos memoriais do muro (pedra, aço longitudinal e
     impermeabilização): completa uma vez, pra orçamento novo e restaurar
     itens padrão nascerem com os três. Depois disso, excluir do padrão
@@ -287,7 +313,7 @@ function obqEnsure(b){if(!Array.isArray(b.it)){const m=obqMk();b.gp=m.gp;b.bl=m.
  b.gp.forEach(g=>{const key='gp:'+g.id,html=b.nt[key];if(html==null)return;delete b.nt[key];
   if(!String(html).replace(/<[^>]*>/g,'').trim())return;
   b.nt[g.et]=(b.nt[g.et]||'')+'<p><b>'+esc(g.nome)+'</b></p>'+html});
- obqMigraEstacas(b);obqMigraMuro(b);obqMigraNovos(b);obqMigraContrapiso(b);obqMigraAlvenaria(b);obqImportaParedes(b);obqMigraFloreira(b)}
+ obqMigraEstacas(b);obqMigraMuro(b);obqMigraNovos(b);obqMigraContrapiso(b);obqMigraAlvenaria(b);obqImportaParedes(b);obqMigraFloreira(b);obqMigraImpFiadas(b);obqMigraTrelica(b)}
 /* muro de contenção: pedra grês e aço longitudinal são memoriais separados.
    Orçamento antigo tinha os dois juntos no memorial da pedra, com o nº de
    barras digitado: aqui nasce o memorial do aço com os mesmos dados (barras
@@ -425,6 +451,46 @@ function obqMigraFloreira(b){if(!b.bl||!Array.isArray(b.it))return;
    it.qtd=Math.round(base*(1+(Number(it.perda)||0)/100)*10000)/10000;
    it.perda=0;it.bk='';it.out=''});
   delete b.bl[k.id]})}
+/* impermeabilizante das primeiras fiadas (pedido em 26/12/2026): o
+   memorial estava com o modelo de pintura (latas, área a pintar, área
+   extra de teto, rendimento 100 m²/lata e margem de 5% da pintura).
+   Vira imp_fiadas uma vez: área que estava valendo (campo ou cadastro
+   antigo de áreas, mais a área extra) fica preservada, altura do
+   bloco, fiadas e áreas molhadas vêm do memorial da alvenaria da
+   mesma subetapa, o comprimento puxa das paredes com face interna
+   do cadastro e o rendimento passa a ser 2 kg/m² em caixa de 18 kg,
+   sem margem, igual à planilha. A quantidade do item muda de propósito:
+   74,69 m² a 100 m²/lata com 5% eram 0,78 lata; a 2 kg/m² são
+   149,38 kg = 8,30 caixas. Se a área derivada das paredes não
+   reproduzir a área que estava, ela fica como ajuste manual visível. */
+function obqMigraImpFiadas(b){if(!b||!b.bl)return;
+ Object.values(b.bl).filter(k=>obqEhImpFiadas(k.tp,k.nome)).forEach(k=>{
+  const def={k:'area',tipo:'m2',u:'m²'};
+  const areaAntiga=(obqCadAtivo(k,def)?obqCadTot(k,def).tot:(Number(k.i&&k.i.area)||0))
+   +(Number(k.i&&k.i.extra)||0);
+  const alv=Object.values(b.bl).find(z=>z.tp==='alv_est'&&z.gp===k.gp);
+  const D=alv?obqAlvDados(b,alv):null;
+  k.tp='imp_fiadas';
+  k.i=obqImpFiadasI(k.i,alv&&alv.i,D&&D.temParedes?D.compImp:0,areaAntiga);
+  const derivada=k.i.comp*(k.i.altbloco/100)*k.i.fiadas*k.i.faces+k.i.molhadas;
+  if(!(areaAntiga>0)&&derivada>0)k.i.area=Math.round(derivada*100)/100;
+  obqCadG(k,'comp',1).manual=0;
+  obqCadG(k,'area',1).manual=(D&&D.temParedes&&areaAntiga>0&&Math.abs(areaAntiga-derivada)>0.055)?1:0})}
+/* treliça em unidade comercial (pedido em 26/12/2026): item de treliça
+   H6/H8 da alvenaria que estava em metros vira unidade de 6 m uma vez.
+   Quantidade calculada passa a ser metragem / 6 no memorial, com a
+   metragem continuando no resultado e a perda do item valendo sobre
+   as unidades. Quantidade digitada na mão em metros é convertida
+   dividindo por 6, pra não virar 20 unidades onde eram 20 m. Preço
+   não é mexido: se o preço cadastrado era por metro, ela atualiza
+   pra preço da unidade de 6 m. */
+function obqMigraTrelica(b){if(!b||!b.bl||!Array.isArray(b.it))return;
+ b.mig26c=b.mig26c||{};if(b.mig26c.trelicaUn26)return;b.mig26c.trelicaUn26=1;
+ b.it.forEach(it=>{const k=it.bk&&b.bl[it.bk];
+  if(k&&k.tp==='alv_est'&&(it.out==='tH6'||it.out==='tH8')&&it.und==='m'){
+   it.und='un';
+   if(it.qtd!==''&&it.qtd!=null&&Number(it.qtd)>0)
+    it.qtd=Math.round(Number(it.qtd)/6*10000)/10000}})}
 function obqCompute(b){obqEnsure(b);const R=obqBlk(b),cod={},items=[],gU={},eU={},ent={};
 obqEts(b).forEach((et,ei)=>{const eid=et.id;b.gp.filter(g=>g.et===eid).forEach((g,gi)=>{cod[g.id]=(ei+1)+'.'+(gi+1);b.it.filter(x=>x.gp===g.id).forEach((it,ii)=>{cod[it.id]=(ei+1)+'.'+(gi+1)+'.'+(ii+1)})})});
 (db.forn||[]).forEach(f=>(f.pl||[]).forEach(e=>{const s=obqSlug(e.desc);if(s)(ent[s]=ent[s]||[]).push({f,x:obqEff(e)})}));(b.ofs||[]).forEach(e=>{const av=(b.avulsos||[]).find(a=>a.id===e.avId),s=obqSlug(e.desc);if(s&&av)(ent[s]=ent[s]||[]).push({f:{id:'av:'+av.id,nome:av.nome},x:obqEff(e)})});
@@ -631,6 +697,7 @@ const OBQ_MODELOS=[
  {k:'conc3d',grupo:'Modelos simples',n:'Concreto (3 dimensões)',tp:'conc3d',itens:[['Concreto','m³','conc']]},
  {k:'malha',grupo:'Modelos simples',n:'Malha de aço (área)',tp:'malha',itens:[['Malha de aço 15x15 Ø4,2','un','paineis']]},
  {k:'barra',grupo:'Modelos simples',n:'Barra de aço (quantidade x metragem)',tp:'barra_aco',itens:[['Aço barra 10 mm','un','barras']]},
+ {k:'trelica',grupo:'Modelos simples',n:'Treliça (metragem em unidades de 6 m)',tp:'trelica',itens:[['Treliça','un','un']]},
  {k:'areia',grupo:'Modelos simples',n:'Areia (volume)',tp:'agregado',i:{mat:'Areia média'},itens:[['Areia média','m³','qtd']]},
  {k:'brita',grupo:'Modelos simples',n:'Brita (volume)',tp:'agregado',i:{mat:'Brita 1'},itens:[['Brita 1','m³','qtd']]},
  {k:'formas',grupo:'Modelos simples',n:'Formas de madeira (área)',tp:'formas_calc',itens:[['Formas 2,5x15x540','un','tabuas']]},
@@ -638,14 +705,20 @@ const OBQ_MODELOS=[
  {k:'viga',grupo:'Modelos completos',n:'Viga / baldrame extra',tp:'viga',itens:[['Concreto fck25','m³','conc'],['Aço barra 10 mm','un','barras'],['Estribos 5 mm 9x24','un','estribos'],['Formas 2,5x15x540','un','formas'],['Impermeabilizante Igol 2 Sika','un','imp']]},
  {k:'estaca',grupo:'Modelos completos',n:'Estacas broca',tp:'estaca',itens:[['Escavação','m','esc'],['Concreto fck25','m³','conc'],['Aço longitudinal barra 10 mm','un','barras'],['Estribos 17 cm Ø5 mm','un','estribos']]},
  {k:'radier',grupo:'Modelos completos',n:'Radier',tp:'radier',itens:[['Concreto fck25','m³','conc'],['Lona preta 200 micras','m²','lona'],['Aterro entre vigas (terra)','m³','aterro'],['Malha 15x15 Ø4,2','un','malha'],['Brita 1','m³','brita'],['Espelho 7 cm','un','espelho']]},
- {k:'alv',grupo:'Modelos completos',n:'Alvenaria estrutural',tp:'alv_est',itens:[['Blocos estruturais 14x19x39','m²','bloco'],['Blocos canaleta','m','canaleta'],['Cimento','un','cim'],['Areia média','m³','amedia'],['Treliça H6','m','tH6'],['Treliça H8','m','tH8'],['Impermeabilizante Sikatop 100','un','imp'],['Escoras de vergas (tábua 5,40 m)','un','escoras'],['Aço barra 10 mm','un','amarr']]},
+ {k:'alv',grupo:'Modelos completos',n:'Alvenaria estrutural',tp:'alv_est',itens:[['Blocos estruturais 14x19x39','m²','bloco'],['Blocos canaleta','m','canaleta'],['Cimento','un','cim'],['Areia média','m³','amedia'],['Treliça H6','un','tH6'],['Treliça H8','un','tH8'],['Impermeabilizante Sikatop 100','un','imp'],['Escoras de vergas (tábua 5,40 m)','un','escoras'],['Aço barra 10 mm','un','amarr']]},
  {k:'graute',grupo:'Modelos completos',n:'Graute',tp:'graute',itens:[['Cimento','un','cim'],['Areia média','m³','amedia'],['Brita 0','m³','brita0'],['Aço barra 10 mm','un','barras']]},
  {k:'reboco',grupo:'Modelos completos',n:'Chapisco e reboco',tp:'reboco',itens:[['Cimento','un','cim'],['Cal','un','cal'],['Areia fina','m³','afina'],['Areia média','m³','amedia'],['Areia grossa','m³','agrossa'],['Massa finaliza','un','massa']]},
  {k:'laje',grupo:'Modelos completos',n:'Laje de vigotas (capa)',tp:'laje',itens:[['Concreto fck20','m³','conc'],['Malha 15x15 Ø4,2','un','malha']]},
  {k:'telhado',grupo:'Modelos completos',n:'Telhado',tp:'telhado',itens:[['Telha cerâmica','un','telha'],['Cumeeira','un','cumeeira'],['Calha','m','calha'],['Ripas','m','ripas'],['Caibros','m','caibros']]},
+ {k:'imp_fiadas',grupo:'Modelos completos',n:'Impermeabilização das primeiras fiadas',tp:'imp_fiadas',itens:[['Impermeabilizante Sikatop 100','un','un']]},
  {k:'pintura',grupo:'Modelos completos',n:'Pintura por rendimento da lata',tp:'prod',itens:[['Pintura','un','un']]},
  {k:'piso',grupo:'Modelos completos',n:'Piso / revestimento (área com margem)',tp:'areaq',itens:[['Piso','m²','qtd']]}];
-const obqModelosSalvos=()=>{db.cfg=db.cfg||{};if(!Array.isArray(db.cfg.obqModelos))db.cfg.obqModelos=[];return db.cfg.obqModelos};
+const obqModelosSalvos=()=>{db.cfg=db.cfg||{};if(!Array.isArray(db.cfg.obqModelos))db.cfg.obqModelos=[];
+ /* modelo salvo do impermeabilizante das fiadas, se nasceu como pintura */
+ db.cfg.obqModelos.forEach(m=>{if(obqEhImpFiadas(m.tp,m.nome)){m.tp='imp_fiadas';
+  m.i=obqImpFiadasI(m.i,null,0,(Number(m.i&&m.i.area)||0)+(Number(m.i&&m.i.extra)||0))}
+  if(m.tp==='alv_est')(m.itens||[]).forEach(x=>{if((x[2]==='tH6'||x[2]==='tH8')&&x[1]==='m')x[1]='un'})});
+ return db.cfg.obqModelos};
 let obqAddCalcOpen=false,obqAddCalcGp='';
 function obqNomeCalcLivre(b,gid,nome){const usados=Object.values(b.bl).filter(k=>k.gp===gid).map(k=>String(k.nome||''));
  if(!usados.includes(nome))return nome;let n=2;while(usados.includes(nome+' '+n))n++;return nome+' '+n}
@@ -722,6 +795,7 @@ areaq:[{k:'area',k2:'vaos',t:'Áreas e vãos',tipo:'parede',ex:'Ambiente 1',u:'m
 conc3d:[{k:'comp',t:'Trechos (comprimentos)',tipo:'m',ex:'Trecho 1',u:'m'}],
 malha:[{k:'area',t:'Áreas da malha',tipo:'m2',ex:'Trecho 1',u:'m²'}],
 barra_aco:[{k:'comp',t:'Trechos de barra (comprimentos)',tipo:'m',ex:'Trecho 1',u:'m'}],
+trelica:[{k:'comp',t:'Trechos de treliça (metragens)',tipo:'m',ex:'Trecho 1',u:'m'}],
 agregado:[{k:'vol',t:'Volumes do material',tipo:'vol',ex:'Trecho 1',u:'m³',lc:'Volume unit. (m³)'}],
 formas_calc:[{k:'comp',t:'Trechos de forma (comprimentos)',tipo:'m',ex:'Trecho 1',u:'m'}]};
 const obqCadDefs=bl=>OBQ_CAD[bl.tp]||[];
@@ -731,6 +805,7 @@ const obqCadDefs=bl=>OBQ_CAD[bl.tp]||[];
    grupos antigos continuam guardados em bl.cad, sem aparecer. */
 function obqCadDefsVisiveis(bl){const defs=obqCadDefs(bl),nome=String(bl.nome||'').toLowerCase();
  if(bl.tp==='alv_est')return defs.filter(d=>['area','vaos','grautePontos'].includes(d.k));
+ if(bl.tp==='imp_fiadas')return [];
  if(bl.custom)return defs;
  if(bl.tp==='graute')return [];
  if(bl.tp==='reboco')return (bl.tid==='rb_laje'||/teto|laje/.test(nome))?defs:[];
@@ -857,7 +932,7 @@ function obqAlvDados(b,alv){alv=alv||obqAlvBl(b);if(!alv)return null;
  const pontosComp=pontos.reduce((a,l)=>a+obqCadQ(l)*obqPNum(l.alt),0),
   pontosQtd=pontos.reduce((a,l)=>a+obqCadQ(l),0);
  return {alv,paredes,vaos,pontos,bruta,vaosTot,liquida:Math.max(0,bruta-vaosTot),
-  compParedes,canalCinta,faceInt,faceExt,th6,impFiadas:compImp*altImp*fiadas*2,
+  compParedes,canalCinta,faceInt,faceExt,th6,compImp,impFiadas:compImp*altImp*fiadas*2,
   imp:compImp*altImp*fiadas*2+(Number(ai.impmolhadas)||0),
   pontosComp,pontosQtd,
   temParedes:paredes.length>0,temVaos:vaos.length>0,temPontos:pontos.length>0}}
@@ -865,7 +940,14 @@ function obqAlvDados(b,alv){alv=alv||obqAlvBl(b);if(!alv)return null;
    ou null quando o cadastro não tem linha pra derivar. O ajuste manual
    mora em bl.cad[campo].manual, igual aos grupos antigos. */
 function obqDerivado(b,bl,campo){if(!bl)return null;
- const D=bl.tp==='alv_est'?obqAlvDados(b,bl):(bl.custom?null:obqAlvDados(b));if(!D)return null;
+ /* imp_fiadas puxa das paredes mesmo sendo personalizado, mas só na
+    mesma subetapa da alvenaria: em outra etapa (lavanderia, floreira)
+    o comprimento é digitado no memorial, sem herdar a casa inteira */
+ const alvImp=bl.tp==='imp_fiadas'&&b&&b.bl
+  ?Object.values(b.bl).find(z=>z.tp==='alv_est'&&z.gp===bl.gp):null;
+ const D=bl.tp==='alv_est'?obqAlvDados(b,bl)
+  :bl.tp==='imp_fiadas'?(alvImp?obqAlvDados(b,alvImp):null)
+  :(bl.custom?null:obqAlvDados(b));if(!D)return null;
  const ehRebocoParedes=bl.tp==='reboco'&&bl.tid!=='rb_laje'&&!/teto|laje/.test(String(bl.nome||'').toLowerCase());
  const ehPintInt=bl.tp==='prod'&&(bl.tid==='pi_int'||/pintura interna/.test(String(bl.nome||'').toLowerCase()));
  const ehPintExt=bl.tp==='prod'&&(bl.tid==='pi_ext'||/pintura externa/.test(String(bl.nome||'').toLowerCase()));
@@ -881,6 +963,13 @@ function obqDerivado(b,bl,campo){if(!bl)return null;
   else if(campo==='compb'&&D.temPontos)v=D.pontosComp+D.pontosQtd*(Number(bl.i&&bl.i.transp)>0?Number(bl.i.transp):0.8);
   else if(campo==='compcinta'&&D.temParedes)v=D.canalCinta;
   else if(campo==='compverga'&&D.temVaos)v=D.th6}
+ else if(bl.tp==='imp_fiadas'){
+  if(D.temParedes&&campo==='comp')v=D.compImp;
+  else if(D.temParedes&&campo==='area'){const i=bl.i||{},
+   comp=obqCadG(bl,'comp').manual?(Number(i.comp)||0):D.compImp;
+   v=comp*((Number(i.altbloco)>0?Number(i.altbloco):14)/100)
+    *(Number(i.fiadas)>0?Number(i.fiadas):4)
+    *(Number(i.faces)>0?Number(i.faces):2)+(Number(i.molhadas)||0)}}
  else if(ehRebocoParedes||ehPintInt||ehPintExt){
   if(!D.temParedes)v=null;
   else if(campo==='aint'||(ehPintInt&&campo==='area'))v=D.faceInt;
@@ -890,6 +979,7 @@ function obqDerivado(b,bl,campo){if(!bl)return null;
 function obqCampoDerivavel(bl,campo){if(!bl)return false;
  const nome=String(bl.nome||'').toLowerCase();
  if(bl.tp==='alv_est')return ['area','vaos','canal','canalverga','th6','th8','aimp'].includes(campo);
+ if(bl.tp==='imp_fiadas')return ['comp','area'].includes(campo);
  if(bl.custom)return false;
  if(bl.tp==='graute')return ['compf','compb','compcinta','compverga'].includes(campo);
  if(bl.tp==='reboco'&&bl.tid!=='rb_laje'&&!/teto|laje/.test(nome))return ['aint','aext'].includes(campo);
@@ -1132,7 +1222,8 @@ function obqOutPill(k,o){const d=OBQ_BT[k.tp];if(!d)return'';
  if(k.tp==='argamassa')return 'Argamassa';
  if(k.tp==='reboco')return o.k==='massa'?'Massa finaliza':'Reboco';
  if(k.tp==='alv_est'&&(o.k==='cim'||o.k==='amedia'))return 'Argamassa';
- if(k.tp==='imp_muro')return 'Impermeabilizante';
+ if(k.tp==='imp_muro'||k.tp==='imp_fiadas')return 'Impermeabilizante';
+ if(k.tp==='trelica')return 'Treliça';
  return OBQ_PILL_OUT[o.k]||d.n}
 function obqMemPills(k){const d=OBQ_BT[k.tp];if(!d)return[];const r=[];
  d.out.forEach(o=>{if(o.info)return;const n=obqOutPill(k,o);if(n&&!r.includes(n))r.push(n)});
