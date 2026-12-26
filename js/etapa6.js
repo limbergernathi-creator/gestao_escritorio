@@ -17,7 +17,7 @@ const PERM_AREAS=[
 ['obq','Orçamento de obra',0],['team','Equipe (nome e contato)',1],['forn','Fornecedores',0],
 ['proj:ac','Área do cliente (dentro do projeto)',0],
 ['cfg2','Configurações',0,'lock'],['pess','Meu espaço',0,'lock'],['frela','Freelas',0,'lock']];
-const PERM_ALIAS={client:'clients',project:'projects',tasks:'agenda',cfg:'cfg2',portal:'proj:ac'};
+const PERM_ALIAS={client:'clients',project:'projects',tasks:'agenda',cfg:'cfg2',portal:'proj:ac',fornpage:'forn'};
 const PERM_GROUPS=[
 ['Projetos',[
  ['projAtua','Ver projetos onde atua'],
@@ -65,7 +65,7 @@ function rolesList(){
 function rolesSave(list){db.look=db.look||{};db.look.roles=list;save()}
 function roleOf(m){
   const list=rolesList();
-  return list.find(x=>x.id===(m&&m.roleId))||list.find(x=>x.id==='colaborador')||list[0];
+  return list.find(x=>x.id===(m&&m.roleId))||list.find(x=>m&&x.nome.toLowerCase()===String(m.funcao||'').toLowerCase())||list.find(x=>x.id==='colaborador')||list[0];
 }
 function permActor(){
   const pv=typeof prev==='function'?prev():null;
@@ -224,8 +224,7 @@ function vMember(){
   const ab=db.tasks.filter(t=>t.resp===m.nome&&!dn(t));
   const h2=sumH(db.hours.filter(h=>h.pessoa===m.nome&&(h.data||'').slice(0,7)===mk));
   const role=roleOf(m);
-  const info=[['Função',m.funcao],['E-mail',m.email],['WhatsApp',m.tel],['Aniversário',m.aniv?fd(m.aniv):''],
-    ['Acesso no sistema',m.papel||'Colaborador'],['Papel (permissões)',role?role.nome:''],
+  const info=[['Função',role?role.nome:m.funcao],['E-mail',m.email],['WhatsApp',m.tel],['Aniversário',m.aniv?fd(m.aniv):''],
     ['Login vinculado',CL.on?(m.uid?(CL.names[m.uid]||'vinculado'):'não vinculado'):'sem nuvem'],
     ['Tarefas abertas',String(ab.length)],['Horas no mês',fh(h2)]];
   return `<div class="top" style="flex-direction:column;align-items:stretch">
@@ -240,11 +239,11 @@ function vMember(){
     <div class="tcard"><h3 style="margin-top:0">Informações</h3>
       ${info.map(([l,v])=>`<div class="row"><span class="mu">${l}</span><b>${esc(v||'—')}</b></div>`).join('')}
       <h3>Salário / retirada e horas por mês</h3>${rhCell(m)}
-      <h3>Papel</h3>
-      <select class="ci" onchange="const m=db.people.find(x=>x.id==='${m.id}');if(m){m.roleId=this.value;save();render()}" aria-label="Papel da pessoa">
+      <h3>Função</h3>
+      <select class="ci" onchange="const m=db.people.find(x=>x.id==='${m.id}');if(m){m.roleId=this.value;const r=rolesList().find(x=>x.id===this.value);if(r)m.funcao=r.nome;save();render()}" aria-label="Função da pessoa">
         ${rolesList().map(r=>`<option value="${r.id}"${role&&r.id===role.id?' selected':''}>${esc(r.nome)}</option>`).join('')}
       </select>
-      <p class="more" style="margin-top:8px">Trocar o papel muda a base de permissões. A personalização abaixo continua valendo por cima.</p>
+      <p class="more" style="margin-top:8px">Trocar a função muda a base de permissões. A personalização abaixo continua valendo por cima.</p>
     </div>
     <div>${personPermsHtml(m)}
       <div class="tcard"><h3 style="margin-top:0">Tarefas abertas <span class="cnt">${ab.length}</span></h3>

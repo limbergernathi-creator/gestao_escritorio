@@ -18,7 +18,7 @@ const fields=sc.f.filter(f=>!(id&&['parcelas','venc1','cn','tel'].includes(f[0])
 const v=it[f]==null?'':it[f];let inp;
 if(t==='sel'){const oo=(k==='projects'&&f==='etapa')?etOf(it):(k==='tasks'&&f==='gp')?gpOf(it):o;inp=`<select name="${f}">${opts(oo,v||oo[0])}</select>`}
 else if(t==='client')inp=`<select name="${f}"><option value="">Sem cliente</option>${db.clients.map(c=>`<option value="${c.id}"${c.id===v?' selected':''}>${esc(c.nome)}</option>`).join('')}</select>`;
-else if(t==='role')inp=`<select name="${f}">${(typeof rolesList==='function'?rolesList():[]).map(r=>`<option value="${r.id}"${r.id===(v||'colaborador')?' selected':''}>${esc(r.nome)}</option>`).join('')}</select>`;
+else if(t==='role'){const rl=typeof rolesList==='function'?rolesList():[],cur=it.roleId||((rl.find(r=>r.nome.toLowerCase()===String(v||'').toLowerCase())||{}).id)||'colaborador';inp=`<select name="roleId">${rl.map(r=>`<option value="${r.id}"${r.id===cur?' selected':''}>${esc(r.nome)}</option>`).join('')}</select><p class="more" style="margin:4px 0 0">A função define as permissões, configuradas em Configurações, Equipe, Papéis e permissões.</p>`}
 else if(t==='cor')inp=`<select name="${f}"><option value="">Automática</option>${CORES.map(([n,c])=>`<option value="${c}"${c===v?' selected':''}>${n}</option>`).join('')}</select>`;
 else if(t==='escopo')inp=`<select name="${f}"><option value="">Não definido (como hoje)</option>${opts(ESCOPOS,v)}</select>`;
 else if(t==='tipo')inp=`<select name="${f}"><option value="">Selecione…</option>${opts(TP,v)}${v&&!TP.includes(v)?opts([v],v):''}</select>`;
@@ -35,7 +35,7 @@ return `<label>${l}</label>${inp}`}).join('');
 $('#frm').innerHTML=`<h2>${id?'Editar':(sc.g||'Novo')} ${sc.t}</h2>${fields}<div class="acts"><span>${id?`<button type="button" class="btn ghost" onclick="del('${k}','${id}',this)">Excluir</button>`:''}</span><div><button type="button" class="btn ghost" onclick="$('#dlg').close()">Cancelar</button><button class="btn">Salvar</button></div></div>`;
 $('#frm').onsubmit=e=>{e.preventDefault();
 const d=Object.fromEntries(new FormData($('#frm')));if(k==='projects')d.tags=[...document.querySelectorAll('#frm input[name=tags]:checked')].map(x=>x.value);
-sc.f.forEach(([f,,t])=>{if(t==='chk')d[f]=$('#frm').elements[f].checked});
+sc.f.forEach(([f,,t])=>{if(t==='chk')d[f]=$('#frm').elements[f].checked});if(k==='people'){const r=(typeof rolesList==='function'?rolesList():[]).find(x=>x.id===d.roleId);if(r)d.funcao=r.nome}
 if(k==='fin'&&d.pid&&!d.cid){const pj=db.projects.find(x=>x.id===d.pid);if(pj)d.cid=pj.cid||''}
 if(id){const escAnt=it.escopo||'';Object.assign(it,d);if(k==='projects'&&d.escopo&&d.escopo!==escAnt&&!db.tasks.some(t=>t.pid===it.id))applyEtapasTipo(it)} /* etapa 5: trocar escopo sem tarefas reaplica etapas padrao; com tarefas, nao mexe */else{const nw=Object.assign({id:'i'+Date.now()},d);db[k].push(nw);afterNew(k,nw)}
 save();$('#dlg').close();render()};
