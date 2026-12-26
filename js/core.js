@@ -1,0 +1,63 @@
+/* core.js - Estado, utilidades, navegação e renderização. Trecho movido do index.html original, sem mudança de lógica. */
+const KEY='nl-gestao-v2';
+let db={clients:[],projects:[],events:[],tasks:[],fin:[],people:[],holidays:[],hours:[],quick:[],timer:null,quotes:[],docs:[],preview:'',obra:[],orc:[],cfg:null,msgs:[],tpl:[],look:{},pdocs:[],pmsgs:[],rh:[],notifs:[],convs:[],cmsg:[],apr:[],fixas:[],forn:[],compras:[],base:[],ckt:[],play:[],pessoal:[],opp:[],fpag:[],obq:[],links:[]};
+try{const s=localStorage.getItem(KEY);if(s)db=Object.assign(db,JSON.parse(s))}catch(e){}
+db.tasks.forEach(t=>{if(!t.status)t.status=t.done?((db.look&&db.look.statusDone)||'Finalizada'):((db.look&&db.look.status&&db.look.status[0])||'Não iniciada')}); /* etapa 6 */
+db.quick=(db.quick||[]).filter(q=>!q.done);
+db.events.forEach(e=>{if(String(e.id).startsWith('m')&&e.off===undefined)e.off=false});
+(()=>{db.events.filter(e=>String(e.id).startsWith('m')).forEach(e=>{const t=db.tasks.find(x=>'m'+x.id===e.id);if(!t)return;if(t.pid){t.bd=e.data;t.bi=e.hora;t.bf=e.fim||'';db.events=db.events.filter(x=>x!==e)}else{db.tasks=db.tasks.filter(x=>x!==t)}})})();
+var CL={on:false,db:null,user:null,uid:'',owner:false,snap:{},subs:[],offer:false,err:'',q:Promise.resolve(),seq:0,pend:{},names:{},busy:false};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Não foi possível salvar neste navegador: o armazenamento está cheio (imagens de capa muito pesadas?).')}if(CL.on)cloudSave()};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const brl=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const fd=d=>d?d.split('-').reverse().join('/'):'—';
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const CS=['Lead','Em conversa','Proposta enviada','Cliente ativo','Concluído'];
+const STG=[['lev','Levantamento'],['est','Estudo preliminar'],['cri','Projeto criativo'],['exe','Projeto executivo'],['orc','Orçamentos'],['obr','Obra']];
+const GN=STG.map(x=>x[1]);
+const TP=['Arquitetura residencial','Arquitetura comercial','Interiores residencial','Interiores comercial','Reforma','Paisagismo','Urbanismo','Consultoria','Outro'];
+const ET=GN.concat(['Entregue']);
+const TPL={'Levantamento':['Levantamento e medição'],'Estudo preliminar':['Estudo preliminar'],'Projeto criativo':['Modelagem 3D – ambiente 1','Modelagem 3D – ambiente 2','Revisões'],'Projeto executivo':['Projeto executivo'],'Obra':['Acompanhamento de obra']};
+const EV=['Reunião com cliente','Visita à obra','Compras','Equipe','Outro'];
+const FT=['Parcela','Extra','Custo'];
+const S={
+clients:{t:'cliente',f:[['nome','Nome','text'],['tel','WhatsApp','text'],['email','E-mail','email'],['origem','Como chegou até você','orig'],['cidade','Cidade','text'],['status','Status','sel',CS],['obs','Observações','area']]},
+projects:{t:'projeto',f:[['nome','Nome do projeto','text'],['cid','Cliente','client'],['tipo','Tipo de projeto','tipo'],['escopo','Escopo do projeto','escopo'],['cidade','Cidade','text'],['endereco','Endereço da obra','text'],['metragem','Metragem (m²)','number'],['valor','Valor do projeto (R$)','number'],['parcelas','Nº de parcelas (criadas no financeiro)','number'],['venc1','Vencimento da 1ª parcela (vazio = sem data prevista)','date'],['contrato','Contrato assinado em','date'],['etapa','Etapa atual','sel',ET],['obs','Observações','area']]},
+events:{t:'compromisso',f:[['titulo','Título','text'],['data','Data','date'],['hora','Hora','time'],['tipo','Tipo','sel',EV],['resp','Responsável','person'],['cid','Cliente','client'],['obs','Observações','area']]},
+tasks:{t:'tarefa',f:[['txt','Tarefa','text'],['pid','Projeto','project'],['gp','Grupo','sel',GN],['resp','Responsável','person'],['prazo','Prazo','date'],['obs','Observação','area']]},
+fin:{t:'lançamento',f:[['desc','Descrição','text'],['pid','Projeto','project'],['cid','Cliente','client'],['tipo','Tipo','sel',FT],['valor','Valor (R$)','number'],['data','Vencimento (vazio = sem data prevista)','date'],['cat','Categoria da despesa','ocat'],['forma','Forma de pagamento','text'],['pago','Pago','chk']]}
+};
+S.people={t:'membro',f:[['nome','Nome','text'],['funcao','Função (ex.: arquiteta, estagiário)','text'],['email','E-mail','email'],['tel','WhatsApp','text'],['papel','Acesso no sistema','sel',['Colaborador','Proprietária']],['aniv','Aniversário','date'],['cor','Cor nas etiquetas','cor']]};
+S.holidays={t:'feriado',f:[['nome','Nome','text'],['data','Data','date']]};
+const cn=id=>(db.clients.find(c=>c.id===id)||{}).nome||'';
+const pn=id=>(db.projects.find(p=>p.id===id)||db.pessoal.find(p=>p.id===id&&p.k==='fprj')||{}).nome||'';
+let view='home',cur='',wo=0,fm=iso(new Date()).slice(0,7);
+let qa='',rz=0;
+let pv='jr',so={};
+let tv='board',tfp='*',tfj='*';
+let ptab='jr',pfr='*',atab='of';
+let hmod='sem',ahm=iso(new Date()).slice(0,7),ot='opp',oc='';
+let pedit=true;
+let pc='',cm=iso(new Date()).slice(0,7);
+let hv='proj',hm=iso(new Date()).slice(0,7),ap='',apo=0;
+function nav(v,id){if(v==='tasks'){v='agenda';atab='tk'}view=v;cur=id||'';Q={};etm=false;if(v==='project')ptab='vg';document.body.classList.remove('menu');render();window.scrollTo(0,0)}
+function render(){
+if(OW())genFixas();if(view==='pess'&&!PRV())view='home';if(view==='frela'&&!PRV())view='home';if(view==='pess'&&PRV())genFixasP();
+if(typeof canView==='function'&&!canView(view))view='home'; /* etapa 6: permissões configuráveis */
+if(typeof navPerms==='function')navPerms();
+document.body.classList.toggle('collab',!OW());
+const on=({client:'clients',project:'projects'})[view]||view;
+document.querySelectorAll('nav button[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===on));
+$('#main').innerHTML=bn()+({obq:()=>(typeof obqView==='function'?obqView():'<h1>Orçamento de obra</h1><p class="empty">Não foi possível carregar o módulo. Confira se o arquivo obra.js foi enviado ao GitHub junto com o index.html.</p>'),pess:vPess,frela:vFrela,forn:vForn,conv:vConv,team:vTeam,pad:vPad,cfg2:vCfg2,home:vHome,agenda:vAgenda,clients:vClients,client:vClient,orc:vOrc,hours:vHours,portal:vPortal,projects:vProjects,project:vProject,cfg:vCfg,tasks:vTasks,fin:vFin})[view]();drawT();drawFav();drawUsr();drawBell();scrollChat();
+}
+const opts=(l,c)=>l.map(o=>`<option${o===c?' selected':''}>${esc(o)}</option>`).join('');
+const ST=['Não iniciada','Em andamento','Em revisão','Finalizada'];
+const dn=t=>t.status===(typeof ST_DONE!=='undefined'&&ST_DONE?ST_DONE:'Finalizada'); /* etapa 6 */
+S.tasks.f.splice(4,0,['status','Status','sel',ST]);
+const TAGT=['Tarefa','Reunião','Compromisso'];
+S.tasks.f.push(['tipo','Tipo na agenda','sel',TAGT]); /* etapa 2: bd/bi/bf fora do formulário; dados existentes preservados */
+const stc=x=>'st-'+Math.max(0,ST.indexOf(x));
+const taskRow=t=>`<div class="task"><span>${esc(t.txt)}<small>${[pn(t.pid),t.gp,t.prazo?'até '+fd(t.prazo):''].filter(Boolean).map(esc).join(' · ')}</small></span><select class="rs ${stc(t.status)}" aria-label="Status" onchange="ed('tasks','${t.id}','status',this.value)">${opts(ST,t.status)}</select></div>`;
+const evRow=e=>`<div class="row" style="cursor:pointer" onclick="openF('events','${e.id}')"><span>${esc(e.titulo)}<small>${esc(cn(e.cid)||e.tipo)}</small></span><span>${fd(e.data)} ${esc(e.hora)}</span></div>`;
+const seg=c=>{const E=etOf(c),i=E.indexOf(c.etapa);return `<div class="seg" title="${esc(c.etapa)}">${E.map((_,j)=>`<i class="${j<i?'on':j===i?'cur':''}"></i>`).join('')}</div>`};

@@ -1,0 +1,11 @@
+/* clientes.js - Clientes. Trecho movido do index.html original, sem mudança de lógica. */
+function vClients(){
+const cl=db.clients.filter(c=>qm('cl',c.nome,c.tel,c.email,c.cidade,c.origem,c.status));const r=cl.map(c=>`<tr><td><button class="nm" onclick="nav('client','${c.id}')">${esc(c.nome)}</button><small>${esc(c.cidade)}</small></td><td>${esc(c.tel)}<small>${esc(c.email)}</small></td><td><select onchange="setF('clients','${c.id}','status',this.value)">${opts(CS,c.status)}</select></td><td>${db.projects.filter(p=>p.cid===c.id).length}</td></tr>`).join('');
+return `<div class="top"><div><h1>Clientes</h1><p class="lead" style="text-transform:none">Contatos e funil comercial. Os projetos de cada cliente ficam na ficha dele.</p></div><button class="btn" onclick="openF('clients')">Novo cliente</button></div>${db.clients.length?`<div class="tools" style="margin-bottom:14px">${sbar('cl','Buscar cliente por nome, telefone, cidade…')}</div>`+(cl.length?`<div class="tw"><table><tr><th>Cliente</th><th>Contato</th><th>Status</th><th>Projetos</th></tr>${r}</table></div>`:qnone('cl')):'<p class="empty">Nenhum cliente ainda. Cadastre o primeiro para começar.</p>'}`;
+}
+function vClient(){
+const c=db.clients.find(x=>x.id===cur);if(!c){view='clients';return vClients()}
+const ow=OW(),ev=db.events.filter(e=>e.cid===c.id).sort((a,b)=>a.data.localeCompare(b.data));
+return `<div class="top"><div><button class="lnk" style="margin:0 0 10px" onclick="nav('clients')">← Clientes</button><br><input class="ti" style="font-size:28px;font-weight:700;width:min(560px,100%)" value="${esc(c.nome)}" onchange="ed('clients','${c.id}','nome',this.value)" aria-label="Nome do cliente"></div><div class="tools"><button class="btn" onclick="openF('projects','','${c.id}')">+ Novo projeto</button><button class="btn ghost" onclick="openF('events','','${c.id}')">+ Compromisso</button>${ow?`<button class="btn ghost" onclick="del('clients','${c.id}',this)">Excluir cliente</button>`:''}</div></div>
+${cliSum(cliProjsN(c),ow)}<div class="vgr" style="margin:22px 0;align-items:start">${cliInfo(c,'n')}<div>${anivBlock(c)}<h2>Compromissos</h2>${ev.length?ev.map(evRow).join(''):'<p class="empty">Nenhum compromisso com este cliente.</p>'}</div></div>`;
+}
