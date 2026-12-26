@@ -1,5 +1,5 @@
 /* integracoes.js - Etapa 7: previsão do tempo, rotas das obras e
-   preparação do Google Agenda.
+   Google Agenda conectado.
    Exemplo dela (imagem no Notion, página "Pagina inicial", vista em
    25/12/2026): dois cards lado a lado, "Rotas das obras" (nome da obra,
    endereço e botões Maps/Waze) e "Clima". É esse formato aqui.
@@ -16,33 +16,9 @@
       endereço + cidade. Sem schema novo: usa endereco/cidade que já
       existem no cadastro do projeto.
 
-   3) GOOGLE AGENDA: NÃO está conectado e nada aqui sincroniza ainda.
-      Falta a credencial OAuth dela (ver gcalCard e o passo a passo
-      abaixo). O que já está pronto é só o caminho: onde o Client ID
-      entra, o escopo, e a conversão compromisso -> evento do Google
-      (gcalEvento), que ainda não é enviada pra lugar nenhum.
-
-      O que ela precisa fazer (uma vez, na conta Google dela):
-      a. console.cloud.google.com > criar um projeto (ex.: gestao-escritorio);
-      b. APIs e serviços > Biblioteca > ativar "Google Calendar API";
-      c. Tela de consentimento OAuth: tipo Externo, nome do app e
-         e-mail dela; em usuários de teste, adicionar o próprio e-mail
-         (assim não precisa passar pela verificação do Google);
-      d. Credenciais > Criar credenciais > ID do cliente OAuth >
-         Aplicativo da Web; em "Origens JavaScript autorizadas" colocar
-         o domínio onde o sistema roda (ex.: https://SEU-SITE.netlify.app
-         ou o endereço do GitHub Pages), sem barra no final;
-      e. copiar o Client ID gerado e colar no config.js, dentro de
-         NL_CONFIG, como:  googleClientId: "xxxx.apps.googleusercontent.com"
-         (Client ID não é senha e pode ficar no config.js, igual à
-         chave pública do Supabase. Nunca colar "client secret" aqui:
-         no navegador ele não é usado nem deve existir.)
-      f. avisar pra ligar o botão "Conectar" (Google Identity Services,
-         escopo calendar.events) e a criação/atualização dos eventos.
-      Depois de conectado, a notificação no celular vem do app Google
-      Agenda dela (lembrete padrão do evento), não deste site.
-      Nenhuma senha dela é pedida em nenhum passo: a autorização é na
-      tela do próprio Google. */
+   3) GOOGLE AGENDA: conectado via Google Identity Services, Client ID
+      no config.js, escopo calendar.events, agenda primária. Ver seção
+      no fim deste arquivo. */
 
 const CLIMA_LOCAL={nome:'Santa Cruz do Sul/RS',lat:-29.7175,lon:-52.4258};
 const CLIMA_TXT={0:'Céu limpo',1:'Predominantemente limpo',2:'Parcialmente nublado',3:'Nublado',45:'Neblina',48:'Neblina',51:'Garoa leve',53:'Garoa',55:'Garoa forte',56:'Garoa gelada',57:'Garoa gelada',61:'Chuva leve',63:'Chuva',65:'Chuva forte',66:'Chuva gelada',67:'Chuva gelada',71:'Neve leve',73:'Neve',75:'Neve forte',77:'Neve',80:'Pancadas leves',81:'Pancadas de chuva',82:'Pancadas fortes',85:'Pancadas de neve',86:'Pancadas de neve',95:'Temporal',96:'Temporal com granizo',99:'Temporal com granizo'};
@@ -113,12 +89,19 @@ function homeIntegracoes(and){
   </div>`;
 }
 
-/* ---------- Google Agenda: preparado, não conectado ---------- */
+/* ---------- Google Agenda: conectado via Google Identity Services ----------
+   Client ID no config.js (googleClientId), escopo mínimo calendar.events,
+   agenda primária. Token só em memória, nunca client secret. Sincroniza
+   compromissos (db.events) ao criar/editar/excluir, guardando o id do
+   evento do Google em e.gcalId (campo novo no registro, sem schema novo).
+   Falha de sincronização nunca bloqueia salvar no sistema: vira aviso
+   discreto no card da agenda. Notificação no celular vem do app Google
+   Agenda (lembrete padrão do evento). */
 const GCAL_ESCOPO='https://www.googleapis.com/auth/calendar.events';
 const gcalClientId=()=>((window.NL_CONFIG||{}).googleClientId||'').trim();
-function gcalStatus(){return gcalClientId()?'aguardando-ligar':'sem-credencial'}
-/* Conversão pronta pra quando conectar: compromisso do sistema ->
-   evento do Google Calendar. Ainda não é enviada (sem credencial). */
+let gcalToken='',gcalTokenExp=0,gcalErro='',gcalFila=Promise.resolve(),gcalClient=null,gcalPendente=null;
+const gcalLigado=()=>{try{return localStorage.getItem('nl-gcal-on')==='1'}catch(e){return false}};
+function gcalStatus(){if(!gcalClientId())return 'sem-credencial';return gcalLigado()?'conectado':'nao-conectado'}
 function gcalEvento(e){
   if(!e||!e.data)return null;
   const ini=e.hora||'09:00',fim=e.fim||'';
@@ -128,25 +111,105 @@ function gcalEvento(e){
     description:[e.tipo||e.cat||'',pn(e.pid),cn(e.cid),e.obs||''].filter(Boolean).join(' · '),
     start:{dateTime:e.data+'T'+ini+':00',timeZone:'America/Sao_Paulo'},
     end:{dateTime:e.data+'T'+(fim&&fim>ini?fim:somaH(ini))+':00',timeZone:'America/Sao_Paulo'},
-    reminders:{useDefault:true} /* é esse lembrete que notifica no celular pelo app Google Agenda */
+    reminders:{useDefault:true}
   };
 }
+function gcalCarregaGIS(){
+  return new Promise((res,rej)=>{
+    if(window.google&&google.accounts&&google.accounts.oauth2)return res();
+    const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
+    s.onload=()=>res();s.onerror=()=>rej(new Error('Não foi possível carregar o login do Google.'));
+    document.head.appendChild(s);
+  });
+}
+async function gcalPedeToken(interativo){
+  if(gcalToken&&Date.now()<gcalTokenExp-60000)return gcalToken;
+  await gcalCarregaGIS();
+  return new Promise((res,rej)=>{
+    if(!gcalClient){
+      gcalClient=google.accounts.oauth2.initTokenClient({
+        client_id:gcalClientId(),scope:GCAL_ESCOPO,
+        callback:r=>{
+          if(r&&r.access_token){gcalToken=r.access_token;gcalTokenExp=Date.now()+(Number(r.expires_in)||3600)*1000;if(gcalPendente)gcalPendente.res(gcalToken)}
+          else if(gcalPendente)gcalPendente.rej(new Error('Autorização do Google não concluída.'));
+          gcalPendente=null;
+        },
+        error_callback:err=>{if(gcalPendente)gcalPendente.rej(new Error((err&&err.message)||'Autorização do Google cancelada.'));gcalPendente=null}
+      });
+    }
+    gcalPendente={res,rej};
+    try{gcalClient.requestAccessToken({prompt:interativo?'':'none'})}catch(e){gcalPendente=null;rej(e)}
+  });
+}
+async function gcalApi(metodo,caminho,corpo){
+  const tk=await gcalPedeToken(false);
+  const r=await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events'+caminho,{
+    method:metodo,headers:{Authorization:'Bearer '+tk,'Content-Type':'application/json'},
+    body:corpo?JSON.stringify(corpo):undefined});
+  if(r.status===401){gcalToken='';gcalTokenExp=0;throw new Error('Sessão do Google expirada. Reconecta no card da agenda.')}
+  if(!r.ok&&r.status!==404&&r.status!==410)throw new Error('Google Agenda respondeu '+r.status+'.');
+  return r;
+}
+function gcalAvisa(msg){gcalErro=msg||'';if(msg&&typeof toast==='function')toast(msg)}
+/* Enfileira pra não duplicar evento em salvamentos seguidos. Nunca lança. */
+function gcalSync(e){
+  if(!e||!gcalClientId()||!gcalLigado())return;
+  const copia=Object.assign({},e);
+  gcalFila=gcalFila.then(async()=>{
+    const corpo=gcalEvento(copia);if(!corpo)return;
+    try{
+      let r=null;
+      if(copia.gcalId)r=await gcalApi('PATCH','/'+encodeURIComponent(copia.gcalId),corpo);
+      if(!copia.gcalId||(r&&(r.status===404||r.status===410))){
+        r=await gcalApi('POST','',corpo);
+        const d=await r.json().catch(()=>null);
+        if(d&&d.id){const atual=db.events.find(x=>x.id===copia.id);if(atual&&atual.gcalId!==d.id){atual.gcalId=d.id;save()}}
+      }
+      gcalAvisa('');
+    }catch(err){gcalAvisa('Compromisso salvo aqui, mas não sincronizou com o Google Agenda. '+(err.message||''))}
+  }).catch(()=>{});
+}
+function gcalRemove(gcalId){
+  if(!gcalId||!gcalClientId()||!gcalLigado())return;
+  gcalFila=gcalFila.then(async()=>{
+    try{await gcalApi('DELETE','/'+encodeURIComponent(gcalId));gcalAvisa('')}
+    catch(err){gcalAvisa('Excluído aqui, mas não removeu do Google Agenda. '+(err.message||''))}
+  }).catch(()=>{});
+}
+async function gcalConnect(){
+  if(!gcalClientId())return;
+  try{
+    await gcalPedeToken(true);
+    try{localStorage.setItem('nl-gcal-on','1')}catch(e){}
+    gcalAvisa('');
+    const hoje=iso(new Date());
+    db.events.filter(e=>e.data&&e.data>=hoje).forEach(gcalSync);
+    if(typeof toast==='function')toast('Google Agenda conectado. Compromissos futuros sincronizando.');
+  }catch(err){gcalAvisa('Não conectou com o Google Agenda. '+(err.message||''))}
+  render();
+}
+function gcalDisconnect(){
+  try{if(gcalToken&&window.google&&google.accounts&&google.accounts.oauth2)google.accounts.oauth2.revoke(gcalToken,()=>{})}catch(e){}
+  gcalToken='';gcalTokenExp=0;
+  try{localStorage.removeItem('nl-gcal-on')}catch(e){}
+  gcalAvisa('');
+  if(typeof toast==='function')toast('Google Agenda desconectado. Os eventos já criados lá continuam lá.');
+  render();
+}
 function gcalCard(){
-  const tem=!!gcalClientId();
-  return `<details style="border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:12px 16px;margin-bottom:16px">
-    <summary style="cursor:pointer;font-weight:600">Google Agenda: ${tem?'credencial encontrada, falta ligar a conexão':'não conectado'}</summary>
-    <div style="margin-top:10px">
-      <p class="more" style="padding:0 0 8px">${tem
-        ?'O Client ID já está no config.js. Falta só ligar o botão de conectar e o envio dos compromissos: me avisa que eu faço essa parte.'
-        :'Os compromissos daqui ainda não vão pro teu Google Agenda, e por isso também não notificam no celular. Pra conectar, falta uma credencial gratuita do Google, criada na tua conta. Nenhuma senha é pedida: a autorização acontece na tela do próprio Google.'}</p>
-      ${tem?'':`<ol style="margin:0 0 8px 18px;padding:0;line-height:1.7">
-        <li>Em <b>console.cloud.google.com</b>, cria um projeto (ex.: gestao-escritorio).</li>
-        <li>Em APIs e serviços &gt; Biblioteca, ativa a <b>Google Calendar API</b>.</li>
-        <li>Em Tela de consentimento OAuth: tipo Externo, teu nome/e-mail, e te adiciona como usuária de teste.</li>
-        <li>Em Credenciais, cria um <b>ID do cliente OAuth</b> do tipo Aplicativo da Web e, em Origens JavaScript autorizadas, coloca o endereço onde este sistema roda (sem barra no final).</li>
-        <li>Copia o Client ID e cola no <b>config.js</b>, dentro de NL_CONFIG: <code>googleClientId: "xxxx.apps.googleusercontent.com"</code>. Client ID não é senha. Nunca cola "client secret" aqui.</li>
-        <li>Me avisa que eu ligo o botão Conectar e o envio dos compromissos. Depois disso, a notificação no celular vem do app Google Agenda.</li>
-      </ol>`}
-    </div>
+  const st=gcalStatus();
+  const titulo=st==='conectado'?'Google Agenda: conectado':st==='sem-credencial'?'Google Agenda: não conectado':'Google Agenda: não conectado';
+  const corpo=st==='sem-credencial'
+    ?'<p class="more" style="padding:0">Falta o Client ID no config.js pra conectar.</p>'
+    :st==='conectado'
+    ?`<p class="more" style="padding:0 0 8px">Compromissos criados, editados ou excluídos aqui sincronizam com teu Google Agenda, e a notificação no celular vem do app dele.</p>
+      ${gcalErro?`<p class="more" style="padding:0 0 8px;color:var(--late)">${esc(gcalErro)}</p>`:''}
+      <button class="btn ghost" onclick="gcalConnect()">Reconectar</button> <button class="btn ghost" onclick="gcalDisconnect()">Desconectar</button>`
+    :`<p class="more" style="padding:0 0 8px">Conecta tua conta Google pra os compromissos daqui aparecerem no teu Google Agenda e notificarem no celular. A autorização é na tela do próprio Google, nenhuma senha é pedida aqui.</p>
+      ${gcalErro?`<p class="more" style="padding:0 0 8px;color:var(--late)">${esc(gcalErro)}</p>`:''}
+      <button class="btn" onclick="gcalConnect()">Conectar Google Agenda</button>`;
+  return `<details ${st!=='conectado'?'open ':''}style="border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:12px 16px;margin-bottom:16px">
+    <summary style="cursor:pointer;font-weight:600">${titulo}</summary>
+    <div style="margin-top:10px">${corpo}</div>
   </details>`;
 }
