@@ -22,7 +22,10 @@ function inviteCan(){
     (typeof permActor!=='function'||!permActor()));
 }
 function inviteRedirectUrl(){
-  try{return location.origin+location.pathname}catch(e){return location.href.split('#')[0].split('?')[0]}
+  /* O marcador nl_convite volta na URL quando a pessoa abre o link do e-mail.
+     Sem ele, a tela de criar senha dependia só do type no hash, e retorno sem
+     type (código PKCE) ou com hash consumido caía direto no login/sistema. */
+  try{return location.origin+location.pathname+'?nl_convite=1'}catch(e){return location.href.split('#')[0].split('?')[0]+'?nl_convite=1'}
 }
 function inviteWhen(m){
   if(!m||!m.inviteSentAt)return '';

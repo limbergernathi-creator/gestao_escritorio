@@ -674,6 +674,12 @@ body.sbc aside:hover .tmr .btn{display:inline-block}
 .lrw-top .props{margin-top:0}
 .fin-year{appearance:none;-webkit-appearance:none;border:0;padding-right:26px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
 .fin-year option{color:var(--ink);background:var(--surface)}
+/* a regra geral select{background-color:transparent!important} apagava o fundo
+   marrom da pilula do ano e o texto claro sumia no fundo claro */
+select.fin-pill.fin-year.on{background-color:var(--brand)!important;color:var(--bg)}
+select.fin-pill.fin-year.on:hover{background-color:var(--brand)!important;color:var(--bg);filter:brightness(1.08)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .fin-year{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23201b17' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E")}}
+:root[data-theme="dark"] .fin-year{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23201b17' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E")}
 /* titulo grande inteiro numa linha so: encolhe pra caber, sem quebrar nem cortar */
 .ttl-wrap{container-type:inline-size;min-width:0;width:100%}
 .page-title{white-space:nowrap;overflow:visible;margin:0;font-weight:700;line-height:1.15;
@@ -754,7 +760,12 @@ function box(h){L.innerHTML='<div class="lbx"><h2>Configuração pendente</h2><p
 if(!C.url||!C.key||/COLE_AQUI/.test(C.url+C.key)){box('Edite o arquivo <b>config.js</b> com a URL e a chave pública do seu projeto Supabase.');return}
 window.addEventListener('error',function(e){if(!window.__nlStarted)box('Erro ao iniciar o sistema: '+(e.message||e))});
 if(!window.supabase||!window.supabase.createClient){box('A biblioteca do Supabase não carregou. Confira se a pasta <b>vendor</b> (com o arquivo <b>supabase.js</b>) foi enviada ao GitHub e se o Netlify publicou de novo.');return}
-var authHash=new URLSearchParams((location.hash||'').replace(/^#/,''));var authType=authHash.get('type')||'';var authErr=authHash.get('error_description')||authHash.get('error')||'';var needPassword=['invite','magiclink','signup','recovery'].indexOf(authType)>=0;var started=false,pwShown=false;
+var authHash=new URLSearchParams((location.hash||'').replace(/^#/,''));var authQuery=new URLSearchParams(location.search||'');var authType=authHash.get('type')||authQuery.get('type')||'';var authErr=authHash.get('error_description')||authHash.get('error')||authQuery.get('error_description')||authQuery.get('error')||'';var authCode=authQuery.get('code')||'';
+/* Chegada por link de e-mail: marcador do convite, type conhecido, token no
+   hash ou código PKCE na query. Capturar tudo ANTES de criar o cliente, porque
+   o Supabase consome e limpa o hash ao processar a sessão. Retorno PKCE não
+   traz type, e era assim que a pessoa caía no login sem criar senha. */
+var needPassword=authQuery.get('nl_convite')==='1'||['invite','magiclink','signup','recovery'].indexOf(authType)>=0||!!authHash.get('access_token')||!!authCode;var started=false,pwShown=false;
 var sb=window.supabase.createClient(C.url,C.key,{auth:{persistSession:true,autoRefreshToken:true,lock:function(n,t,f){return f()}}});window.NL_SB=sb;
 var uid='',role='collab',H={docs:{},priv:[]},ch=null;
 function sp(p){var a=p.split('/');if(a[0]==='data'&&a[1]==='users')return {priv:true,id:a.slice(3).join('/')};return {priv:false,coll:a[0],id:a.slice(1).join('/')}}
@@ -783,8 +794,9 @@ function escHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){r
 function showPassword(sess){
  if(pwShown||started)return;pwShown=true;
  var email=(sess&&sess.user&&sess.user.email)||'';
- L.innerHTML='<form class="lbx" id="pwf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>'+(authType==='recovery'?'Criar nova senha':'Criar sua senha')+'</h2><p>'+(email?'Acesso para <b>'+escHtml(email)+'</b>. ':'')+'Escolha a senha que você vai usar para entrar no sistema.</p><label for="pwn">Nova senha</label><input id="pwn" type="password" autocomplete="new-password" minlength="8" required><label for="pwc">Repita a senha</label><input id="pwc" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Salvar senha e entrar</button><div class="err" id="pwx"></div></form>';
+ L.innerHTML='<form class="lbx" id="pwf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>'+(authType==='recovery'?'Criar nova senha':'Criar sua senha')+'</h2><p>'+(email?'Acesso para <b>'+escHtml(email)+'</b>. ':'')+'Escolha a senha que você vai usar para entrar no sistema.</p><label for="pwn">Nova senha</label><input id="pwn" type="password" autocomplete="new-password" minlength="8" required><label for="pwc">Repita a senha</label><input id="pwc" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Salvar senha e entrar</button><button type="button" id="pwskip" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px">Entrar sem criar senha agora</button><div class="err" id="pwx"></div></form>';
  L.style.display='flex';
+ document.getElementById('pwskip').addEventListener('click',function(){try{history.replaceState(null,'',location.pathname)}catch(err){}start(sess)});
  document.getElementById('pwf').addEventListener('submit',async function(e){
   e.preventDefault();var x=document.getElementById('pwx'),a=document.getElementById('pwn').value,b=document.getElementById('pwc').value;
   x.textContent='';
@@ -798,9 +810,19 @@ function showPassword(sess){
  });
 }
 document.getElementById('lgf').addEventListener('submit',async function(e){e.preventDefault();var x=document.getElementById('lgx');x.textContent='';var r=await sb.auth.signInWithPassword({email:document.getElementById('lge').value.trim(),password:document.getElementById('lgp').value});if(r.error){x.textContent='E-mail ou senha incorretos.';return}start(r.data.session)});
-if(sb.auth.onAuthStateChange)sb.auth.onAuthStateChange(function(ev,sess){if(ev==='PASSWORD_RECOVERY'&&sess){needPassword=true;authType='recovery';showPassword(sess)}});
-sb.auth.getSession().then(function(r){
+if(sb.auth.onAuthStateChange)sb.auth.onAuthStateChange(function(ev,sess){
+ if(ev==='PASSWORD_RECOVERY'&&sess){needPassword=true;authType='recovery';showPassword(sess);return}
+ /* Sessão criada pelo link pode chegar por evento depois do getSession.
+    Se a chegada foi por convite, a tela de senha vem antes do sistema. */
+ if(needPassword&&sess&&(ev==='SIGNED_IN'||ev==='INITIAL_SESSION'))showPassword(sess);
+});
+sb.auth.getSession().then(async function(r){
  var sess=r.data&&r.data.session;
+ if(!sess&&authCode&&sb.auth.exchangeCodeForSession){
+  /* Retorno PKCE sem verificador neste navegador: a biblioteca não troca o
+     código sozinha, então tenta aqui antes de desistir pro login. */
+  try{var ex=await sb.auth.exchangeCodeForSession(authCode);if(ex.data&&ex.data.session)sess=ex.data.session}catch(e){}
+ }
  if(sess&&needPassword){showPassword(sess);return}
  if(sess){start(sess);return}
  L.style.display='flex';
