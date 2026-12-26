@@ -1,6 +1,7 @@
 /* ===== obra.js (v3): Orçamento de obra (lógicas da planilha Quantitativos) =====
    Carregado pelo index.html. Prefixo obq/OBQ_ em tudo para não colidir com o sistema.
-   Estrutura: OBQ_ET (etapas) > OBQ_TPL (grupos e itens padrão, copiados para cada orçamento)
+   Estrutura: OBQ_ET/OBQ_TPL são a semente; o padrão editável fica em db.cfg.obqPadrao
+   (etapas > subetapas > itens, copiados para cada orçamento novo e no restaurar)
    e OBQ_BT (tipos de cálculo). Para criar um cálculo novo, acrescente uma entrada em OBQ_BT. */
 const OBQ_ET=[['prel','Serviços preliminares'],['fund','Infraestrutura e fundações'],['estr','Superestrutura e vedações'],['cob','Cobertura'],['inst','Instalações'],['acab','Acabamentos e área externa'],['out','Mão de obra e outros']];
 const obqD=(a,b)=>b>0?a/b:0;
@@ -130,11 +131,33 @@ const obqFn=(id,b)=>{if(id&&id.indexOf('av:')===0){const a=b&&(b.avulsos||[]).fi
 const obqPNum=v=>Number(String(v==null?'':v).replace(',','.'))||0;
 function obqInp(d,i){const o={};d.in.forEach(f=>{if(f.h)return;const v=i&&i[f.k]!=null?i[f.k]:f.d;o[f.k]=f.s?String(v==null?'':v):obqPNum(v)});return o}
 function obqBlk(b){const R={};Object.values(b.bl||{}).forEach(k=>{const d=OBQ_BT[k.tp];if(!d)return;try{R[k.id]=d.calc(obqCadEff(k,obqInp(d,k.i)))}catch(e){R[k.id]={}}});return R}
-function obqTplIt(g,x,i,gid,map){return {id:uid(),tid:g.id+':'+i,gp:gid,desc:x[0],und:x[1],qtd:x[2]===''?'':x[2],fonte:x[3]||'',bk:x[4]?(map[x[4]]||''):'',out:x[5]||'',preco:'',forn:'',obs:'',perda:0}}
-function obqTplGp(g,b){const gid=uid(),map={};b.gp.push({id:gid,tid:g.id,et:g.et,nome:g.n});(g.bl||[]).forEach(k=>{const id=uid();map[k.id]=id;b.bl[id]={id,tid:k.id,tp:k.tp,nome:k.n,gp:gid,i:Object.assign({},k.i||{})}});g.it.forEach((x,i)=>b.it.push(obqTplIt(g,x,i,gid,map)));return gid}
-const obqEts=b=>(b.etapas&&b.etapas.length)?b.etapas:OBQ_ET.map(([id,nome])=>({id,nome}));
-function obqMk(){const b={etapas:OBQ_ET.map(([id,nome])=>({id,nome})),gp:[],bl:{},it:[],ofs:[],avulsos:[],cats:{}};OBQ_TPL.forEach(g=>obqTplGp(g,b));return b}
-function obqEnsure(b){if(!Array.isArray(b.it)){const m=obqMk();b.gp=m.gp;b.bl=m.bl;b.it=m.it}if(!Array.isArray(b.etapas)||!b.etapas.length)b.etapas=OBQ_ET.map(([id,nome])=>({id,nome}));b.nt=b.nt||{};b.ofs=b.ofs||[];b.avulsos=b.avulsos||[];b.cats=b.cats||{};b.escolha=b.escolha||{};b.gp.forEach(g=>{if(!b.etapas.some(e=>e.id===g.et))b.etapas.push({id:g.et,nome:(OBQ_ET.find(x=>x[0]===g.et)||[0,'Etapa'])[1]})})}
+/* ---- padrão editável (aba Etapas padrão na página inicial) ----
+   Guardado em db.cfg.obqPadrao: sincroniza junto das configurações, sem
+   coleção nova no banco. Nasce da semente OBQ_ET/OBQ_TPL com os mesmos ids
+   (etapa, subetapa, cálculo e item), pra restaurar em orçamento antigo
+   reconhecer o que já existe e não duplicar. Configurar o padrão não mexe
+   em orçamento existente: vale pros novos e quando ela restaurar. */
+function obqPadSeed(){return {etapas:OBQ_ET.map(([id,nome])=>({id,nome})),
+ grupos:OBQ_TPL.map(g=>({et:g.et,id:g.id,n:g.n,
+  bl:(g.bl||[]).map(k=>({id:k.id,tp:k.tp,n:k.n,i:Object.assign({},k.i||{})})),
+  it:g.it.map((x,i)=>({tid:g.id+':'+i,desc:x[0],und:x[1],qtd:x[2],fonte:x[3]||'',bk:x[4]||'',out:x[5]||'',obs:'',cat:''}))}))}}
+function obqPad(){db.cfg=db.cfg||{};const p=db.cfg.obqPadrao;
+ if(!p||!Array.isArray(p.etapas)||!Array.isArray(p.grupos))db.cfg.obqPadrao=obqPadSeed();
+ return db.cfg.obqPadrao}
+const obqPadEtNome=eid=>{const e=obqPad().etapas.find(x=>x.id===eid);return e?e.nome:(OBQ_ET.find(x=>x[0]===eid)||[0,'Etapa'])[1]};
+function obqTplIt(g,x,gid,map){return {id:uid(),tid:x.tid||'',gp:gid,desc:x.desc,und:x.und||'un',qtd:x.qtd===''||x.qtd==null?'':x.qtd,fonte:x.fonte||'',bk:x.bk?(map[x.bk]||''):'',out:x.out||'',preco:'',forn:'',obs:x.obs||'',perda:0}}
+function obqTplGp(g,b){const gid=uid(),map={};b.gp.push({id:gid,tid:g.id,et:g.et,nome:g.n});
+ (g.bl||[]).forEach(k=>{const id=uid();map[k.id]=id;b.bl[id]={id,tid:k.id,tp:k.tp,nome:k.n,gp:gid,i:JSON.parse(JSON.stringify(k.i||{}))}});
+ (g.it||[]).forEach(x=>{b.it.push(obqTplIt(g,x,gid,map));
+  if(x.cat){b.cats=b.cats||{};const sl=obqSlug(x.desc);if(sl&&!b.cats[sl])b.cats[sl]=x.cat}});
+ return gid}
+const obqEts=b=>(b.etapas&&b.etapas.length)?b.etapas:obqPad().etapas.map(e=>({id:e.id,nome:e.nome}));
+function obqMk(){const p=obqPad(),b={etapas:p.etapas.map(e=>({id:e.id,nome:e.nome})),gp:[],bl:{},it:[],ofs:[],avulsos:[],cats:{}};
+ p.grupos.forEach(g=>{if(p.etapas.some(e=>e.id===g.et))obqTplGp(g,b)});return b}
+function obqEnsure(b){if(!Array.isArray(b.it)){const m=obqMk();b.gp=m.gp;b.bl=m.bl;b.it=m.it}
+ if(!Array.isArray(b.etapas)||!b.etapas.length)b.etapas=obqPad().etapas.map(e=>({id:e.id,nome:e.nome}));
+ b.nt=b.nt||{};b.ofs=b.ofs||[];b.avulsos=b.avulsos||[];b.cats=b.cats||{};b.escolha=b.escolha||{};
+ b.gp.forEach(g=>{if(!b.etapas.some(e=>e.id===g.et))b.etapas.push({id:g.et,nome:obqPadEtNome(g.et)})})}
 function obqCompute(b){obqEnsure(b);const R=obqBlk(b),cod={},items=[],gU={},eU={},ent={};
 obqEts(b).forEach((et,ei)=>{const eid=et.id;b.gp.filter(g=>g.et===eid).forEach((g,gi)=>{cod[g.id]=(ei+1)+'.'+(gi+1);b.it.filter(x=>x.gp===g.id).forEach((it,ii)=>{cod[it.id]=(ei+1)+'.'+(gi+1)+'.'+(ii+1)})})});
 (db.forn||[]).forEach(f=>(f.pl||[]).forEach(e=>{const s=obqSlug(e.desc);if(s)(ent[s]=ent[s]||[]).push({f,x:obqEff(e)})}));(b.ofs||[]).forEach(e=>{const av=(b.avulsos||[]).find(a=>a.id===e.avId),s=obqSlug(e.desc);if(s&&av)(ent[s]=ent[s]||[]).push({f:{id:'av:'+av.id,nome:av.nome},x:obqEff(e)})});
@@ -174,17 +197,121 @@ function obqDelIt(id){const b=obqCur();if(!b)return;b.it=b.it.filter(x=>x.id!==i
 function obqDelGp(gid,btn){const b=obqCur();if(!b||!sure(btn,'obqg'+gid,'Excluir grupo e itens'))return;b.gp=b.gp.filter(g=>g.id!==gid);b.it=b.it.filter(x=>x.gp!==gid);Object.keys(b.bl).forEach(k=>{if(b.bl[k].gp===gid)delete b.bl[k]});save();render()}
 function obqAddEt(txt){txt=(txt||'').trim();const b=obqCur();if(!b||!txt)return;obqEnsure(b);b.etapas.push({id:uid(),nome:txt});save();render()}
 function obqRenEt(eid,v){const b=obqCur(),e=b&&obqEts(b).find(x=>x.id===eid);if(!e||!v.trim())return;e.nome=v.trim();save();render()}
-function obqMoveEt(eid,d){const b=obqCur();if(!b)return;obqEnsure(b);const i=b.etapas.findIndex(e=>e.id===eid),j=i+d;if(i<0||j<0||j>=b.etapas.length)return;[b.etapas[i],b.etapas[j]]=[b.etapas[j],b.etapas[i]];save();render()}
 function obqDelEt(eid,btn){const b=obqCur();if(!b)return;obqEnsure(b);if(b.gp.some(g=>g.et===eid)){toast('Esta etapa tem subetapas. Mova ou exclua as subetapas antes de excluir a etapa.');return}if(!sure(btn,'obqet'+eid,'Excluir etapa'))return;b.etapas=b.etapas.filter(e=>e.id!==eid);if(obqEt===eid)obqEt='';save();render()}
 function obqAddGp(eid,txt){txt=(txt||'').trim();const b=obqCur();if(!b||!txt)return;b.gp.push({id:uid(),tid:'',et:eid,nome:txt});save();render()}
 function obqRenGp(gid,v){const b=obqCur(),g=b&&b.gp.find(x=>x.id===gid);if(!g||!v.trim())return;g.nome=v.trim();save();render()}
-function obqMoveGp(gid,d){const b=obqCur(),g=b&&b.gp.find(x=>x.id===gid);if(!g)return;const sib=b.gp.filter(x=>x.et===g.et),i=sib.indexOf(g),t=sib[i+d];if(!t)return;const a=b.gp.indexOf(g),c=b.gp.indexOf(t);[b.gp[a],b.gp[c]]=[b.gp[c],b.gp[a]];save();render()}
 function obqGpEt(gid,eid){const b=obqCur(),g=b&&b.gp.find(x=>x.id===gid);if(!g||!eid)return;g.et=eid;save();render();toast('Subetapa movida com todos os itens.')}
-function obqRestoreGp(tid){const b=obqCur(),g=OBQ_TPL.find(x=>x.id===tid);if(!b||!g)return;obqEnsure(b);if(!b.etapas.some(e=>e.id===g.et))b.etapas.push({id:g.et,nome:(OBQ_ET.find(x=>x[0]===g.et)||[0,'Etapa'])[1]});let n=0,gp=b.gp.find(x=>x.tid===tid);
-if(!gp){obqTplGp(g,b);n=g.it.length}else{const map={};(g.bl||[]).forEach(k=>{let e=Object.values(b.bl).find(z=>z.gp===gp.id&&z.tid===k.id);if(!e){const id=uid();e=b.bl[id]={id,tid:k.id,tp:k.tp,nome:k.n,gp:gp.id,i:Object.assign({},k.i||{})}}map[k.id]=e.id});
- b.it.forEach(it=>{if(it.gp===gp.id&&it.tid&&it.tid.indexOf(g.id+':')===0){const t=g.it[+it.tid.split(':')[1]];if(t&&t[4]&&map[t[4]]&&!(b.bl[it.bk])){it.bk=map[t[4]];it.out=t[5]}}});
- g.it.forEach((x,i)=>{if(!b.it.some(z=>z.gp===gp.id&&z.tid===g.id+':'+i)){b.it.push(obqTplIt(g,x,i,gp.id,map));n++}})}
-save();render();toast(n?n+' ite'+(n>1?'ns padrão restaurados':'m padrão restaurado')+'.':'Nada a restaurar: todos os itens padrão já estão aqui.')}
+/* restaura os itens padrão que faltam numa subetapa; devolve quantos entraram */
+function obqRestoreGrupo(b,g){let gp=b.gp.find(x=>x.tid===g.id);
+ if(!gp){obqTplGp(g,b);return (g.it||[]).length}
+ const map={};(g.bl||[]).forEach(k=>{let e=Object.values(b.bl).find(z=>z.gp===gp.id&&z.tid===k.id);
+  if(!e){const id=uid();e=b.bl[id]={id,tid:k.id,tp:k.tp,nome:k.n,gp:gp.id,i:JSON.parse(JSON.stringify(k.i||{}))}}map[k.id]=e.id});
+ b.it.forEach(it=>{if(it.gp!==gp.id||!it.tid)return;const t=(g.it||[]).find(x=>x.tid===it.tid);
+  if(t&&t.bk&&map[t.bk]&&!b.bl[it.bk]){it.bk=map[t.bk];it.out=t.out}});
+ let n=0;(g.it||[]).forEach(x=>{if(x.tid&&b.it.some(z=>z.gp===gp.id&&z.tid===x.tid))return;
+  b.it.push(obqTplIt(g,x,gp.id,map));n++;
+  if(x.cat){const sl=obqSlug(x.desc);if(sl&&!b.cats[sl])b.cats[sl]=x.cat}});
+ return n}
+function obqRestoreEt(eid){const b=obqCur();if(!b)return;obqEnsure(b);
+ const gs=obqPad().grupos.filter(g=>g.et===eid);
+ if(!gs.length){toast('Esta etapa não tem itens padrão configurados. Configure na aba Etapas padrão.');return}
+ if(!b.etapas.some(e=>e.id===eid))b.etapas.push({id:eid,nome:obqPadEtNome(eid)});
+ let n=0;gs.forEach(g=>{n+=obqRestoreGrupo(b,g)});
+ save();render();
+ toast(n?n+' ite'+(n>1?'ns padrão restaurados':'m padrão restaurado')+' nesta etapa.':'Nada a restaurar: todos os itens padrão desta etapa já estão aqui.')}
+/* ---- arrastar item pra reordenar (estilo Notion, mouse e toque) ----
+   Só itens reordenam, e só dentro da própria subetapa: etapa e subetapa
+   não têm setinha nem arrastar. Segura no ⠿ da linha e arrasta; a linha
+   de destino mostra onde vai soltar. Vale na lista e nas etapas padrão. */
+function obqMoveItem(b,itemId,targetId,after){const it=b.it.find(x=>x.id===itemId),tg=b.it.find(x=>x.id===targetId);
+ if(!it||!tg||it===tg||it.gp!==tg.gp)return false;
+ const slots=[],grupo=[];
+ b.it.forEach((x,i)=>{if(x.gp===it.gp){slots.push(i);grupo.push(x)}});
+ grupo.splice(grupo.indexOf(it),1);
+ grupo.splice(grupo.indexOf(tg)+(after?1:0),0,it);
+ slots.forEach((pos,i)=>{b.it[pos]=grupo[i]});return true}
+function obqPadMoveItem(gid,tid,targetTid,after){const g=obqPad().grupos.find(x=>x.id===gid);if(!g)return false;
+ const it=g.it.find(x=>x.tid===tid),tg=g.it.find(x=>x.tid===targetTid);
+ if(!it||!tg||it===tg)return false;
+ g.it.splice(g.it.indexOf(it),1);
+ g.it.splice(g.it.indexOf(tg)+(after?1:0),0,it);return true}
+let obqDrag=null;
+function obqDragStart(ev,kind,id){if(ev.button!=null&&ev.button!==0)return;
+ const grip=ev.currentTarget,row=grip.closest('tr');if(!row)return;
+ ev.preventDefault();
+ const d=obqDrag={kind,id,gid:row.dataset.obqGid,row,x0:ev.clientX,y0:ev.clientY,ativo:false,alvo:null,after:false,ghost:null};
+ const limpar=()=>{document.querySelectorAll('tr.obq-drop-before,tr.obq-drop-after').forEach(r=>r.classList.remove('obq-drop-before','obq-drop-after'))};
+ const mover=e=>{if(!obqDrag||obqDrag!==d)return;
+  if(!d.ativo){if(Math.hypot(e.clientX-d.x0,e.clientY-d.y0)<5)return;
+   d.ativo=true;row.classList.add('obq-dragging');
+   const desc=(row.querySelector('input')||{}).value||'Item';
+   d.ghost=document.createElement('div');d.ghost.className='obq-drag-ghost';d.ghost.textContent=desc;
+   document.body.appendChild(d.ghost)}
+  e.preventDefault();
+  if(d.ghost){d.ghost.style.left=(e.clientX+14)+'px';d.ghost.style.top=(e.clientY+10)+'px'}
+  if(e.clientY<70)window.scrollBy(0,-14);else if(e.clientY>window.innerHeight-70)window.scrollBy(0,14);
+  const el=document.elementFromPoint(e.clientX,e.clientY);
+  const tr=el&&el.closest?el.closest('tr[data-obq-item]'):null;
+  limpar();d.alvo=null;
+  if(tr&&tr!==row&&tr.dataset.obqKind===kind&&tr.dataset.obqGid===d.gid){
+   const r=tr.getBoundingClientRect();d.after=e.clientY>r.top+r.height/2;d.alvo=tr.dataset.obqItem;
+   tr.classList.add(d.after?'obq-drop-after':'obq-drop-before')}};
+ const soltar=e=>{document.removeEventListener('pointermove',mover);
+  document.removeEventListener('pointerup',soltar);document.removeEventListener('pointercancel',soltar);
+  limpar();row.classList.remove('obq-dragging');
+  if(d.ghost)d.ghost.remove();
+  const era=obqDrag;obqDrag=null;
+  if(!era||!era.ativo||!era.alvo)return;
+  let ok=false;
+  if(kind==='pad')ok=obqPadMoveItem(era.gid,id,era.alvo,era.after);
+  else{const b=obqCur();ok=b&&obqMoveItem(b,id,era.alvo,era.after)}
+  if(ok){save();render()}};
+ document.addEventListener('pointermove',mover,{passive:false});
+ document.addEventListener('pointerup',soltar);
+ document.addEventListener('pointercancel',soltar)}
+function obqDragKey(ev,kind,id){if(!ev.altKey||(ev.key!=='ArrowUp'&&ev.key!=='ArrowDown'))return;
+ ev.preventDefault();const d=ev.key==='ArrowDown'?1:-1;let ok=false;
+ if(kind==='pad'){const row=ev.currentTarget.closest('tr'),g=obqPad().grupos.find(x=>x.id===(row&&row.dataset.obqGid));
+  if(g){const i=g.it.findIndex(x=>x.tid===id),t=g.it[i+d];if(t)ok=obqPadMoveItem(g.id,id,t.tid,d>0)}}
+ else{const b=obqCur(),it=b&&b.it.find(x=>x.id===id);
+  if(it){const grupo=b.it.filter(x=>x.gp===it.gp),i=grupo.indexOf(it),t=grupo[i+d];
+   if(t)ok=obqMoveItem(b,id,t.id,d>0)}}
+ if(ok){save();render()}}
+const obqGrip=(kind,id)=>`<button type="button" class="obq-grip" title="Segurar e arrastar para reordenar" aria-label="Arrastar para reordenar" onpointerdown="obqDragStart(event,'${kind}','${id}')" onkeydown="obqDragKey(event,'${kind}','${id}')">⠿</button>`;
+/* ---- configurar o padrão (aba Etapas padrão) ---- */
+function obqPadRenEt(eid,v){const e=obqPad().etapas.find(x=>x.id===eid);if(!e||!v.trim())return;e.nome=v.trim();save();render()}
+function obqPadAddEt(txt){txt=(txt||'').trim();if(!txt)return;obqPad().etapas.push({id:uid(),nome:txt});save();render()}
+function obqPadDelEt(eid,btn){const p=obqPad(),n=p.grupos.filter(g=>g.et===eid).length;
+ if(!sure(btn,'obqpadet'+eid,n?'Excluir etapa padrão e '+n+' subetapa(s)':'Excluir etapa padrão'))return;
+ p.etapas=p.etapas.filter(e=>e.id!==eid);p.grupos=p.grupos.filter(g=>g.et!==eid);save();render()}
+function obqPadAddGp(eid,txt){txt=(txt||'').trim();if(!txt)return;
+ obqPad().grupos.push({et:eid,id:uid(),n:txt,bl:[],it:[]});save();render()}
+function obqPadRenGp(gid,v){const g=obqPad().grupos.find(x=>x.id===gid);if(!g||!v.trim())return;g.n=v.trim();save();render()}
+function obqPadGpEt(gid,eid){const g=obqPad().grupos.find(x=>x.id===gid);if(!g||!eid)return;g.et=eid;save();render();toast('Subetapa padrão movida.')}
+function obqPadDelGp(gid,btn){const p=obqPad();if(!sure(btn,'obqpadgp'+gid,'Excluir subetapa padrão e itens'))return;
+ p.grupos=p.grupos.filter(g=>g.id!==gid);save();render()}
+function obqPadAddIt(gid,txt){txt=(txt||'').trim();const g=obqPad().grupos.find(x=>x.id===gid);if(!g||!txt)return;
+ g.it.push({tid:uid(),desc:txt,und:'un',qtd:'',fonte:'',bk:'',out:'',obs:'',cat:''});save();render()}
+function obqPadIt(gid,tid,f,v){const g=obqPad().grupos.find(x=>x.id===gid),x=g&&g.it.find(y=>y.tid===tid);if(!x)return;
+ x[f]=f==='qtd'?(v===''?'':obqPNum(v)):v;save();if(f==='desc')render()}
+function obqPadDelIt(gid,tid){const g=obqPad().grupos.find(x=>x.id===gid);if(!g)return;
+ g.it=g.it.filter(x=>x.tid!==tid);save();render()}
+function obqPadReset(btn){if(!sure(btn,'obqpadreset','Voltar ao padrão original'))return;
+ db.cfg.obqPadrao=obqPadSeed();save();render();toast('Etapas padrão voltaram ao original. Orçamentos existentes não foram mexidos.')}
+function obqPadTab(){const p=obqPad();
+ const calcNome=(g,x)=>{const k=(g.bl||[]).find(z=>z.id===x.bk);return k?k.n:''};
+ const corpo=p.etapas.map((et,ei)=>{const gs=p.grupos.filter(g=>g.et===et.id);
+  const nItens=gs.reduce((a,g)=>a+g.it.length,0);
+  const rows=gs.map(g=>`<tr class="eh"><td colspan="5"><input class="ci" style="font-weight:700;min-width:220px" value="${esc(g.n)}" onchange="obqPadRenGp('${g.id}',this.value)" aria-label="Nome da subetapa padrão"> <select class="ci" title="Mover subetapa para outra etapa" onchange="obqPadGpEt('${g.id}',this.value)">${p.etapas.map(e=>`<option value="${e.id}"${e.id===g.et?' selected':''}>${esc(e.nome)}</option>`).join('')}</select>${(g.bl||[]).length?` <span class="mu" style="font-size:12px">cálculos: ${esc(g.bl.map(k=>k.n).join(' · '))}</span>`:''}</td><td><button class="x" title="Excluir subetapa padrão e itens" onclick="obqPadDelGp('${g.id}',this)">×</button></td></tr>`
+   +g.it.map(x=>`<tr data-obq-item="${x.tid}" data-obq-kind="pad" data-obq-gid="${g.id}"><td style="white-space:nowrap">${obqGrip('pad',x.tid)}<input class="ci" style="width:calc(100% - 34px);min-width:200px" value="${esc(x.desc)}" onchange="obqPadIt('${g.id}','${x.tid}','desc',this.value)" aria-label="Descrição do item padrão">${x.bk?` <span class="mu" title="Quantidade calculada no memorial: ${esc(calcNome(g,x))}">⚙</span>`:''}</td><td><input class="ci" style="width:60px" value="${esc(x.und)}" onchange="obqPadIt('${g.id}','${x.tid}','und',this.value)" aria-label="Unidade"></td><td class="num"><input type="number" step="any" min="0" class="ci" style="width:84px" value="${x.qtd===''||x.qtd==null?'':esc(x.qtd)}" placeholder="${x.bk?'calculada':''}" onchange="obqPadIt('${g.id}','${x.tid}','qtd',this.value)" aria-label="Quantidade padrão"></td><td><input class="ci" style="width:100%;min-width:140px" value="${esc(x.obs||'')}" onchange="obqPadIt('${g.id}','${x.tid}','obs',this.value)" aria-label="Observação padrão"></td><td><input class="ci" list="obqPadCats" style="width:150px" value="${esc(x.cat||'')}" placeholder="${esc(obqCatAuto(x.desc))}" onchange="obqPadIt('${g.id}','${x.tid}','cat',this.value)" aria-label="Categoria padrão" title="Categoria padrão do material. Vazio vale a automática."></td><td><button class="x" title="Excluir item padrão" onclick="obqPadDelIt('${g.id}','${x.tid}')" aria-label="Excluir item padrão">×</button></td></tr>`).join('')
+   +`<tr><td colspan="6"><input class="add" placeholder="+ Adicionar item padrão em ${esc(g.n)} (Enter)" onkeydown="if(event.key==='Enter'){obqPadAddIt('${g.id}',this.value)}"></td></tr>`).join('');
+  return `<div class="cks obq-clean" style="max-width:none"><div class="cks-h obq-et-h"><span class="mu">${ei+1} ·</span><input class="ci" style="font-weight:700;min-width:240px" value="${esc(et.nome)}" onchange="obqPadRenEt('${et.id}',this.value)" aria-label="Nome da etapa padrão"><span class="mu">${gs.length} subetapa${gs.length===1?'':'s'} · ${nItens} ite${nItens===1?'m':'ns'}</span><span style="margin-left:auto"></span><button class="x" title="Excluir etapa padrão" onclick="obqPadDelEt('${et.id}',this)">×</button></div>
+  <div class="tw"><table class="pt" style="min-width:900px"><tr><th>Descrição</th><th>Und</th><th class="num">Qtd. padrão</th><th>Observações</th><th>Categoria</th><th></th></tr>${rows||'<tr><td colspan="6" class="mu">Nenhuma subetapa padrão nesta etapa.</td></tr>'}</table></div>
+  <input class="add" placeholder="+ Adicionar subetapa padrão em ${esc(et.nome)} (Enter)" onkeydown="if(event.key==='Enter'){obqPadAddGp('${et.id}',this.value)}"></div>`}).join('');
+ return `<datalist id="obqPadCats">${OBQ_CATS.map(c=>`<option value="${esc(c)}"></option>`).join('')}</datalist>
+ <p class="more" style="margin-bottom:12px">Aqui tu configura as etapas, subetapas e itens que nascem em todo orçamento novo. <b>Orçamento que já existe não muda</b>: ele só recebe o padrão novo quando tu clicar em “Restaurar itens padrão” na linha da etapa, e aí só entram os itens que faltam, sem apagar nem renomear o que já está lá. Item com ⚙ tem a quantidade calculada no memorial da etapa. Para reordenar item, segura no ⠿ da linha e arrasta. A categoria vazia vale a automática pelo nome do material.</p>
+ ${corpo||'<p class="empty">Nenhuma etapa padrão. Adicione a primeira abaixo.</p>'}
+ <div class="tools" style="margin-top:14px;flex-wrap:wrap"><input class="add" style="max-width:420px" placeholder="+ Adicionar etapa padrão (Enter)" onkeydown="if(event.key==='Enter'){obqPadAddEt(this.value)}"><button class="btn ghost" onclick="obqPadReset(this)">Voltar ao padrão original</button></div>`}
 function obqBIn(bid,k,v){const b=obqCur(),bl=b&&b.bl[bid],d=bl&&OBQ_BT[bl.tp];if(!d)return;const f=d.in.find(x=>x.k===k);bl.i=bl.i||{};bl.i[k]=f&&f.s?v:obqPNum(v);const def=obqCadDefs(bl).find(x=>x.k===k||x.k2===k);if(def&&(obqCadG(bl,def.k).linhas||[]).length)obqCadG(bl,def.k,1).manual=1;save();render()}
 function obqBSet(bid,v){const b=obqCur();if(b&&b.bl[bid]){b.bl[bid].nome=v;save()}}
 function obqDelB(bid,btn){const b=obqCur();if(!b||!sure(btn,'obqb'+bid,'Excluir cálculo'))return;delete b.bl[bid];save();render()}
@@ -294,7 +421,8 @@ function obqCadSecao(b,bl){const defs=obqCadDefs(bl);if(!defs.length)return '';
 function obqView(){
 if(!OW())return '<h1>Orçamento de obra</h1><p class="empty">Esta área é restrita à proprietária.</p>';
 db.obq=db.obq||[];const b=obqCur();if(!b){obqSel='';return obqList()}return obqEditor(b)}
-function obqList(){const l=db.obq,tabs=`<div class="tabs2"><button class="${obqMod==='list'?'on':''}" onclick="obqMod='list';render()">Orçamentos</button><button class="${obqMod==='forn'?'on':''}" onclick="obqMod='forn';render()">Fornecedores e preços</button></div>`;
+function obqList(){const l=db.obq,tabs=`<div class="tabs2"><button class="${obqMod==='list'?'on':''}" onclick="obqMod='list';render()">Orçamentos</button><button class="${obqMod==='pad'?'on':''}" onclick="obqMod='pad';render()">Etapas padrão</button><button class="${obqMod==='forn'?'on':''}" onclick="obqMod='forn';render()">Fornecedores e preços</button></div>`;
+if(obqMod==='pad')return `<div class="top"><div><h1>Orçamento de obra</h1><p class="lead" style="text-transform:none">Etapas, subetapas e itens padrão dos orçamentos novos.</p></div></div>`+tabs+obqPadTab();
 if(obqMod==='forn')return `<div class="top"><div><h1>Orçamento de obra</h1><p class="lead" style="text-transform:none">Cadastro de fornecedores com os preços de cada item. Vale para todos os orçamentos.</p></div></div>`+tabs+obqFornTab(null);
 return `<div class="top"><div><h1>Orçamento de obra</h1><p class="lead" style="text-transform:none">Lista de itens por etapa, com os quantitativos calculados a partir das medidas do projeto. Os preços vêm do cadastro de fornecedores.</p></div><button class="btn" onclick="obqNew()">Novo orçamento de obra</button></div>`+tabs+(l.length?`<div class="tw"><table style="min-width:640px"><tr><th>Orçamento</th><th>Projeto</th><th>Área</th><th>Custo direto</th><th>Valor total</th></tr>${l.map(b=>{const c=obqCompute(b);return `<tr><td><button class="nm" onclick="obqSel='${b.id}';obqTab='lst';obqEt='';render()">${esc(b.nome)}</button><small>${fd(b.data)}</small></td><td>${esc(pn(b.pid))||'—'}</td><td>${b.area?obqF(b.area)+' m²':'—'}</td><td>${brl(c.cd)}</td><td><b>${brl(c.total)}</b></td></tr>`}).join('')}</table></div>`:'<p class="empty">Nenhum orçamento de obra ainda. Ao criar o primeiro, a lista já vem com todos os itens comuns de cada etapa. Você exclui o que não existir no projeto e preenche as medidas.</p>')}
 function obqEditor(b){const C=obqCompute(b);
@@ -310,12 +438,12 @@ return obqKp(b,C)+`<p class="more" style="margin-bottom:14px">${C.nq?C.nq+' ite'
 <h3 class="sec" style="margin-top:0">Valor por etapa <span class="cnt">compra real: o que será pago em cada etapa</span></h3>${C.ets.map((e,i)=>`<div class="bar2" style="grid-template-columns:230px 1fr 130px 52px"><span>${i+1} · ${esc(e.n)}</span><i style="width:${e.tot/mx*100}%"></i><b>${brl(e.tot)}</b><small>${C.cd>0?Math.round(e.tot/C.cd*100):0}%</small></div>`).join('')}
 <h3 class="sec">Conferência por grupo <span class="cnt">valores proporcionais ao uso</span></h3><div class="tw"><table style="min-width:620px"><tr><th>Grupo</th><th>Itens</th><th>Sem quantidade</th><th>Sem preço</th><th>Valor</th></tr>${rows.map(r=>`<tr><td><button class="nm" onclick="obqGo('lst')"><span class="mu">${C.cod[r.g.id]}</span> ${esc(r.g.nome)}</button></td><td>${r.n}</td><td class="${r.sq?'late':''}">${r.sq||'—'}</td><td class="${r.sp?'late':''}">${r.sp||'—'}</td><td><b>${r.tot?brl(r.tot):'—'}</b></td></tr>`).join('')}</table></div><div style="margin-top:22px">${dados}</div>`}
 function obqLst(b,C){obqEnsure(b);const fo=db.forn.slice().sort((a,z)=>a.nome.localeCompare(z.nome)).map(f=>({id:f.id,nome:f.nome})).concat(b.avulsos.map(a=>({id:'av:'+a.id,nome:a.nome+' (avulso)'})));
-return obqKp(b,C)+obqCatDatalist(b)+`<p class="more" style="margin-bottom:12px">Lista completa por etapa, com a quantidade real calculada e o valor proporcional ao que cada etapa consome. O preço entra pelo fornecedor escolhido na aba Orçamentos ou, sem escolha, pelo menor valor cotado. Escolha um fornecedor específico na coluna Fornecedor, ou digite um preço para sobrescrever. Etapas e subetapas: renomeie no próprio título, reordene com as setas, mova a subetapa de etapa pelo seletor e adicione novas no fim de cada etapa. Itens com ⚙ têm a quantidade calculada (em cinza): abra os cálculos da etapa para cadastrar as medidas linha a linha dentro de cada memorial, ou digite a quantidade direto no campo; o ↺ volta ao valor calculado. Exclua o que não existir neste projeto. A coluna Categoria classifica o material (vale em todas as etapas; digite para criar categoria nova) e alimenta o resumo e o PDF de cotação da aba Categorias e cotação. A compra real, com cargas e embalagens inteiras, está na aba Compras.</p>`+obqEts(b).map((et,ei)=>{const eid=et.id,en=et.nome;const gs=b.gp.filter(g=>g.et===eid),E=C.ets.find(x=>x.id===eid),open=!!obqCol[eid],hasB=Object.values(b.bl).some(k=>gs.some(g=>g.id===k.gp)),miss=OBQ_TPL.filter(t=>t.et===eid&&!b.gp.some(g=>g.tid===t.id));
-const th='<tr><th>Cód.</th><th>Descrição</th><th>Categoria</th><th>Und</th><th class="num">Qtd. calculada</th><th class="num">Perda %</th><th class="num">Preço unit. (R$)</th><th>Fornecedor</th><th class="num">Valor (proporcional)</th><th>Observações</th><th></th></tr>';
-const rows=gs.map(g=>{const G=C.gps.find(x=>x.id===g.id),hasT=OBQ_TPL.some(t=>t.id===g.tid);
- return `<tr class="eh"><td><b>${C.cod[g.id]}</b></td><td colspan="7"><input class="ci" style="font-weight:700;min-width:220px" value="${esc(g.nome)}" onchange="obqRenGp('${g.id}',this.value)" aria-label="Nome da subetapa"> <button class="x" title="Subir subetapa" onclick="obqMoveGp('${g.id}',-1)">↑</button><button class="x" title="Descer subetapa" onclick="obqMoveGp('${g.id}',1)">↓</button> <select class="ci" title="Mover subetapa para outra etapa" onchange="obqGpEt('${g.id}',this.value)">${obqEts(b).map(e=>`<option value="${e.id}"${e.id===g.et?' selected':''}>${esc(e.nome)}</option>`).join('')}</select>${hasT?` <button class="lnk" onclick="obqRestoreGp('${g.tid}')">Restaurar itens padrão</button>`:''}</td><td class="num"><b id="gs_${g.id}"${G.tot<0?' class="neg"':''}>${G.tot?brl(G.tot):''}</b></td><td></td><td><button class="x" title="Excluir subetapa e itens" onclick="obqDelGp('${g.id}',this)">×</button></td></tr>`+C.items.filter(x=>x.gp===g.id).map(x=>{const it=x.it;
- return `<tr><td class="mu">${C.cod[it.id]}</td><td><input class="ci" style="width:100%;min-width:210px" value="${esc(it.desc)}" onchange="obqIt('${it.id}','desc',this.value)" aria-label="Descrição"></td><td><input class="ci" list="obqCats" style="width:150px" value="${esc(obqCatOf(b,it.desc))}" onchange="obqSetCatItem('${it.id}',this.value)" aria-label="Categoria" title="Categoria do material: vale em todas as etapas deste orçamento. Digite para criar uma nova."></td><td><input class="ci" style="width:60px" value="${esc(it.und)}" onchange="obqIt('${it.id}','und',this.value)" aria-label="Unidade"></td><td class="num" style="white-space:nowrap"><input id="qi_${it.id}" type="number" step="any" min="0" class="ci" style="width:84px" value="${esc(it.qtd)}" placeholder="${x.calc?obqF(x.cq):''}" onchange="obqIt('${it.id}','qtd',this.value)" aria-label="Quantidade">${x.calc?` <button class="x" title="Quantidade calculada: abrir os cálculos da etapa" onclick="obqOpenEt('${eid}')">⚙</button><button class="x" id="qr_${it.id}" style="display:${x.over?'':'none'}" title="Voltar ao valor calculado" onclick="obqIt('${it.id}','qtd','');render()">↺</button>${x.over?`<br><small class="late">manual · calculado: ${obqF(x.cq)}</small>`:''}`:''}</td><td class="num"><input type="number" step="any" min="0" class="ci" style="width:58px" value="${it.perda||''}" placeholder="0" onchange="obqIt('${it.id}','perda',this.value)" aria-label="Perda"></td><td class="num"><input type="number" step="any" min="0" class="ci" style="width:100px" value="${it.preco===''||it.preco==null?'':it.preco}" placeholder="${x.fromCat&&x.pu>0?x.pu.toFixed(2).replace('.',','):'0,00'}" title="${x.fromCat?'Preço do cadastro do fornecedor (digite para sobrescrever)':''}" onchange="obqIt('${it.id}','preco',this.value)" aria-label="Preço unitário"></td><td><select class="ci" style="min-width:150px" onchange="obqIt('${it.id}','forn',this.value)" aria-label="Fornecedor"><option value="">${x.auto?'Auto · '+esc(obqFn(x.sup,b)):'— (automático)'}</option>${fo.map(f=>`<option value="${f.id}"${f.id===it.forn?' selected':''}>${esc(f.nome)}</option>`).join('')}${it.forn&&!fo.some(f=>f.id===it.forn)?`<option value="${it.forn}" selected>Fornecedor removido</option>`:''}</select>${x.manualPreco?'<br><small class="mu">preço digitado aqui</small>':x.chosen?'<br><small class="mu">escolhido na aba Orçamentos</small>':x.auto?'<br><small class="mu">menor valor cotado</small>':it.forn?'<br><small class="mu">escolhido neste item</small>':''}</td><td class="num"><b id="qt_${it.id}"${x.uso<0?' class="neg"':''}>${x.qc>0&&x.pu?brl(x.uso):'—'}</b></td><td><input class="ci" style="width:100%;min-width:140px" value="${esc(it.obs||'')}" onchange="obqIt('${it.id}','obs',this.value)" aria-label="Observações"></td><td><button class="x" title="Excluir item" onclick="obqDelIt('${it.id}')" aria-label="Excluir item">×</button></td></tr>`}).join('')+`<tr><td></td><td colspan="10"><input class="add" placeholder="+ Adicionar item em ${esc(g.nome)} (Enter)" onkeydown="if(event.key==='Enter'){obqAddIt('${g.id}',this.value)}"></td></tr>`}).join('');
-return `<div class="cks obq-clean" style="max-width:none"><div class="cks-h"><button class="chvb" onclick="obqCol['${eid}']=!obqCol['${eid}'];render()" aria-label="Abrir ou fechar"><span class="chv${open?' o':''}">›</span></button><span class="mu">${ei+1} ·</span><input class="ci" style="font-weight:700;min-width:240px" value="${esc(en)}" onchange="obqRenEt('${eid}',this.value)" aria-label="Nome da etapa"><button class="x" title="Subir etapa" onclick="obqMoveEt('${eid}',-1)">↑</button><button class="x" title="Descer etapa" onclick="obqMoveEt('${eid}',1)">↓</button><b id="es_${eid}"${E.uso<0?' class="neg"':''}>${E.uso?brl(E.uso):''}</b>${hasB?`<button class="btn ghost" onclick="obqOpenEt('${eid}')">Abrir cálculos →</button>`:''}${miss.length?`<select class="ci" aria-label="Restaurar grupo" onchange="if(this.value){obqRestoreGp(this.value)}"><option value="">+ Restaurar grupo…</option>${miss.map(t=>`<option value="${t.id}">${esc(t.n)}</option>`).join('')}</select>`:''}<button class="x" title="Excluir etapa (sem subetapas)" onclick="obqDelEt('${eid}',this)">×</button></div>${open?`<div class="tw"><table class="pt" style="min-width:1290px">${th}${rows||'<tr><td colspan="11" class="mu">Nenhuma subetapa nesta etapa.</td></tr>'}</table></div><input class="add" placeholder="+ Adicionar subetapa em ${esc(en)} (Enter)" onkeydown="if(event.key==='Enter'){obqAddGp('${eid}',this.value)}">`:''}</div>`}).join('')+`<div class="tools" style="margin-top:14px"><input class="add" style="max-width:420px" placeholder="+ Adicionar etapa (Enter)" onkeydown="if(event.key==='Enter'){obqAddEt(this.value)}"></div>`}
+return obqKp(b,C)+obqCatDatalist(b)+`<p class="more" style="margin-bottom:12px">Lista completa por etapa, com a quantidade real calculada e o valor proporcional ao que cada etapa consome. O preço entra pelo fornecedor escolhido na aba Orçamentos ou, sem escolha, pelo menor valor cotado. Escolha um fornecedor específico na coluna Fornecedor, ou digite um preço para sobrescrever. Etapas e subetapas: renomeie no próprio título, mova a subetapa de etapa pelo seletor e adicione novas no fim de cada etapa. Para reordenar um item dentro da subetapa, segura no ⠿ da linha e arrasta. “Restaurar itens padrão”, no canto direito da linha da etapa, traz de volta os itens padrão que faltam naquela etapa. Itens com ⚙ têm a quantidade calculada (em cinza): abra os cálculos da etapa para cadastrar as medidas linha a linha dentro de cada memorial, ou digite a quantidade direto no campo; o ↺ volta ao valor calculado. Exclua o que não existir neste projeto. A coluna Categoria, no fim da linha, classifica o material (vale em todas as etapas; digite para criar categoria nova) e alimenta o resumo e o PDF de cotação da aba Categorias e cotação. A compra real, com cargas e embalagens inteiras, está na aba Compras.</p>`+obqEts(b).map((et,ei)=>{const eid=et.id,en=et.nome;const gs=b.gp.filter(g=>g.et===eid),E=C.ets.find(x=>x.id===eid),open=!!obqCol[eid],hasB=Object.values(b.bl).some(k=>gs.some(g=>g.id===k.gp)),temPad=obqPad().grupos.some(t=>t.et===eid);
+const th='<tr><th>Cód.</th><th>Descrição</th><th>Und</th><th class="num">Qtd. calculada</th><th class="num">Perda %</th><th class="num">Preço unit. (R$)</th><th>Fornecedor</th><th class="num">Valor (proporcional)</th><th>Observações</th><th>Categoria</th><th></th></tr>';
+const rows=gs.map(g=>{const G=C.gps.find(x=>x.id===g.id);
+ return `<tr class="eh"><td><b>${C.cod[g.id]}</b></td><td colspan="6"><input class="ci" style="font-weight:700;min-width:220px" value="${esc(g.nome)}" onchange="obqRenGp('${g.id}',this.value)" aria-label="Nome da subetapa"> <select class="ci" title="Mover subetapa para outra etapa" onchange="obqGpEt('${g.id}',this.value)">${obqEts(b).map(e=>`<option value="${e.id}"${e.id===g.et?' selected':''}>${esc(e.nome)}</option>`).join('')}</select></td><td class="num"><b id="gs_${g.id}"${G.tot<0?' class="neg"':''}>${G.tot?brl(G.tot):''}</b></td><td></td><td></td><td><button class="x" title="Excluir subetapa e itens" onclick="obqDelGp('${g.id}',this)">×</button></td></tr>`+C.items.filter(x=>x.gp===g.id).map(x=>{const it=x.it;
+ return `<tr data-obq-item="${it.id}" data-obq-kind="it" data-obq-gid="${g.id}"><td class="mu" style="white-space:nowrap">${obqGrip('it',it.id)}${C.cod[it.id]}</td><td><input class="ci" style="width:100%;min-width:210px" value="${esc(it.desc)}" onchange="obqIt('${it.id}','desc',this.value)" aria-label="Descrição"></td><td><input class="ci" style="width:60px" value="${esc(it.und)}" onchange="obqIt('${it.id}','und',this.value)" aria-label="Unidade"></td><td class="num" style="white-space:nowrap"><input id="qi_${it.id}" type="number" step="any" min="0" class="ci" style="width:84px" value="${esc(it.qtd)}" placeholder="${x.calc?obqF(x.cq):''}" onchange="obqIt('${it.id}','qtd',this.value)" aria-label="Quantidade">${x.calc?` <button class="x" title="Quantidade calculada: abrir os cálculos da etapa" onclick="obqOpenEt('${eid}')">⚙</button><button class="x" id="qr_${it.id}" style="display:${x.over?'':'none'}" title="Voltar ao valor calculado" onclick="obqIt('${it.id}','qtd','');render()">↺</button>${x.over?`<br><small class="late">manual · calculado: ${obqF(x.cq)}</small>`:''}`:''}</td><td class="num"><input type="number" step="any" min="0" class="ci" style="width:58px" value="${it.perda||''}" placeholder="0" onchange="obqIt('${it.id}','perda',this.value)" aria-label="Perda"></td><td class="num"><input type="number" step="any" min="0" class="ci" style="width:100px" value="${it.preco===''||it.preco==null?'':it.preco}" placeholder="${x.fromCat&&x.pu>0?x.pu.toFixed(2).replace('.',','):'0,00'}" title="${x.fromCat?'Preço do cadastro do fornecedor (digite para sobrescrever)':''}" onchange="obqIt('${it.id}','preco',this.value)" aria-label="Preço unitário"></td><td><select class="ci" style="min-width:150px" onchange="obqIt('${it.id}','forn',this.value)" aria-label="Fornecedor"><option value="">${x.auto?'Auto · '+esc(obqFn(x.sup,b)):'— (automático)'}</option>${fo.map(f=>`<option value="${f.id}"${f.id===it.forn?' selected':''}>${esc(f.nome)}</option>`).join('')}${it.forn&&!fo.some(f=>f.id===it.forn)?`<option value="${it.forn}" selected>Fornecedor removido</option>`:''}</select></td><td class="num"><b id="qt_${it.id}"${x.uso<0?' class="neg"':''}>${x.qc>0&&x.pu?brl(x.uso):'—'}</b></td><td><input class="ci" style="width:100%;min-width:140px" value="${esc(it.obs||'')}" onchange="obqIt('${it.id}','obs',this.value)" aria-label="Observações"></td><td><input class="ci" list="obqCats" style="width:150px" value="${esc(obqCatOf(b,it.desc))}" onchange="obqSetCatItem('${it.id}',this.value)" aria-label="Categoria" title="Categoria do material: vale em todas as etapas deste orçamento. Digite para criar uma nova."></td><td><button class="x" title="Excluir item" onclick="obqDelIt('${it.id}')" aria-label="Excluir item">×</button></td></tr>`}).join('')+`<tr><td></td><td colspan="10"><input class="add" placeholder="+ Adicionar item em ${esc(g.nome)} (Enter)" onkeydown="if(event.key==='Enter'){obqAddIt('${g.id}',this.value)}"></td></tr>`}).join('');
+return `<div class="cks obq-clean" style="max-width:none"><div class="cks-h obq-et-h"><button class="chvb" onclick="obqCol['${eid}']=!obqCol['${eid}'];render()" aria-label="Abrir ou fechar"><span class="chv${open?' o':''}">›</span></button><span class="mu">${ei+1} ·</span><input class="ci" style="font-weight:700;min-width:240px" value="${esc(en)}" onchange="obqRenEt('${eid}',this.value)" aria-label="Nome da etapa"><b id="es_${eid}"${E.uso<0?' class="neg"':''}>${E.uso?brl(E.uso):''}</b>${hasB?`<button class="btn ghost" onclick="obqOpenEt('${eid}')">Abrir cálculos →</button>`:''}<span style="margin-left:auto"></span>${temPad?`<button class="btn ghost" onclick="obqRestoreEt('${eid}')">Restaurar itens padrão</button>`:''}<button class="x" title="Excluir etapa (sem subetapas)" onclick="obqDelEt('${eid}',this)">×</button></div>${open?`<div class="tw"><table class="pt" style="min-width:1290px">${th}${rows||'<tr><td colspan="11" class="mu">Nenhuma subetapa nesta etapa.</td></tr>'}</table></div><input class="add" placeholder="+ Adicionar subetapa em ${esc(en)} (Enter)" onkeydown="if(event.key==='Enter'){obqAddGp('${eid}',this.value)}">`:''}</div>`}).join('')+`<div class="tools" style="margin-top:14px"><input class="add" style="max-width:420px" placeholder="+ Adicionar etapa (Enter)" onkeydown="if(event.key==='Enter'){obqAddEt(this.value)}"></div>`}
 function obqEtPage(b,C){const eid=obqEt,ei=obqEts(b).findIndex(x=>x.id===eid),en=(obqEts(b)[ei]||{nome:'Etapa'}).nome,E=C.ets.find(x=>x.id===eid)||{tot:0},gs=b.gp.filter(g=>g.et===eid);
 const blk=k=>{const d=OBQ_BT[k.tp];if(!d)return '';
  const eff=obqCadEff(k,obqInp(d,k.i));
@@ -338,7 +466,7 @@ return tg+lead+obqEts(b).map((et,i)=>{const eid=et.id,en=et.nome;const l=S.filte
 function obqEff(e){const pk=obqPNum(e.pk),pp=obqPNum(e.pp),p=obqPNum(e.p);return {pu:(pk>0&&pp>0)?pp/pk:p,pk}}
 const obqSub=C=>'Compra real '+brl(C.cdC)+' · proporcional ao uso '+brl(C.cdU)+' · sobras de embalagem '+brl(Math.max(0,C.cdC-C.cdU));
 const obqPk=(s,n)=>s.pk===1?n+' '+s.und:n+' × '+obqF(s.pk)+' '+s.und+' ('+obqF(n*s.pk)+' '+s.und+')';
-function obqNames(b){const m={},add=(d,u)=>{const s=obqSlug(d);if(s&&!m[s])m[s]={desc:d,und:u}};OBQ_TPL.forEach(g=>g.it.forEach(x=>add(x[0],x[1])));if(b&&Array.isArray(b.it))b.it.forEach(x=>add(x.desc,x.und));return Object.values(m).sort((a,z)=>a.desc.localeCompare(z.desc))}
+function obqNames(b){const m={},add=(d,u)=>{const s=obqSlug(d);if(s&&!m[s])m[s]={desc:d,und:u}};obqPad().grupos.forEach(g=>g.it.forEach(x=>add(x.desc,x.und)));if(b&&Array.isArray(b.it))b.it.forEach(x=>add(x.desc,x.und));return Object.values(m).sort((a,z)=>a.desc.localeCompare(z.desc))}
 function obqFo(fid){return db.forn.find(x=>x.id===fid)}
 function obqFp(fid,eid,f,v){const fo=obqFo(fid),e=fo&&(fo.pl||[]).find(x=>x.id===eid);if(!e)return;e[f]=(f==='desc'||f==='und')?v:(v===''?'':obqPNum(v));save();const el=document.getElementById('fd_'+eid);if(el)el.textContent=obqFd(e)}
 const obqFd=e=>{const x=obqEff(e);return x.pu>0?'= '+brl(x.pu)+' por '+(e.und||'und')+(x.pk>0?' · embalagem '+brl(x.pu*x.pk):''):''};
@@ -365,7 +493,7 @@ function obqFornTab(b){
  const fo=db.forn.slice().sort((a,z)=>a.nome.localeCompare(z.nome));
  const items=[];const seen={};
  const addIt=(desc,und)=>{const sl=obqSlug(desc);if(sl&&!seen[sl]){seen[sl]=1;items.push({desc,und:und||'un',sl})}};
- if(b)b.it.forEach(x=>addIt(x.desc,x.und));else OBQ_TPL.forEach(g=>g.it.forEach(x=>addIt(x[0],x[1])));
+ if(b)b.it.forEach(x=>addIt(x.desc,x.und));else obqPad().grupos.forEach(g=>g.it.forEach(x=>addIt(x.desc,x.und)));
  const offers={};
  fo.forEach(f=>(f.pl||[]).forEach(e=>{const sl=obqSlug(e.desc);if(sl)(offers[sl]=offers[sl]||[]).push({kind:'g',fid:f.id,nome:f.nome,e,x:obqEff(e)})}));
  if(b)(b.ofs||[]).forEach(e=>{const av=b.avulsos.find(a=>a.id===e.avId),sl=obqSlug(e.desc);if(sl&&av)(offers[sl]=offers[sl]||[]).push({kind:'a',fid:'av:'+av.id,nome:av.nome+' (avulso)',e,x:obqEff(e)})});
@@ -454,7 +582,7 @@ function obqPdfCat(cats){const b=obqCur();if(!b||!cats||!cats.length)return;
  const proj=pn(b.pid);
  const d=document.createElement('div');d.className='lpr';
  d.innerHTML=`<div class="pdq"><div class="pdh"><div class="pdl"><div class="brand" role="img" aria-label="Logo"></div></div><div class="pdt">Solicitação de orçamento</div></div>
- <table class="pdi">${lab('Obra',esc(b.nome))}${proj?lab('Projeto',esc(proj)):''}${lab('Categoria',esc(gs.map(g=>g.cat).join(' · ')))}${lab('Data',hoje)}${lab('Escritório',esc((db.look||{}).idNome||'Nathália Limberger · Arquitetura e Interiores'))}</table>
+ <table class="pdi">${proj?lab('Projeto',esc(proj)):''}${lab('Data',hoje)}${lab('Escritório',esc((db.look||{}).idNome||'Nathália Limberger · Arquitetura e Interiores'))}</table>
  <div class="pdb">Materiais para cotação</div>
  <table><tr class="pdc"><th style="width:26%">Item</th><th>Und</th><th>Qtd. total</th><th style="width:26%">Quantidade por etapa</th><th style="width:15%">Preço unit. (R$)</th><th style="width:15%">Total (R$)</th></tr>
  ${gs.map(g=>`<tr class="pdg"><td colspan="6">${esc(g.cat)}</td></tr>${g.list.map(s=>`<tr class="pdr"><td><b>${esc(s.desc)}</b></td><td>${esc(s.und)}</td><td><b>${obqF(s.tot)}</b></td><td><div class="pds" style="color:#444">${obqCatEtTxt(b,s)}</div></td><td>${comValor&&s.valor?brl(s.valor/s.tot):''}</td><td>${comValor&&s.valor?brl(s.valor):''}</td></tr>`).join('')}`).join('')}

@@ -112,8 +112,26 @@ td.wr{white-space:normal;min-width:150px;font-size:13px;color:var(--muted)}
 .obq-clean input[type=number]{background-image:none!important;padding-right:2px!important}
 .obq-clean .add{border:0;background:transparent;padding:7px 2px}
 .obq-clean .add:hover,.obq-clean .add:focus{background:var(--chip);outline:0}
-.obq-clean tr.eh td{background:transparent;border-bottom:1px solid var(--line);padding-top:16px}
+/* etapa em destaque marrom na cor do sistema, subetapa em cinza clarinho, itens em branco */
+.obq-clean .cks-h.obq-et-h{background:var(--brand);color:var(--bg);border-bottom:0;border-radius:8px;padding:8px 12px;margin-bottom:8px;flex-wrap:wrap}
+.obq-clean .obq-et-h .mu{color:inherit;opacity:.75}
+.obq-clean .obq-et-h .chvb,.obq-clean .obq-et-h .x{color:inherit;opacity:.85}
+.obq-clean .obq-et-h .x:hover{color:inherit;opacity:1}
+.obq-clean .obq-et-h .ci{color:inherit}
+.obq-clean .obq-et-h .ci:hover,.obq-clean .obq-et-h .ci:focus{background:rgba(255,255,255,.16)}
+.obq-clean .obq-et-h .btn.ghost{color:inherit;border-color:rgba(255,255,255,.45)}
+.obq-clean .obq-et-h .btn.ghost:hover{background:rgba(255,255,255,.16)}
+.obq-clean .obq-et-h .neg{color:inherit}
+.obq-clean tr.eh td{background:var(--chip);background:color-mix(in srgb,var(--ink) 7%,var(--surface));border-bottom:1px solid var(--line);padding-top:10px;padding-bottom:10px}
 .obq-clean .neg{color:var(--late)}
+/* arrastar item pra reordenar, estilo Notion */
+.obq-grip{all:unset;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--muted);padding:2px 5px;font-size:13px;line-height:1;vertical-align:middle}
+.obq-grip:hover{color:var(--brand)}
+.obq-grip:active{cursor:grabbing}
+.obq-clean tr.obq-dragging{opacity:.35}
+.obq-clean tr.obq-drop-before td{box-shadow:inset 0 2px 0 var(--brand)}
+.obq-clean tr.obq-drop-after td{box-shadow:inset 0 -2px 0 var(--brand)}
+.obq-drag-ghost{position:fixed;z-index:9999;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;box-shadow:0 8px 24px rgba(30,22,16,.22);font-size:13px;max-width:320px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .obq-cad{margin:14px 0 4px;border-top:1px solid var(--line);padding-top:10px}
 .obq-cad>h4{margin:0 0 2px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .obq-cad details{border-bottom:1px solid var(--line);padding:2px 0}
