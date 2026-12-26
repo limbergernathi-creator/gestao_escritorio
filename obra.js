@@ -129,8 +129,8 @@ const OBQ_TPL=[
  it:[['Escavação','m','','Memorial Fundação','fu_est','esc'],['Concreto fck25','m³','','Memorial Fundação','fu_est','conc'],['Aço longitudinal barra 10 mm','un','','Memorial Fundação','fu_est','barras'],['Estribos 17 cm Ø5 mm','un','','Memorial Fundação','fu_est','estribos']]},
 {et:'fund',id:'f22',n:'Vigas baldrame',bl:[{id:'fu_vig',tp:'viga',n:'Vigas baldrame'}],
  it:[['Concreto fck25','m³','','Memorial Fundação','fu_vig','conc'],['Formas 2,5x15x540','un','','Memorial Fundação','fu_vig','formas'],['Impermeabilizante Igol 2 Sika','un','','Memorial Fundação','fu_vig','imp'],['Aço barra 10 mm','un','','Memorial Fundação','fu_vig','barras'],['Estribos 5 mm 9x24','un','','Memorial Fundação','fu_vig','estribos'],['Guia 7 cm','un','','Memorial Fundação (fonte Paola)'],['Aterro do baldrame (terra)','m³','','Memorial Fundação']]},
-{et:'fund',id:'f23',n:'Radier',bl:[{id:'fu_rad',tp:'radier',n:'Radier'},{id:'fu_cp',tp:'argamassa',n:'Contrapiso',i:{esp:5,marg:5,tcim:1,tcal:0,tare:2}}],
- it:[['Concreto fck25','m³','','Memorial Fundação','fu_rad','conc'],['Vibrador','un',1,'Memorial Fundação'],['Lona preta 200 micras','m²','','Memorial Fundação','fu_rad','lona'],['Aterro entre vigas (terra)','m³','','Memorial Fundação','fu_rad','aterro'],['Malha 15x15 Ø4,2','un','','Memorial Fundação','fu_rad','malha'],['Prego 1727','caixa','','Memorial Fundação'],['Prego 1727 duplo','caixa','','Memorial Fundação'],['Brita 1','m³','','Memorial Fundação','fu_rad','brita'],['Espelho 7 cm','un','','Memorial Fundação','fu_rad','espelho'],['Cimento','un','','Memorial Alvenaria','fu_cp','cim'],['Areia média','m³','','Memorial Fundação','fu_cp','amedia']]},
+{et:'fund',id:'f23',n:'Radier',bl:[{id:'fu_rad',tp:'radier',n:'Radier'}],
+ it:[['Concreto fck25','m³','','Memorial Fundação','fu_rad','conc'],['Vibrador','un',1,'Memorial Fundação'],['Lona preta 200 micras','m²','','Memorial Fundação','fu_rad','lona'],['Aterro entre vigas (terra)','m³','','Memorial Fundação','fu_rad','aterro'],['Malha 15x15 Ø4,2','un','','Memorial Fundação','fu_rad','malha'],['Prego 1727','caixa','','Memorial Fundação'],['Prego 1727 duplo','caixa','','Memorial Fundação'],['Brita 1','m³','','Memorial Fundação','fu_rad','brita'],['Espelho 7 cm','un','','Memorial Fundação','fu_rad','espelho']]},
 {et:'fund',id:'f24',n:'Instalações',it:[['Esgoto','un',1,'Memorial Fundação'],['Fossa e filtro','un',1,''],['Barra de esgoto 100 mm','un',4,'Memorial Fundação'],['Joelho 100 mm esgoto','un',4,'Memorial Fundação'],['T 100 com redução para 50 mm esgoto','un',4,'Memorial Fundação'],['Caixa sifonada 150x150 esgoto','un',2,'Memorial Fundação'],['Barra de esgoto 50 mm','un',4,'Memorial Fundação'],['Barra de esgoto 40 mm','un',4,'Memorial Fundação'],['Joelho 50 mm esgoto','un',5,'Memorial Fundação'],['Joelho 40 mm esgoto','un',5,'Memorial Fundação']]},
 {et:'estr',id:'e31',n:'Alvenaria estrutural',bl:[{id:'al_est',tp:'alv_est',n:'Alvenaria estrutural'},{id:'al_flor',tp:'concreto',n:'Floreiras (concreto)'}],
  it:[['Blocos estruturais 14x19x39','m²','','Orçamento fornecedor','al_est','bloco'],['Blocos canaleta','m','','Orçamento fornecedor','al_est','canaleta'],['Cimento','un','','Memorial Alvenaria','al_est','cim'],['Areia média','m³','','Memorial Alvenaria','al_est','amedia'],['Treliça H6','m','','Memorial Alvenaria','al_est','tH6'],['Treliça H8','m','','Memorial Alvenaria','al_est','tH8'],['Impermeabilizante Sikatop 100','un','','Memorial Alvenaria','al_est','imp'],['Escoras de vergas (tábua 5,40 m)','un','','Memorial Alvenaria','al_est','escoras'],['Aço barra 10 mm','un','','Memorial Alvenaria','al_est','amarr'],['Concreto fck20 (floreiras)','m³','','Memorial Alvenaria','al_flor','conc']]},
@@ -146,6 +146,8 @@ const OBQ_TPL=[
  it:[['Telha cerâmica','un','','Memorial Cobertura','cb','telha'],['Tesouras','un','','Memorial Cobertura'],['Ripas','m','','Memorial Cobertura','cb','ripas'],['Caibros','m','','Memorial Cobertura','cb','caibros'],['Cumeeira','un','','Memorial Cobertura','cb','cumeeira'],['Calha','m','','Memorial Cobertura','cb','calha'],['Telha brasilite','un','','Memorial Cobertura'],['Verniz para madeira','un','','Memorial Cobertura'],['Rufo','m','','Memorial Cobertura'],['Tubo de queda 100 mm','un',1,'Memorial Cobertura']]},
 {et:'inst',id:'i51',n:'Instalações hidráulicas',it:[['Materiais hidrossanitários','un',1,'Projeto/Fornecedor']]},
 {et:'inst',id:'i52',n:'Instalações elétricas',it:[['Materiais elétricos','un',1,'Projeto/Fornecedor']]},
+{et:'acab',id:'a60',n:'Contrapiso',bl:[{id:'fu_cp',tp:'argamassa',n:'Contrapiso',i:{esp:5,marg:5,tcim:1,tcal:0,tare:2}}],
+ it:[['Cimento','un','','Memorial Alvenaria','fu_cp','cim'],['Areia média','m³','','Memorial Fundação','fu_cp','amedia']]},
 {et:'acab',id:'a61',n:'Pintura',bl:[{id:'pi_int',tp:'prod',n:'Pintura interna (paredes e teto)',i:{rendLata:100}},{id:'pi_ext',tp:'prod',n:'Pintura externa',i:{rendLata:100}},{id:'pi_vel',tp:'prod',n:'Pintura velvet',i:{rendLata:14}},{id:'pi_fun',tp:'prod',n:'Fundo preparador',i:{rendLata:270}}],
  it:[['Pintura interna','un','','Memorial revestimentos','pi_int','un'],['Pintura externa','un','','Memorial revestimentos','pi_ext','un'],['Pintura velvet','un','','Memorial revestimentos','pi_vel','un'],['Fundo preparador','un','','Memorial revestimentos','pi_fun','un']]},
 {et:'acab',id:'a62',n:'Pisos e revestimentos',bl:[{id:'rv_piso',tp:'areaq',n:'Piso',i:{marg:10}},{id:'rv_coz',tp:'areaq',n:'Revestimento cozinha',i:{marg:5}},{id:'rv_ban',tp:'areaq',n:'Revestimento banheiro',i:{marg:10}},{id:'rv_fac',tp:'areaq',n:'Revestimento fachada',i:{marg:10}}],it:[['Piso','m²','','Memorial revestimentos','rv_piso','qtd'],['Revestimento cozinha','m²','','Memorial revestimentos','rv_coz','qtd'],['Revestimento banheiro','m²','','Memorial revestimentos','rv_ban','qtd'],['Revestimento fachada','m²','','Memorial revestimentos','rv_fac','qtd'],['Mão de obra pedra fachada','un','','Orçamento fornecedor'],['Rodapés','m','','Memorial revestimentos'],['Argamassa AC3 e espaçadores','un','','Orçamento fornecedor']]},
@@ -206,6 +208,29 @@ function obqPad(){db.cfg=db.cfg||{};const p=db.cfg.obqPadrao;
    it('p12:5','Pedra gres grossa','ct_pedra','pedras',/^cimento$/);
    it('p12:6','Aço longitudinal do muro 10 mm','ct_aco_muro','barras',/^cimento$/);
    it('p12:10','Impermeabilizante Sikatop 100','ct_imp_muro','un')}}
+ /* contrapiso saiu da infraestrutura (dentro do radier) pra acabamentos
+    (pedido em 26/12/2026): no padrão salvo, o memorial e os itens ligados
+    mudam uma vez pra subetapa Contrapiso de acabamentos, sem duplicar.
+    Se ela já tinha excluído o contrapiso do padrão, nada é recriado;
+    depois da mudança, excluir também é respeitado. */
+ if(!P.contrapisoAcab26){P.contrapisoAcab26=1;
+  const ehCp=k=>k.id==='fu_cp'||(k.tp==='argamassa'&&obqSlug(k.n)==='contrapiso');
+  const fontes=P.grupos.filter(g=>g.et!=='acab'&&((g.bl||[]).some(ehCp)||(g.it||[]).some(x=>x.bk==='fu_cp'||x.tid==='f23:9'||x.tid==='f23:10')));
+  if(fontes.length){
+   let dest=P.grupos.find(g=>g.id==='a60')||P.grupos.find(g=>g.et==='acab'&&obqSlug(g.n)==='contrapiso');
+   if(!dest){dest={et:'acab',id:'a60',n:'Contrapiso',bl:[],it:[]};
+    const pos=P.grupos.findIndex(g=>g.et==='acab');
+    if(pos>=0)P.grupos.splice(pos,0,dest);else P.grupos.push(dest)}
+   dest.et='acab';if(dest.id!=='a60'&&!P.grupos.some(g=>g!==dest&&g.id==='a60'))dest.id='a60';
+   dest.bl=dest.bl||[];dest.it=dest.it||[];
+   fontes.forEach(g=>{g.bl=g.bl||[];g.it=g.it||[];
+    g.bl.filter(ehCp).forEach(k=>{if(!dest.bl.some(z=>z.id===k.id))dest.bl.push(k)});
+    g.bl=g.bl.filter(k=>!ehCp(k));
+    const movidos=g.it.filter(x=>x.bk==='fu_cp'||x.tid==='f23:9'||x.tid==='f23:10');
+    movidos.forEach(x=>{
+     if(x.tid==='f23:9')x.tid='a60:0';if(x.tid==='f23:10')x.tid='a60:1';
+     if(!dest.it.some(z=>z.tid===x.tid&&z.bk===x.bk&&z.out===x.out))dest.it.push(x)});
+    g.it=g.it.filter(x=>!movidos.includes(x))})}}
  return db.cfg.obqPadrao}
 const obqPadEtNome=eid=>{const e=obqPad().etapas.find(x=>x.id===eid);return e?e.nome:(OBQ_ET.find(x=>x[0]===eid)||[0,'Etapa'])[1]};
 function obqTplIt(g,x,gid,map){return {id:uid(),tid:x.tid||'',gp:gid,desc:x.desc,und:x.und||'un',qtd:x.qtd===''||x.qtd==null?'':x.qtd,fonte:x.fonte||'',bk:x.bk?(map[x.bk]||''):'',out:x.out||'',preco:'',forn:'',obs:x.obs||'',perda:0}}
@@ -234,7 +259,7 @@ function obqEnsure(b){if(!Array.isArray(b.it)){const m=obqMk();b.gp=m.gp;b.bl=m.
  b.gp.forEach(g=>{const key='gp:'+g.id,html=b.nt[key];if(html==null)return;delete b.nt[key];
   if(!String(html).replace(/<[^>]*>/g,'').trim())return;
   b.nt[g.et]=(b.nt[g.et]||'')+'<p><b>'+esc(g.nome)+'</b></p>'+html});
- obqMigraEstacas(b);obqMigraMuro(b);obqMigraNovos(b)}
+ obqMigraEstacas(b);obqMigraMuro(b);obqMigraNovos(b);obqMigraContrapiso(b)}
 /* muro de contenção: pedra grês e aço longitudinal são memoriais separados.
    Orçamento antigo tinha os dois juntos no memorial da pedra, com o nº de
    barras digitado: aqui nasce o memorial do aço com os mesmos dados (barras
@@ -331,6 +356,31 @@ function obqMigraNovos(b){if(!b.bl||!Array.isArray(b.it)||!Array.isArray(b.gp))r
  /* AC3 e espaçadores dos revestimentos */
  const gRev=b.gp.find(g=>g.tid==='a62');
  if(gRev&&!M.ac3){M.ac3=1;item(gRev.id,'a62:6','Argamassa AC3 e espaçadores','un','','Orçamento fornecedor')}}
+
+/* contrapiso na etapa de acabamentos (pedido em 26/12/2026): no orçamento
+   existente, o memorial (com o cadastro de dados dentro dele) e os itens
+   ligados mudam uma vez da infraestrutura/radier pra subetapa Contrapiso
+   de acabamentos, com quantidades, preços e fornecedores intactos e sem
+   duplicar. Códigos e resumo seguem a nova ordem, total igual. Se ela
+   excluir depois, a marca impede voltar sozinho; restaurar itens padrão
+   da infraestrutura não recria, porque o padrão não tem mais contrapiso lá. */
+function obqMigraContrapiso(b){if(!b.bl||!Array.isArray(b.it)||!Array.isArray(b.gp))return;
+ b.mig26c=b.mig26c||{};if(b.mig26c.contrapisoAcab)return;b.mig26c.contrapisoAcab=1;
+ const blks=Object.values(b.bl).filter(k=>k.tid==='fu_cp'||(k.tp==='argamassa'&&obqSlug(k.nome)==='contrapiso'));
+ const itens=b.it.filter(it=>(it.bk&&blks.some(k=>k.id===it.bk))||it.tid==='f23:9'||it.tid==='f23:10');
+ if(!blks.length&&!itens.length)return;
+ let dest=b.gp.find(g=>g.tid==='a60')||b.gp.find(g=>g.et==='acab'&&obqSlug(g.nome)==='contrapiso')
+  ||(blks.length?b.gp.find(g=>g.id===blks[0].gp&&g.et==='acab'):null);
+ if(!dest){dest={id:uid(),tid:'a60',et:'acab',nome:'Contrapiso'};
+  if(!b.etapas.some(e=>e.id==='acab')){const po=b.etapas.findIndex(e=>e.id==='out');
+   const nova={id:'acab',nome:obqPadEtNome('acab')};
+   if(po>=0)b.etapas.splice(po,0,nova);else b.etapas.push(nova)}
+  const pos=b.gp.findIndex(g=>g.et==='acab');
+  if(pos>=0)b.gp.splice(pos,0,dest);else b.gp.push(dest)}
+ dest.et='acab';if(!dest.tid)dest.tid='a60';
+ blks.forEach(k=>{k.gp=dest.id;if(!k.tid)k.tid='fu_cp'});
+ itens.forEach(it=>{it.gp=dest.id;
+  if(it.tid==='f23:9')it.tid='a60:0';if(it.tid==='f23:10')it.tid='a60:1'})}
 
 function obqCompute(b){obqEnsure(b);const R=obqBlk(b),cod={},items=[],gU={},eU={},ent={};
 obqEts(b).forEach((et,ei)=>{const eid=et.id;b.gp.filter(g=>g.et===eid).forEach((g,gi)=>{cod[g.id]=(ei+1)+'.'+(gi+1);b.it.filter(x=>x.gp===g.id).forEach((it,ii)=>{cod[it.id]=(ei+1)+'.'+(gi+1)+'.'+(ii+1)})})});
