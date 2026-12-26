@@ -25,6 +25,29 @@ const CLIMA_TXT={0:'Céu limpo',1:'Predominantemente limpo',2:'Parcialmente nubl
 let climaCache=null; /* {quando,html} */
 const climaNum=(v,suf)=>v==null||isNaN(v)?'':Math.round(v)+suf;
 
+/* ícone minimalista por código WMO da Open-Meteo, traço na cor da marca */
+function climaIcone(cod,isDay){
+  const sol='<circle cx="12" cy="12" r="3.6"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/>';
+  const lua='<path d="M19.5 14.5A8 8 0 1 1 9.5 4.5a6.5 6.5 0 0 0 10 10z"/>';
+  const nuvem='<path d="M7 18h9.5a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 6.4 11 3.6 3.6 0 0 0 7 18z"/>';
+  const solNuvem='<circle cx="8" cy="8" r="2.8"/><path d="M8 2.6v1.6M2.6 8h1.6M4.2 4.2l1.1 1.1M11.8 4.2l-1.1 1.1"/><path d="M10 20h7.5a3.6 3.6 0 0 0 .5-7.16A5 5 0 0 0 8.6 14 3.2 3.2 0 0 0 10 20z"/>';
+  const chuva=nuvem+'<path d="M8.5 20.5l-.7 1.7M12.5 20.5l-.7 1.7M16.5 20.5l-.7 1.7"/>';
+  const garoa=nuvem+'<path d="M8.5 20.6h.01M12.5 20.6h.01M16.5 20.6h.01" stroke-width="2.4"/>';
+  const neve=nuvem+'<path d="M8.5 20.2v2M7.6 20.7l1.8 1M9.4 20.7l-1.8 1M15.5 20.2v2M14.6 20.7l1.8 1M16.4 20.7l-1.8 1"/>';
+  const neblina='<path d="M5 10h11M3.5 14h17M6 18h12"/>';
+  const temporal=nuvem+'<path d="M12.6 18.2l-2.1 3h2l-1.1 2.3 3.4-3.4h-2.1l1-1.9z"/>';
+  let d;
+  if(cod===0)d=isDay===0?lua:sol;
+  else if(cod===1||cod===2)d=isDay===0?lua:solNuvem;
+  else if(cod===3)d=nuvem;
+  else if(cod===45||cod===48)d=neblina;
+  else if([51,53,55,56,57].includes(cod))d=garoa;
+  else if([61,63,65,66,67,80,81,82].includes(cod))d=chuva;
+  else if([71,73,75,77,85,86].includes(cod))d=neve;
+  else if([95,96,99].includes(cod))d=temporal;
+  else d=nuvem;
+  return `<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+}
 function climaHtml(d){
   const c=d.current||{},dia=(d.daily||{});
   const cod=c.weather_code!=null?c.weather_code:(dia.weather_code||[])[0];
@@ -37,7 +60,8 @@ function climaHtml(d){
     c.relative_humidity_2m!=null?'Umidade: '+Math.round(c.relative_humidity_2m)+'%':'',
     c.wind_speed_10m!=null?'Vento: '+Math.round(c.wind_speed_10m)+' km/h':''
   ].filter(Boolean);
-  return `<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><b style="font-size:34px;color:var(--brand);line-height:1.1">${climaNum(c.temperature_2m,'°')}</b><span>${esc(CLIMA_TXT[cod]||'')}</span></div>
+  const cond=CLIMA_TXT[cod]||'';
+  return `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span role="img" aria-label="${esc(cond)}" title="${esc(cond)}" style="color:var(--brand);display:inline-flex;flex:none">${climaIcone(cod,c.is_day)}</span><b style="font-size:34px;color:var(--brand);line-height:1.1">${climaNum(c.temperature_2m,'°')}</b><span>${esc(cond)}</span></div>
   <small class="mu" style="display:block;margin-top:6px">${linhas.map(esc).join(' · ')}</small>`;
 }
 async function climaBusca(){
@@ -47,7 +71,7 @@ async function climaBusca(){
     const ctl=('AbortController' in window)?new AbortController():null;
     const t=ctl?setTimeout(()=>ctl.abort(),6000):null;
     const url='https://api.open-meteo.com/v1/forecast?latitude='+CLIMA_LOCAL.lat+'&longitude='+CLIMA_LOCAL.lon
-      +'&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m'
+      +'&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day'
       +'&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max'
       +'&timezone=America%2FSao_Paulo&forecast_days=1';
     const r=await fetch(url,ctl?{signal:ctl.signal}:{});

@@ -225,7 +225,7 @@ function vMember(){
   const h2=sumH(db.hours.filter(h=>h.pessoa===m.nome&&(h.data||'').slice(0,7)===mk));
   const role=roleOf(m);
   const info=[['Função',role?role.nome:m.funcao],['E-mail',m.email],['WhatsApp',m.tel],['Aniversário',m.aniv?fd(m.aniv):''],
-    ['Login vinculado',CL.on?(m.uid?(CL.names[m.uid]||'vinculado'):'não vinculado'):'sem nuvem'],
+    ['Acesso ao sistema',CL.on?({active:'ativo e vinculado',sent:'convite enviado, aguardando',none:'sem convite'})[typeof inviteState==='function'?inviteState(m):(m.uid?'active':'none')]:'sem nuvem'],
     ['Tarefas abertas',String(ab.length)],['Horas no mês',fh(h2)]];
   return `<div class="top" style="flex-direction:column;align-items:stretch">
     <div><button class="lnk" style="margin:0 0 10px" onclick="nav('team')">← Equipe</button></div>
@@ -233,7 +233,7 @@ function vMember(){
     <div class="tools">
       <button class="btn" onclick="openF('people','${m.id}')">Editar cadastro</button>
       <button class="btn ghost" onclick="db.preview='${m.id}';save();nav('home')">Ver como ${esc(m.nome.split(' ')[0])}</button>
-      ${CL.on?`<button class="btn ghost" onclick="linkOpen('${m.id}',this)">${m.uid?'Trocar login':'Vincular login'}</button>`:''}
+      ${CL.on?`<button class="btn ghost" onclick="linkOpen('${m.id}',this)">${m.uid?'Trocar login':'Vincular manualmente'}</button>`:''}
     </div></div>
   <div class="vgr" style="align-items:start">
     <div class="tcard"><h3 style="margin-top:0">Informações</h3>
@@ -244,6 +244,7 @@ function vMember(){
         ${rolesList().map(r=>`<option value="${r.id}"${role&&r.id===role.id?' selected':''}>${esc(r.nome)}</option>`).join('')}
       </select>
       <p class="more" style="margin-top:8px">Trocar a função muda a base de permissões. A personalização abaixo continua valendo por cima.</p>
+      ${CL.on&&typeof inviteCardHtml==='function'?inviteCardHtml(m):''}
     </div>
     <div>${personPermsHtml(m)}
       <div class="tcard"><h3 style="margin-top:0">Tarefas abertas <span class="cnt">${ab.length}</span></h3>

@@ -27,7 +27,7 @@ let crT=null;
 function cloudRender(f){clearTimeout(crT);crT=setTimeout(()=>{const a=document.activeElement,busy=a&&((a.closest&&a.closest('#main')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||a.isContentEditable);if(busy&&!f){cloudRender();return}applyLook();render()},f?0:350)}
 function cloudStart(){return new Promise(res=>{
 const names=SHARED.concat(['meta']).concat(CL.uid?['personal']:[]);let left=names.length;
-const fin=()=>{if(--left===0){CL.on=true;if(!db.cfg&&typeof defCfg==='function')db.cfg=defCfg();if(CL.owner){seedTpl();seedCkt();seedCkt2();seedTipoTpl();seedOrcTpl()}res();cloudRender(true)}};
+const fin=()=>{if(--left===0){CL.on=true;CL.email=window.NL_USER_EMAIL||CL.email||'';if(typeof inviteAutoLink==='function')inviteAutoLink();if(!db.cfg&&typeof defCfg==='function')db.cfg=defCfg();if(CL.owner){seedTpl();seedCkt();seedCkt2();seedTipoTpl();seedOrcTpl()}res();cloudRender(true)}};
 const sub=(path,apply)=>{let first=true;const done=()=>{if(first){first=false;fin()}};try{CL.subs.push(CL.db.collection(path).onSnapshot(sn=>{const ch=apply(sn,first);if(first){first=false;fin()}else if(ch)cloudRender()},e=>{CL.err=(e&&e.code)||'erro';done()}))}catch(e){CL.err='assinatura';done()}};
 SHARED.forEach(c=>sub(c,(sn,first)=>{const sp=CL.snap[c]=first?{}:(CL.snap[c]||{});const arr=first?[]:(db[c]||[]);let ch=first;
  sn.docChanges().forEach(d=>{const id=d.doc.id;if(d.type==='removed'){if(CL.pend[c+'/'+id]>0)return;const i=arr.findIndex(x=>x.id===id);if(i>=0){arr.splice(i,1);ch=true}delete sp[id];return}
@@ -40,7 +40,7 @@ async function cloudInit(){try{
 let off=false;try{off=localStorage.getItem('nl-cloud')==='off'}catch(e){}
 const c=window.claude;if(off||!c||!c.use)return;
 const [d,u]=await Promise.all([c.use('db'),c.use('user')]);if(!d)return;
-CL.db=d;CL.user=u;CL.uid=u?((await u.id())||''):'';CL.owner=!!(u&&((await u.isOwner())||(await u.canEdit())));
+CL.db=d;CL.user=u;CL.uid=u?((await u.id())||''):'';CL.email=window.NL_USER_EMAIL||'';CL.owner=!!(u&&((await u.isOwner())||(await u.canEdit())));
 const mk=await d.doc('meta/sys').get();
 if(!mk.exists){if(CL.owner){await d.doc('meta/sys').set({v:1,at:Date.now()})}else{CL.offer=true;render();return}}
 await cloudStart()}catch(e){CL.err=(e&&e.code)||'inicialização'}}
@@ -53,7 +53,7 @@ if(CL.uid)for(const x of (db.pessoal||[]))await CL.db.doc('data/users/'+CL.uid+'
 async function loadNames(){if(!CL.user||!CL.user.profiles)return;const ids=[...new Set(db.people.map(p=>p.uid).filter(x=>x&&CL.names[x]==null))];if(!ids.length)return;ids.forEach(i=>CL.names[i]='');try{const ps=await CL.user.profiles(ids);ids.forEach(i=>{CL.names[i]=(ps&&ps[i]&&ps[i].name)||'Pessoa vinculada'});render()}catch(e){ids.forEach(i=>{CL.names[i]='Pessoa vinculada'})}}
 function linkOpen(id,btn){const r=btn.getBoundingClientRect();pops={id,kind:'l'};$('#pop').innerHTML=`<div class="ptt" style="cursor:default">Vincular login</div><input id="lkq" placeholder="Buscar pessoa pelo nome…" oninput="linkQ('${id}',this.value)"><div id="lkr" style="margin-top:8px;max-height:200px;overflow:auto"></div><div class="ppa" style="margin-top:8px"><button class="btn ghost" onclick="linkSet('${id}',CL.uid)">Sou eu</button><button class="btn ghost" onclick="popClose()">Fechar</button></div>`;popPlace(r);linkQ(id,'')}
 async function linkQ(id,q){if(!CL.user||!CL.user.search)return;let hs=[];try{hs=await CL.user.search(q||'')}catch(e){}const el=document.getElementById('lkr');if(el)el.innerHTML=hs.map(h=>`<button class="btn ghost" style="display:block;width:100%;text-align:left;margin-bottom:4px" onclick="linkSet('${id}','${esc(h.id)}')">${esc(h.name||'Pessoa')}</button>`).join('')||'<small class="more">Ninguém encontrado.</small>'}
-function linkSet(id,uid){const m=db.people.find(p=>p.id===id);if(!m||!uid)return;db.people.forEach(p=>{if(p.uid===uid&&p!==m)p.uid=''});m.uid=uid;save();popClose();render()}
+function linkSet(id,uid){const m=db.people.find(p=>p.id===id);if(!m||!uid)return;db.people.forEach(p=>{if(p.uid===uid&&p!==m){p.uid='';if(p.inviteStatus==='active')p.inviteStatus='sent'}});m.uid=uid;m.inviteStatus='active';m.inviteAcceptedAt=m.inviteAcceptedAt||new Date().toISOString();save();popClose();render()}
 const DOCC=['Contratos','Propostas e orçamentos','Briefing e atendimento','Apresentações','Projeto executivo','Obra','Financeiro','Outros'];
 const MSGC=['Atendimento','Orçamento','Cobrança','Obra','Pós-entrega','Outros'];
 S.pdocs={t:'documento modelo',f:[['cat','Categoria','sel',DOCC],['titulo','Título','text'],['desc','Quando usar (opcional)','text'],['link','Link do Drive','text']]};

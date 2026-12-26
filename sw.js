@@ -2,14 +2,14 @@
    Estratégia: rede primeiro, cache só como reserva offline.
    Assim versão nova subida no GitHub entra na hora, sem prender cache velho.
    Nunca cacheia Supabase, Google ou qualquer chamada fora do próprio site. */
-var CACHE = 'gestao-nl-v1';
+var CACHE = 'gestao-nl-v2';
 var SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'config.js', 'obra.js', 'vendor/supabase.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
   'js/core.js','js/inicio.js','js/clientes.js','js/projetos.js','js/agenda.js','js/equipe-horas.js',
   'js/orcamentos.js','js/conversas.js','js/financeiro.js','js/padroes.js','js/pessoal-config.js',
   'js/administracao.js','js/freelas.js','js/cloud-horas.js','js/formularios.js','js/geral.js',
-  'js/etapa6.js','js/integracoes.js','js/briefing.js','js/init.js'
+  'js/etapa6.js','js/integracoes.js','js/briefing.js','js/escopo.js','js/convite.js','js/init.js'
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
