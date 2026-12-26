@@ -795,7 +795,11 @@ function obqCadAdd(bid,k){const b=obqCur(),bl=b&&b.bl[bid],def=bl&&obqCadDefs(bl
   nova.alt=ult&&Number(ult.alt)>0?Number(ult.alt):2.9}
  g.linhas.push(nova);g.manual=0;save();render()}
 function obqCadSet(bid,k,lid,f,v){const b=obqCur(),bl=b&&b.bl[bid],g=bl&&obqCadG(bl,k),l=g&&(g.linhas||[]).find(x=>x.id===lid);if(!l)return;
- l[f]=['nome','faces','paredeId','parede'].includes(f)?v:(v===''?'':obqPNum(v));save();render()}
+ /* verga/contraverga sempre 1 ou 0 (número), nunca '' nem texto:
+    o Não é 0 e tem que persistir como 0 ao reabrir */
+ l[f]=['nome','faces','paredeId','parede'].includes(f)?v
+  :['verga','contra'].includes(f)?(Number(v)?1:0)
+  :(v===''?'':obqPNum(v));save();render()}
 function obqCadDel(bid,k,lid){const b=obqCur(),bl=b&&b.bl[bid],g=bl&&obqCadG(bl,k);if(!g)return;
  g.linhas=(g.linhas||[]).filter(x=>x.id!==lid);save();render()}
 function obqCadDup(bid,k,lid){const b=obqCur(),bl=b&&b.bl[bid],g=bl&&obqCadG(bl,k),i=g?(g.linhas||[]).findIndex(x=>x.id===lid):-1;if(i<0)return;
@@ -922,8 +926,8 @@ function obqMigraAlvenaria(b){if(!b||!b.bl)return;b.mig26c=b.mig26c||{};
    bruta perto de 179,90 ou canaletas perto de 107,15), quando o
    cadastro de paredes está vazio ou só com a linha do total
    migrado. Orçamento novo e cadastro já detalhado por ela não são
-   tocados. Depois ela edita ou exclui linha a linha, e o botão no
-   grupo Paredes limpa e reimporta se ela quiser.
+   tocados. Depois ela edita ou exclui linha a linha. Sem botão
+   nem texto na tela: era só pra ela não preencher na mão.
    Totais exatos da tabela: bruta 179,86 m², vãos 24,14 m², líquida
    155,72 m², canaleta da viga cinta 89,18 m, faces internas
    131,10 m² e externas 131,80 m². Os 107,15 m que estavam no
@@ -1020,16 +1024,21 @@ function obqImportaParedes(b,forcar){if(!b||!b.bl)return false;
   alv.i.canalverga=0;obqCadG(alv,'canalverga',1).manual=1}
  b.mig26c.paredesPlanilha26=1;
  return true}
-function obqReimportaParedes(btn){const b=obqCur();if(!b)return;
- if(!sure(btn,'obqparedes','Limpar paredes e vãos e reimportar da planilha'))return;
- if(obqImportaParedes(b,true)){save();render();
-  toast('Paredes P01 a P12 e vãos importados da planilha. Confere os ajustes manuais nos memoriais.')}
- else toast('Não achei o memorial de alvenaria neste orçamento.')}
 function obqCadGrupo(b,bl,def){const g=obqCadG(bl,def.k),ls=g.linhas||[],t=obqCadTot(bl,def);
  const d=OBQ_BT[bl.tp],campo=(d.in.find(f=>f.k===def.k)||{}).l||def.k;
  const i=obqInp(d,bl.i),mc=def.k==='comp'?obqMuroCompCad(b,bl):0,usado=obqCadAtivo(bl,def)?t.tot:(mc>0?mc:(Number(i[def.k])||0));
  const inp=(l,f,w)=>`<input type="number" step="any" min="0" class="ci" style="width:${w}px" value="${obqV(l[f])}" onchange="obqCadSet('${bl.id}','${def.k}','${l.id}','${f}',this.value)" aria-label="${f}">`;
- const sel=(l,f,opts,w)=>`<select class="ci" style="width:${w}px" onchange="obqCadSet('${bl.id}','${def.k}','${l.id}','${f}',this.value)" aria-label="${f}">${opts.map(([v,t])=>`<option value="${esc(v)}"${String(l[f]||'')===String(v)?' selected':''}>${esc(t)}</option>`).join('')}</select>`;
+ /* o valor atual NÃO pode passar por ||'': o Não de verga/contraverga
+    é 0, e 0||'' vira '', nenhuma opção ficava selected e o navegador
+    mostrava a primeira (Sim), parecendo que o Não não pegava.
+    Verga/contraverga normaliza pra 1/0 (aceita 0/1, "0"/"1" e
+    true/false já salvos; vazio vale 0, igual ao derivado) e faces
+    vazia vale ext_int, igual ao cálculo das faces. */
+ const sel=(l,f,opts,w)=>{const bruto=l[f],
+   atual=['verga','contra'].includes(f)?(Number(bruto)?1:0)
+    :f==='faces'?(OBQ_FACES[bruto]?bruto:'ext_int')
+    :(bruto==null?'':bruto);
+  return `<select class="ci" style="width:${w}px" onchange="obqCadSet('${bl.id}','${def.k}','${l.id}','${f}',this.value)" aria-label="${f}">${opts.map(([v,t])=>`<option value="${esc(v)}"${String(atual)===String(v)?' selected':''}>${esc(t)}</option>`).join('')}</select>`};
  const D=bl.tp==='alv_est'?obqAlvDados(b,bl):null;
  const paredesOpts=[['','Sem parede']].concat((D?D.paredes:[]).map(x=>[x.id,x.nome||'Parede']));
  const cols=(def.tipo==='m'||def.tipo==='vol')?`<th class="num">Qtd.</th><th class="num">${esc(def.lc||'Comp. unit. (m)')}</th>`
@@ -1078,7 +1087,7 @@ function obqCadGrupo(b,bl,def){const g=obqCadG(bl,def.k),ls=g.linhas||[],t=obqCa
  const ck='cad:'+bl.id+':'+def.k;
  return `<details${obqOpen[ck]?' open':''}><summary onclick="obqOpen['${ck}']=!this.parentNode.open">${esc(obqCadTitulo(bl,def))} <span class="mu">${resumo}</span>${t.manual?' <span class="late">ajuste manual ativo</span>':ls.length?' <span class="pill">alimenta o cálculo</span>':''}</summary>
  <div class="tw"><table style="min-width:640px"><tr><th>Identificação</th>${cols}<th class="num">Subtotal</th><th></th></tr>${rows||'<tr><td colspan="8" class="mu">Nenhuma linha cadastrada ainda. Adicione uma linha por parede, viga ou trecho, igual ao memorial da planilha.</td></tr>'}<tr><td colspan="8">${totTxt} &nbsp; ${estado}</td></tr></table></div>
- <div class="tools"><button class="btn ghost" onclick="obqCadAdd('${bl.id}','${def.k}')">+ Adicionar linha</button>${bl.tp==='alv_est'&&def.tipo==='parede'?`<button class="btn ghost" onclick="obqReimportaParedes(this)">${ls.length>1?'Limpar e reimportar paredes da planilha (P01 a P12)':'Importar paredes da planilha (P01 a P12)'}</button>`:''}</div>${bl.tp==='alv_est'&&def.tipo==='parede'&&ls.length>1?'<p class="more" style="margin:6px 0 0">Paredes importadas da tua planilha: canaleta inclinada e “não conta” estão na coluna Canaleta, a P09 guarda as faces diretas dela (33,73 m² interna e 10,73 m² externa) e os vãos já vêm com verga e contraverga da seção de treliça H6. Edita ou exclui linha a linha quando quiser.</p>':''}</details>`}
+ <div class="tools"><button class="btn ghost" onclick="obqCadAdd('${bl.id}','${def.k}')">+ Adicionar linha</button></div></details>`}
 /* ---- telas ---- */
 function obqView(){
 if(!OW())return '<h1>Orçamento de obra</h1><p class="empty">Esta área é restrita à proprietária.</p>';
