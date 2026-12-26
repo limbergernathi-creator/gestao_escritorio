@@ -33,10 +33,13 @@ viga:{n:'Viga / baldrame',nota:'Planilha: concreto = comprimento x largura x alt
  out:[{k:'conc',l:'Concreto',u:'m³'},{k:'barras',l:'Barras de aço longitudinais',u:'un'},{k:'estribos',l:'Estribos',u:'un'},{k:'formas',l:'Tábuas de forma (laterais)',u:'un'},{k:'imp',l:'Impermeabilizante (baldes)',u:'un'},{k:'iarea',l:'Área a impermeabilizar',u:'m²',info:1}],
  calc:i=>{const b=i.larg/100,h=i.alt/100,area=i.comp*(b+2*h);
   return {conc:i.comp*b*h,barras:obqMg(obqD(i.comp*i.nbar,i.bar),i.maco),estribos:obqMg(obqD(i.comp*100,i.esp),i.maco),formas:obqMg(obqD(i.comp*h*2,(i.tabl/100)*i.tabc),i.mfor)/Math.max(1,i.reuso),imp:obqD(obqMg(area*i.rendkg,i.mimp),i.emb),iarea:area}}},
-estaca:{n:'Estacas broca',nota:'Planilha: escavação = nº x profundidade. Concreto = pi x (diâmetro/2)² x profundidade x nº, com perda de 10%. Barras = nº x barras x profundidade / 12 m, com margem de 5% (sem arranque). Estribos = nº x profundidade / espaçamento (15 cm), com 5%.',
+estaca:{n:'Estacas broca',nota:'Planilha: escavação = nº x profundidade. Quantidade, profundidade e diâmetro ficam no cadastro de dados, linha a linha: escavação e concreto somam linha a linha (diâmetros diferentes somam certo). Concreto = pi x (diâmetro/2)² x profundidade x nº, com perda de 10%. Barras = nº x barras x profundidade / 12 m, com margem de 5% (sem arranque). Estribos = nº x profundidade / espaçamento (15 cm), com 5%.',
  in:[obqN('qtd','Nº de estacas',0,'un'),obqN('dia','Diâmetro',25,'cm'),obqN('comp','Profundidade de cada estaca',3.5,'m'),obqN('mconc','Perda do concreto',10,'%'),obqH('Armadura'),obqN('nbar','Barras longitudinais por estaca',4,'un'),obqN('bar','Comprimento da barra comercial',12,'m'),obqN('esp','Espaçamento dos estribos',15,'cm'),obqN('maco','Margem do aço',5,'%')],
  out:[{k:'esc',l:'Escavação',u:'m'},{k:'conc',l:'Concreto com perda',u:'m³'},{k:'barras',l:'Barras de aço longitudinais',u:'un'},{k:'estribos',l:'Estribos',u:'un'}],
- calc:i=>({esc:i.qtd*i.comp,conc:obqMg(i.qtd*Math.PI*Math.pow(i.dia/200,2)*i.comp,i.mconc),barras:obqMg(obqD(i.qtd*i.nbar*i.comp,i.bar),i.maco),estribos:obqMg(i.qtd*obqD(i.comp*100,i.esp),i.maco)})},
+ calc:i=>{const ls=Array.isArray(i.estacas)&&i.estacas.length?i.estacas:null,
+  esc=ls?ls.reduce((a,l)=>a+l.qtd*l.comp,0):i.qtd*i.comp,
+  concBase=ls?ls.reduce((a,l)=>a+l.qtd*Math.PI*Math.pow((l.dia>0?l.dia:i.dia)/200,2)*l.comp,0):i.qtd*Math.PI*Math.pow(i.dia/200,2)*i.comp;
+  return {esc,conc:obqMg(concBase,i.mconc),barras:obqMg(obqD(esc*i.nbar,i.bar),i.maco),estribos:obqMg(obqD(esc*100,i.esp),i.maco)}}},
 radier:{n:'Radier',nota:'Planilha: concreto = área x espessura (10 cm). Aterro = área x 30 cm. Brita = área x 4 cm, com margem de 5%. Lona = área do radier em m². Malha = área / 6 m² por painel (2 x 3 m), sem sobreposição. Espelho = perímetro / 5,40 m, com 5%.',
  in:[obqN('area','Área do radier',0,'m²'),obqN('esp','Espessura do concreto',10,'cm'),obqN('per','Perímetro',0,'m'),obqN('aterro','Altura do aterro',30,'cm'),obqN('brita','Camada de brita',4,'cm'),obqN('mbrita','Margem da brita',5,'%'),obqN('malhaA','Área do painel de malha',6,'m²'),obqN('tabc','Comprimento da tábua do espelho',5.4,'m'),obqN('mesp','Margem do espelho',5,'%')],
  out:[{k:'conc',l:'Concreto',u:'m³'},{k:'aterro',l:'Aterro',u:'m³'},{k:'lona',l:'Lona preta',u:'m²'},{k:'malha',l:'Malha de aço (painéis)',u:'un'},{k:'brita',l:'Brita com margem',u:'m³'},{k:'espelho',l:'Tábuas de espelho',u:'un'}],
@@ -231,13 +234,24 @@ function obqEnsure(b){if(!Array.isArray(b.it)){const m=obqMk();b.gp=m.gp;b.bl=m.
  b.gp.forEach(g=>{const key='gp:'+g.id,html=b.nt[key];if(html==null)return;delete b.nt[key];
   if(!String(html).replace(/<[^>]*>/g,'').trim())return;
   b.nt[g.et]=(b.nt[g.et]||'')+'<p><b>'+esc(g.nome)+'</b></p>'+html});
- obqMigraMuro(b);obqMigraNovos(b)}
+ obqMigraEstacas(b);obqMigraMuro(b);obqMigraNovos(b)}
 /* muro de contenção: pedra grês e aço longitudinal são memoriais separados.
    Orçamento antigo tinha os dois juntos no memorial da pedra, com o nº de
    barras digitado: aqui nasce o memorial do aço com os mesmos dados (barras
    por vez derivado do nº antigo, pra quantidade não mudar), o item do aço
    muda de memorial e item existente sem cálculo é ligado em vez de duplicar.
    Se ela excluir o memorial do aço, ele não volta sozinho. */
+/* diâmetro das estacas no cadastro de dados: orçamento existente migra o
+   diâmetro atual pras linhas (ou cria a linha E01 com quantidade,
+   profundidade e diâmetro atuais), sem mudar resultado. Linha que já tem
+   diâmetro não é tocada; abrir de novo não duplica. */
+function obqMigraEstacas(b){if(!b.bl)return;
+ Object.values(b.bl).filter(k=>k.tp==='estaca').forEach(k=>{k.i=k.i||{};
+  const dia=Number(k.i.dia)>0?Number(k.i.dia):25,qtd=Number(k.i.qtd)||0,
+   comp=Number(k.i.comp)>0?Number(k.i.comp):3.5,g=obqCadG(k,'qtd',1);
+  g.linhas=g.linhas||[];
+  if(g.linhas.length)g.linhas.forEach(l=>{if(!(Number(l.dia)>0))l.dia=dia});
+  else if(qtd>0){g.linhas.push({id:uid(),nome:'E01',qtd,comp,dia,alt:'',vaos:'',area:''});g.manual=0}})}
 function obqMigraMuro(b){if(!b.bl||!Array.isArray(b.it))return;b.muroMig=b.muroMig||{};
  /* orçamento da primeira versão: a contenção só tinha baldrame e
     argamassa, e a pedra era item manual. Como as migrações do muro
@@ -356,7 +370,7 @@ function obqOpenEt(et){obqEt=et;obqGp='';render();window.scrollTo(0,0)}
 function obqOpenCalc(gid,bid){const b=obqCur(),g=b&&b.gp.find(x=>x.id===gid);if(!g)return;obqEt=g.et;obqGp='';
  const k=bid&&b.bl[bid];if(k){obqMemSub[g.et]=k.id;
   const ehCont=g.tid==='p12'||(obqSlug(g.nome)==='contencao'&&Object.values(b.bl).some(z=>z.gp===g.id&&z.tp==='pedra'));
-  obqMemSel[g.et]=ehCont?(k.tp==='viga'?'Baldrame':'Muro'):obqMemPills(k)[0]}
+  obqMemSel[g.et]=ehCont?(k.tp==='viga'?'Baldrame':'Muro'):g.id}
  render();window.scrollTo(0,0)}
 /* perda do item manual não aparece na lista: edita no clique duplo na
    quantidade, que já é exibida com a perda aplicada. */
@@ -491,7 +505,7 @@ function obqPadTab(){const p=obqPad();
  return `<p class="more" style="margin-bottom:12px">Aqui tu configura as etapas, subetapas e itens que nascem em todo orçamento novo. <b>Orçamento que já existe não muda</b>: ele só recebe o padrão novo quando tu clicar em “Restaurar itens padrão” na linha da etapa, e aí só entram os itens que faltam, sem apagar nem renomear o que já está lá. Item com ⚙ tem a quantidade calculada no memorial da etapa. Para reordenar item, segura no ⠿ da linha e arrasta. A categoria nasce automática pelo nome do material; trocar na lista fixa a escolha no padrão.</p>
  ${corpo||'<p class="empty">Nenhuma etapa padrão. Adicione a primeira abaixo.</p>'}
  <div class="tools" style="margin-top:14px;flex-wrap:wrap"><input class="add" style="max-width:420px" placeholder="+ Adicionar etapa padrão (Enter)" onkeydown="if(event.key==='Enter'){obqPadAddEt(this.value)}"><button class="btn ghost" onclick="obqPadReset(this)">Voltar ao padrão original</button></div>`}
-function obqBIn(bid,k,v){const b=obqCur(),bl=b&&b.bl[bid],d=bl&&OBQ_BT[bl.tp];if(!d)return;const f=d.in.find(x=>x.k===k);bl.i=bl.i||{};bl.i[k]=f&&f.s?v:obqPNum(v);const def=obqCadDefs(bl).find(x=>x.k===k||x.k2===k);if(def&&(obqCadG(bl,def.k).linhas||[]).length)obqCadG(bl,def.k,1).manual=1;save();render()}
+function obqBIn(bid,k,v){const b=obqCur(),bl=b&&b.bl[bid],d=bl&&OBQ_BT[bl.tp];if(!d)return;const f=d.in.find(x=>x.k===k);bl.i=bl.i||{};bl.i[k]=f&&f.s?v:obqPNum(v);const def=obqCadDefs(bl).find(x=>x.k===k||x.k2===k||x.k3===k);if(def&&(obqCadG(bl,def.k).linhas||[]).length)obqCadG(bl,def.k,1).manual=1;save();render()}
 function obqBSet(bid,v){const b=obqCur();if(b&&b.bl[bid]){b.bl[bid].nome=v;save()}}
 function obqDelB(bid,btn){const b=obqCur();if(!b||!sure(btn,'obqb'+bid,'Excluir cálculo'))return;delete b.bl[bid];save();render()}
 function obqLink(bid,k){const b=obqCur(),bl=b&&b.bl[bid],d=bl&&OBQ_BT[bl.tp],o=d&&d.out.find(x=>x.k===k);if(!o)return;b.it.push({id:uid(),tid:'',gp:bl.gp,desc:o.l,und:o.u,qtd:'',fonte:'',bk:bid,out:k,preco:'',forn:'',obs:'',perda:0});save();render()}
@@ -503,7 +517,7 @@ function obqNtClick(ev,et){const li=ev.target;if(li&&li.matches&&li.matches('ul.
    manual=1: vale o valor digitado no cálculo, com aviso da diferença. ---- */
 const OBQ_CAD={
 viga:[{k:'comp',t:'Vigas / baldrames (comprimentos)',tipo:'m',ex:'VB01',u:'m'}],
-estaca:[{k:'qtd',k2:'comp',t:'Estacas (quantidade e profundidade)',tipo:'estaca',ex:'E01',u:'un'}],
+estaca:[{k:'qtd',k2:'comp',k3:'dia',t:'Estacas (quantidade, profundidade e diâmetro)',tipo:'estaca',ex:'E01',u:'un'}],
 radier:[{k:'area',t:'Áreas do radier',tipo:'m2',ex:'L01',u:'m²'},{k:'per',t:'Perímetro (espelho do radier)',tipo:'m',ex:'Trecho 1',u:'m'}],
 argamassa:[{k:'area',t:'Áreas de assentamento',tipo:'m2',ex:'Trecho 1',u:'m²'}],
 reboco:[{k:'aint',t:'Paredes / teto internos',tipo:'m2',ex:'P01 interna',u:'m²'},{k:'aext',t:'Paredes externas',tipo:'m2',ex:'P01 externa',u:'m²'}],
@@ -548,17 +562,25 @@ function obqCadTot(bl,def){const g=obqCadG(bl,def.k),ls=g.linhas||[];
  const tot=ls.reduce((s,l)=>s+obqCadSub(def,l),0);
  let tot2=0;
  if(def.tipo==='parede')tot2=ls.reduce((s,l)=>s+obqCadQ(l)*obqPNum(l.vaos),0);
- if(def.tipo==='estaca'){const q=ls.reduce((s,l)=>s+obqCadQ(l),0);return {tot:q,tot2:q>0?tot/q:0,metros:tot,n:ls.length,manual:!!g.manual}}
+ if(def.tipo==='estaca'){const q=ls.reduce((s,l)=>s+obqCadQ(l),0),
+  conc=ls.reduce((s,l)=>s+obqCadQ(l)*Math.PI*Math.pow(obqPNum(l.dia)/200,2)*obqPNum(l.comp),0),
+  dias=[...new Set(ls.map(l=>obqPNum(l.dia)).filter(x=>x>0))];
+  return {tot:q,tot2:q>0?tot/q:0,tot3:tot>0&&conc>0?Math.sqrt(conc/(Math.PI*tot))*200:(dias[0]||0),metros:tot,conc,dias,n:ls.length,manual:!!g.manual}}
  return {tot,tot2,n:ls.length,manual:!!g.manual}}
 const obqCadAtivo=(bl,def)=>{const t=obqCadTot(bl,def);return t.n>0&&t.tot>0&&!t.manual};
 function obqCadEff(bl,i){obqCadDefs(bl).forEach(def=>{if(!obqCadAtivo(bl,def))return;const t=obqCadTot(bl,def);
- i[def.k]=t.tot;if(def.k2)i[def.k2]=t.tot2;
+ i[def.k]=t.tot;if(def.k2)i[def.k2]=t.tot2;if(def.k3&&t.tot3)i[def.k3]=t.tot3;
+ if(def.tipo==='estaca')i.estacas=(obqCadG(bl,def.k).linhas||[]).map(l=>({qtd:obqCadQ(l),comp:obqPNum(l.comp),dia:obqPNum(l.dia)}));
  if(bl.tp==='graute'&&def.k==='compf')i.furos=0;
  if(bl.tp==='graute'&&def.k==='compb')i.nb=0});return i}
-const obqCadLinha=(nome,x)=>Object.assign({id:uid(),nome:nome||'',qtd:1,comp:'',alt:'',vaos:'',area:''},x||{});
+const obqCadLinha=(nome,x)=>Object.assign({id:uid(),nome:nome||'',qtd:1,comp:'',alt:'',vaos:'',area:'',dia:''},x||{});
 function obqCadAdd(bid,k){const b=obqCur(),bl=b&&b.bl[bid],def=bl&&obqCadDefs(bl).find(d=>d.k===k);if(!def)return;
  const g=obqCadG(bl,k,1),n=g.linhas.length+1;
- g.linhas.push(obqCadLinha(def.ex.replace(/\d+$/,String(n).padStart(2,'0'))));g.manual=0;save();render()}
+ const nova=obqCadLinha(def.ex.replace(/\d+$/,String(n).padStart(2,'0')));
+ if(def.tipo==='estaca'){const ult=g.linhas[g.linhas.length-1];
+  nova.comp=ult&&Number(ult.comp)>0?Number(ult.comp):(Number(bl.i&&bl.i.comp)>0?Number(bl.i.comp):3.5);
+  nova.dia=ult&&Number(ult.dia)>0?Number(ult.dia):(Number(bl.i&&bl.i.dia)>0?Number(bl.i.dia):25)}
+ g.linhas.push(nova);g.manual=0;save();render()}
 function obqCadSet(bid,k,lid,f,v){const b=obqCur(),bl=b&&b.bl[bid],g=bl&&obqCadG(bl,k),l=g&&(g.linhas||[]).find(x=>x.id===lid);if(!l)return;
  l[f]=f==='nome'?v:(v===''?'':obqPNum(v));save();render()}
 function obqCadDel(bid,k,lid){const b=obqCur(),bl=b&&b.bl[bid],g=bl&&obqCadG(bl,k);if(!g)return;
@@ -575,14 +597,16 @@ function obqCadGrupo(b,bl,def){const g=obqCadG(bl,def.k),ls=g.linhas||[],t=obqCa
  const i=obqInp(d,bl.i),mc=def.k==='comp'?obqMuroCompCad(b,bl):0,usado=obqCadAtivo(bl,def)?t.tot:(mc>0?mc:(Number(i[def.k])||0));
  const inp=(l,f,w)=>`<input type="number" step="any" min="0" class="ci" style="width:${w}px" value="${obqV(l[f])}" onchange="obqCadSet('${bl.id}','${def.k}','${l.id}','${f}',this.value)" aria-label="${f}">`;
  const cols=def.tipo==='m'?`<th class="num">Qtd.</th><th class="num">${esc(def.lc||'Comp. unit. (m)')}</th>`
-  :def.tipo==='estaca'?'<th class="num">Qtd. de estacas</th><th class="num">Profundidade (m)</th>'
+  :def.tipo==='estaca'?'<th class="num">Qtd. de estacas</th><th class="num">Profundidade (m)</th><th class="num">Diâmetro (cm)</th>'
   :'<th class="num">Qtd.</th><th class="num">Comprimento (m)</th><th class="num">Altura / largura (m)</th><th class="num">Área direta (m², opcional)</th><th class="num">Vãos (m²)</th>';
- const cells=l=>def.tipo==='m'||def.tipo==='estaca'
+ const cells=l=>def.tipo==='estaca'
+  ?`<td class="num">${inp(l,'qtd',64)}</td><td class="num">${inp(l,'comp',96)}</td><td class="num">${inp(l,'dia',96)}</td>`
+  :def.tipo==='m'
   ?`<td class="num">${inp(l,'qtd',64)}</td><td class="num">${inp(l,'comp',96)}</td>`
   :`<td class="num">${inp(l,'qtd',64)}</td><td class="num">${inp(l,'comp',96)}</td><td class="num">${inp(l,'alt',96)}</td><td class="num">${inp(l,'area',110)}</td><td class="num">${inp(l,'vaos',84)}</td>`;
  const rows=ls.map(l=>`<tr><td><input class="ci" style="width:100%;min-width:150px" value="${esc(l.nome)}" onchange="obqCadSet('${bl.id}','${def.k}','${l.id}','nome',this.value)" aria-label="Nome da linha"></td>${cells(l)}<td class="num"><b>${obqF(obqCadSub(def,l))} ${def.tipo==='estaca'?'m':esc(def.u)}</b></td><td style="white-space:nowrap"><button class="x" title="Subir linha" onclick="obqCadMove('${bl.id}','${def.k}','${l.id}',-1)">↑</button><button class="x" title="Descer linha" onclick="obqCadMove('${bl.id}','${def.k}','${l.id}',1)">↓</button><button class="x" title="Duplicar linha" onclick="obqCadDup('${bl.id}','${def.k}','${l.id}')">⧉</button><button class="x" title="Excluir linha" onclick="obqCadDel('${bl.id}','${def.k}','${l.id}')">×</button></td></tr>`).join('');
  const totTxt=def.tipo==='estaca'
-  ?`Total: <b>${obqF(t.tot)} estacas</b>, profundidade média <b>${obqF(t.tot2)} m</b> (${obqF(t.metros)} m de escavação)`
+  ?`Total: <b>${obqF(t.tot)} estacas</b>, profundidade média <b>${obqF(t.tot2)} m</b>${t.dias&&t.dias.length===1?', diâmetro <b>'+obqF(t.dias[0])+' cm</b>':t.dias&&t.dias.length>1?', diâmetros <b>'+t.dias.map(obqF).join(' / ')+' cm</b>':''} (${obqF(t.metros)} m de escavação, ${obqF(t.conc)} m³ de concreto sem perda)`
   :def.tipo==='parede'
   ?`Total: <b>${obqF(t.tot)} m² brutos</b> e <b>${obqF(t.tot2)} m² de vãos</b> (líquida ${obqF(Math.max(0,t.tot-t.tot2))} m²)`
   :`Total do grupo: <b>${obqF(t.tot)} ${esc(def.u)}</b>`;
@@ -625,25 +649,34 @@ const rows=gs.map(g=>{const G=C.gps.find(x=>x.id===g.id);
  return `<tr class="eh"><td><b>${C.cod[g.id]}</b></td><td colspan="5"><input class="ci" style="font-weight:700;min-width:220px" value="${esc(g.nome)}" onchange="obqRenGp('${g.id}',this.value)" aria-label="Nome da subetapa"></td><td class="num"><b id="gs_${g.id}"${G.tot<0?' class="neg"':''}>${G.tot?brl(G.tot):''}</b></td><td></td><td></td><td><button class="x" title="Excluir subetapa e itens" onclick="obqDelGp('${g.id}',this)">×</button></td></tr>`+C.items.filter(x=>x.gp===g.id).map(x=>{const it=x.it;
  return `<tr data-obq-item="${it.id}" data-obq-kind="it" data-obq-gid="${g.id}"><td class="mu" style="white-space:nowrap">${obqGrip('it',it.id)}${C.cod[it.id]}</td><td><input class="ci" style="width:100%;min-width:210px" value="${esc(it.desc)}" onchange="obqIt('${it.id}','desc',this.value)" aria-label="Descrição"></td><td><input class="ci" style="width:60px" value="${esc(it.und)}" onchange="obqIt('${it.id}','und',this.value)" aria-label="Unidade"></td><td class="num" style="white-space:nowrap"><input id="qi_${it.id}" type="number" step="any" min="0" class="ci" style="width:84px" value="${obqV(x.calc?it.qtd:(it.qtd===''||it.qtd==null?'':x.qc))}" placeholder="${x.calc?obqF(x.cq*(1+(Number(it.perda)||0)/100)):''}"${x.calc?'':` title="Quantidade já com a perda aplicada. Clique duplo para editar a perda (%) deste item." ondblclick="obqPerdaManual('${it.id}')"`} onchange="obqItQtd('${it.id}',this.value)" aria-label="Quantidade">${x.calc?` <button class="x" title="Quantidade calculada: abrir os cálculos da etapa (a margem fica lá, junto dos dados)" onclick="obqOpenCalc('${g.id}','${it.bk}')">⚙</button><button class="x" id="qr_${it.id}" style="display:${x.over?'':'none'}" title="Voltar ao valor calculado" onclick="obqIt('${it.id}','qtd','');render()">↺</button>${x.over?`<br><small class="late">manual · calculado: ${obqF(x.cq*(1+(Number(it.perda)||0)/100))}</small>`:''}`:''}</td><td class="num"><input type="number" step="any" min="0" class="ci" style="width:100px" value="${obqV(it.preco)}" placeholder="${x.fromCat&&x.pu>0?x.pu.toFixed(2).replace('.',','):'0,00'}" title="${x.fromCat?'Preço do cadastro do fornecedor (digite para sobrescrever)':''}" onchange="obqIt('${it.id}','preco',this.value)" aria-label="Preço unitário"></td><td><select class="ci" style="min-width:150px" onchange="obqIt('${it.id}','forn',this.value)" aria-label="Fornecedor"><option value="">${x.auto?'Auto · '+esc(obqFn(x.sup,b)):'— (automático)'}</option>${fo.map(f=>`<option value="${f.id}"${f.id===it.forn?' selected':''}>${esc(f.nome)}</option>`).join('')}${it.forn&&!fo.some(f=>f.id===it.forn)?`<option value="${it.forn}" selected>Fornecedor removido</option>`:''}</select></td><td class="num"><b id="qt_${it.id}"${x.uso<0?' class="neg"':''}>${x.qc>0&&x.pu?brl(x.uso):'—'}</b></td><td><input class="ci" style="width:100%;min-width:140px" value="${esc(it.obs||'')}" onchange="obqIt('${it.id}','obs',this.value)" aria-label="Observações"></td><td><select class="ci" style="width:170px" onchange="obqSetCatSel('${it.id}',this)" aria-label="Categoria" title="Categoria do material: vale em todas as etapas deste orçamento.">${obqCatOpts(obqCatList(b),obqCatOf(b,it.desc))}</select></td><td><button class="x" title="Excluir item" onclick="obqDelIt('${it.id}')" aria-label="Excluir item">×</button></td></tr>`}).join('')+`<tr><td></td><td colspan="9"><input class="add" placeholder="+ Adicionar item em ${esc(g.nome)} (Enter)" onkeydown="if(event.key==='Enter'){obqAddIt('${g.id}',this.value)}"></td></tr>`}).join('');
 return `<div class="cks obq-clean" style="max-width:none"><div class="cks-h obq-et-h"><button class="chvb" onclick="obqCol['${eid}']=!obqCol['${eid}'];render()" aria-label="Abrir ou fechar"><span class="chv${open?' o':''}">›</span></button><span class="mu">${ei+1} ·</span><input class="ci" style="font-weight:700;min-width:240px" value="${esc(en)}" onchange="obqRenEt('${eid}',this.value)" aria-label="Nome da etapa"><b id="es_${eid}"${E.uso<0?' class="neg"':''}>${E.uso?brl(E.uso):''}</b><button class="btn ghost" onclick="obqOpenEt('${eid}')">${hasB?'Abrir cálculos →':'Abrir página →'}</button><span style="margin-left:auto"></span>${temPad?`<button class="btn ghost" onclick="obqRestoreEt('${eid}')">Restaurar itens padrão</button>`:''}<button class="x" title="Excluir etapa (sem subetapas)" onclick="obqDelEt('${eid}',this)">×</button></div>${open?`<div class="tw"><table class="pt" style="min-width:1210px">${th}${rows||'<tr><td colspan="10" class="mu">Nenhuma subetapa nesta etapa.</td></tr>'}</table></div><input class="add" placeholder="+ Adicionar subetapa em ${esc(en)} (Enter)" onkeydown="if(event.key==='Enter'){obqAddGp('${eid}',this.value)}">`:''}</div>`}).join('')+`<div class="tools" style="margin-top:14px"><input class="add" style="max-width:420px" placeholder="+ Adicionar etapa (Enter)" onkeydown="if(event.key==='Enter'){obqAddEt(this.value)}"></div>`}
-/* pílulas dos memoriais por item/material: cada memorial aparece nas
-   pílulas dos itens que ele calcula (a viga aparece em Concreto, Aço,
-   Formas e Impermeabilizante), mais a pílula Cadastro de dados com os
-   grupos da etapa inteira num lugar só. Mesmos dados, sem duplicar. */
+/* pílulas dos memoriais por tipo/subetapa, mais a pílula Cadastro de
+   dados com os grupos da etapa inteira num lugar só. Mesmos dados,
+   sem duplicar memorial. */
 const OBQ_PILL_OUT={conc:'Concreto',barras:'Aço',estribos:'Aço',malha:'Aço',amarr:'Aço',
  formas:'Formas',espelho:'Formas',escoras:'Formas',imp:'Impermeabilizante',pedras:'Pedra grês',
  bloco:'Bloco',canaleta:'Bloco',tH6:'Treliça',tH8:'Treliça',telha:'Telha',cumeeira:'Telha',
  ripas:'Madeira',caibros:'Madeira',calha:'Calha',un:'Pintura',qtd:'Piso e revestimentos',
- esc:'Escavação',aterro:'Aterro',brita:'Brita',lona:'Lona',massa:'Massa finaliza'};
+ esc:'Escavação',aterro:'Aterro',brita:'Brita',lona:'Lona',massa:'Massa finaliza',
+ area:'Pedra grês',apedra:'Pedra grês',pedrasSem:'Pedra grês',
+ fiadas:'Aço',qbarras:'Aço',totalm:'Aço',barrasSem:'Aço',kg:'Impermeabilizante'};
+/* pílula de item antiga de cada resultado, só pra traduzir seleção
+   salva de versão anterior pra subetapa correspondente */
+function obqOutPill(k,o){const d=OBQ_BT[k.tp];if(!d)return'';
+ if(k.tp==='graute')return o.k==='barras'?'Aço':'Graute';
+ if(k.tp==='argamassa')return 'Argamassa';
+ if(k.tp==='reboco')return o.k==='massa'?'Massa finaliza':'Reboco';
+ if(k.tp==='alv_est'&&(o.k==='cim'||o.k==='amedia'))return 'Argamassa';
+ if(k.tp==='imp_muro')return 'Impermeabilizante';
+ return OBQ_PILL_OUT[o.k]||d.n}
 function obqMemPills(k){const d=OBQ_BT[k.tp];if(!d)return[];const r=[];
- const add=n=>{if(n&&!r.includes(n))r.push(n)};
- d.out.forEach(o=>{if(o.info)return;
-  if(k.tp==='graute')add(o.k==='barras'?'Aço':'Graute');
-  else if(k.tp==='argamassa')add('Argamassa');
-  else if(k.tp==='reboco')add(o.k==='massa'?'Massa finaliza':'Reboco');
-  else if(k.tp==='alv_est'&&(o.k==='cim'||o.k==='amedia'))add('Argamassa');
-  else if(k.tp==='imp_muro')add('Impermeabilizante');
-  else add(OBQ_PILL_OUT[o.k]||d.n)});
+ d.out.forEach(o=>{if(o.info)return;const n=obqOutPill(k,o);if(n&&!r.includes(n))r.push(n)});
  return r}
+/* pílulas superiores por tipo/subetapa da etapa (estacas, vigas
+   baldrame, radier, alvenaria, graute...), cada uma abrindo o memorial
+   completo daquele tipo, com todos os itens dele. Contenção segue por
+   parte da obra: Baldrame e Muro. Cadastro de dados e Anotações são
+   pílulas próprias. obqOutPill/obqMemPills ficam só pra traduzir uma
+   seleção antiga por item (Escavação, Concreto...) pra subetapa certa. */
 function obqEtPage(b,C){const eid=obqEt,ei=obqEts(b).findIndex(x=>x.id===eid),en=(obqEts(b)[ei]||{nome:'Etapa'}).nome,E=C.ets.find(x=>x.id===eid)||{tot:0};
 /* página só da etapa: com cálculo, abrir cálculos (memoriais, cadastro e
    anotações da etapa); sem cálculo, a página é só as anotações da etapa.
@@ -655,28 +688,35 @@ const blks=[];gs.forEach(g=>Object.values(b.bl).filter(k=>k.gp===g.id).forEach(k
 const curto=n=>String(n||'').replace(/\s*\([^)]*\)\s*/g,' ').trim();
 const contGps=gs.filter(g=>g.tid==='p12'||(obqSlug(g.nome)==='contencao'&&blks.some(x=>x.g.id===g.id&&x.k.tp==='pedra')));
 const naCont=x=>contGps.some(g=>g.id===x.g.id);
-const itemPills=[];blks.filter(x=>!naCont(x)).forEach(x=>obqMemPills(x.k).forEach(n=>{if(!itemPills.includes(n))itemPills.push(n)}));
 const cadBlks=blks.filter(x=>obqCadDefs(x.k).length);
-/* contenção é por parte da obra, não por item: Baldrame (o memorial do
-   baldrame) e Muro (pedra, aço longitudinal, impermeabilização e
-   argamassa de assentamento). Nas outras subetapas a própria subetapa já
-   é a parte (estacas, radier, alvenaria...), então ficam as pílulas por
-   item que ela aprovou, que ajudam a achar o material na etapa inteira. */
+/* contenção é por parte da obra: Baldrame (o memorial do baldrame) e
+   Muro (pedra, aço longitudinal, impermeabilização e argamassa de
+   assentamento). Nas outras etapas, uma pílula por subetapa com
+   memorial (estacas broca, vigas baldrame, radier, alvenaria, graute,
+   reboco...), na ordem das subetapas, abrindo o memorial completo
+   daquele tipo. Subetapa sem memorial não vira pílula. */
 const parteDe=x=>x.k.tp==='viga'?'Baldrame':'Muro';
-const memPills=['Baldrame','Muro'].filter(n=>blks.some(x=>naCont(x)&&parteDe(x)===n)).concat(itemPills);
-const pillsList=(cadBlks.length?['Cadastro de dados']:[]).concat(memPills).concat(['Anotações']);
+const memPills=['Baldrame','Muro'].filter(n=>blks.some(x=>naCont(x)&&parteDe(x)===n)).map(n=>({key:n,label:n}))
+ .concat(gs.filter(g=>!contGps.some(c=>c.id===g.id)&&blks.some(x=>x.g.id===g.id)).map(g=>({key:g.id,label:curto(g.nome)})));
+const pillsList=(cadBlks.length?[{key:'Cadastro de dados',label:'Cadastro de dados'}]:[]).concat(memPills).concat([{key:'Anotações',label:'Anotações'}]);
 let pill=obqMemSel[selKey];
-if(!pillsList.includes(pill)){const antigo=blks.find(x=>x.k.id===pill)||blks.find(x=>obqMemPills(x.k).includes(pill));
- const doAntigo=antigo?(naCont(antigo)?parteDe(antigo):obqMemPills(antigo.k)[0]):null;
- pill=doAntigo&&memPills.includes(doAntigo)?doAntigo:(memPills[0]||'Anotações')}
-const pills=pillsList.length>1?`<div class="ckp-pills obq-mem-pills">${pillsList.map(n=>`<button class="${n===pill?'on':''}" onclick="obqMemSel['${selKey}']='${n}';render()">${esc(n)}${n==='Anotações'&&temNota?' •':''}</button>`).join('')}</div>`:'';
-const doItem=pill==='Cadastro de dados'?[]:(pill==='Baldrame'||pill==='Muro')?blks.filter(x=>naCont(x)&&parteDe(x)===pill):blks.filter(x=>!naCont(x)&&obqMemPills(x.k).includes(pill));
+if(!pillsList.some(x=>x.key===pill)){const antigo=blks.find(x=>x.k.id===pill)||blks.find(x=>x.g.nome===pill||curto(x.g.nome)===pill)||blks.find(x=>obqMemPills(x.k).includes(pill));
+ pill=antigo?(naCont(antigo)?parteDe(antigo):antigo.g.id):(memPills.length?memPills[0].key:'Anotações')}
+const pills=pillsList.length>1?`<div class="ckp-pills obq-mem-pills">${pillsList.map(x=>`<button class="${x.key===pill?'on':''}" onclick="obqMemSel['${selKey}']='${x.key}';render()">${esc(x.label)}${x.key==='Anotações'&&temNota?' •':''}</button>`).join('')}</div>`:'';
+const doItem=(pill==='Cadastro de dados'||pill==='Anotações')?[]:(pill==='Baldrame'||pill==='Muro')?blks.filter(x=>naCont(x)&&parteDe(x)===pill):blks.filter(x=>x.g.id===pill);
 const sel=doItem.find(x=>x.k.id===obqMemSub[selKey])||doItem[0];
 const subPills=doItem.length>1?`<div class="ckp-pills obq-mem-pills obq-mem-sub">${doItem.map(x=>`<button class="${sel&&x.k.id===sel.k.id?'on':''}" title="${esc(x.k.nome)} · ${esc(x.g.nome)}" onclick="obqMemSub['${selKey}']='${x.k.id}';render()">${esc(curto(x.k.nome))}</button>`).join('')}</div>`:'';
 const cadView=`<div class="tcard obq-mem-card"><div class="tctop" style="margin:0 0 4px"><h3 style="margin:0;font-size:16px">Cadastro de dados da etapa</h3></div><p class="more" style="margin:0 0 6px">Todos os grupos de medidas da etapa num lugar só, linha a linha igual aos memoriais da planilha. O total de cada grupo alimenta o cálculo correspondente, sem digitar a metragem duas vezes. Campo em destaque creme dentro do memorial é número que veio daqui.</p><div class="obq-cad obq-clean">${cadBlks.map(x=>`<h4 style="margin-top:16px">${esc(x.k.nome)} <span class="mu" style="text-transform:none;letter-spacing:0">· ${esc(x.g.nome)}</span></h4>${obqCadDefs(x.k).map(def=>obqCadGrupo(b,x.k,def)).join('')}`).join('')}</div></div>`;
 const blk=({k,g})=>{const d=OBQ_BT[k.tp];if(!d)return '';
  const eff=obqCadEff(k,obqInp(d,k.i));
- const inp=d.in.map(f=>{if(f.h)return `<div class="obq-fh">${esc(f.h)}</div>`;const def=obqCadDefs(k).find(x=>x.k===f.k||x.k2===f.k),t=def?obqCadTot(k,def):null,ativo=def&&obqCadAtivo(k,def),muroCad=f.k==='comp'?obqMuroCompCad(b,k):0,v=ativo?eff[f.k]:(muroCad>0?muroCad:(k.i&&k.i[f.k]!=null?k.i[f.k]:f.d)),h=`obqBIn('${k.id}','${f.k}',this.value)`,badge=def&&t.n>0?(ativo?` <button type="button" class="pill" style="border:0;cursor:pointer;font:inherit" title="Abrir a pílula Cadastro de dados" onclick="obqMemSel['${selKey}']='Cadastro de dados';render()">do cadastro: ${obqF(f.k===def.k?t.tot:t.tot2)}</button>`:` <span class="late">manual, cadastro: ${obqF(f.k===def.k?t.tot:t.tot2)}</span> <button class="lnk" onclick="obqCadManual('${k.id}','${def.k}',0)">usar cadastro</button>`):(muroCad>0?` <button type="button" class="pill" style="border:0;cursor:pointer;font:inherit" title="Abrir a pílula Cadastro de dados" onclick="obqMemSel['${selKey}']='Cadastro de dados';render()">do cadastro do muro: ${obqF(muroCad)}</button>`:'');return `<div${ativo||muroCad>0?' class="obq-from-cad"':''}><label>${esc(f.l)}${f.u?' ('+esc(f.u)+')':''}${badge}</label>${f.t==='sel'?`<select onchange="${h}">${f.o.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input type="number" step="any" min="0" value="${obqV(v)}" onchange="${h}">`}</div>`}).join('');
+ /* memorial completo do tipo, com todos os itens dele. Só o diâmetro
+    das estacas não aparece aqui: ele fica no cadastro de dados. */
+ const campoVis=f=>!(k.tp==='estaca'&&f.k==='dia');
+ const inp=(()=>{let pendH='',out='';
+  d.in.forEach(f=>{if(f.h){pendH=`<div class="obq-fh">${esc(f.h)}</div>`;return}
+   if(!campoVis(f))return;out+=pendH;pendH='';
+   out+=(()=>{const def=obqCadDefs(k).find(x=>x.k===f.k||x.k2===f.k||x.k3===f.k),t=def?obqCadTot(k,def):null,ativo=def&&obqCadAtivo(k,def),muroCad=f.k==='comp'?obqMuroCompCad(b,k):0,v=ativo?eff[f.k]:(muroCad>0?muroCad:(k.i&&k.i[f.k]!=null?k.i[f.k]:f.d)),h=`obqBIn('${k.id}','${f.k}',this.value)`,badge=def&&t.n>0?(ativo?` <button type="button" class="pill" style="border:0;cursor:pointer;font:inherit" title="Abrir a pílula Cadastro de dados" onclick="obqMemSel['${selKey}']='Cadastro de dados';render()">do cadastro: ${obqF(f.k===def.k?t.tot:f.k===def.k2?t.tot2:t.tot3)}</button>`:` <span class="late">manual, cadastro: ${obqF(f.k===def.k?t.tot:f.k===def.k2?t.tot2:t.tot3)}</span> <button class="lnk" onclick="obqCadManual('${k.id}','${def.k}',0)">usar cadastro</button>`):(muroCad>0?` <button type="button" class="pill" style="border:0;cursor:pointer;font:inherit" title="Abrir a pílula Cadastro de dados" onclick="obqMemSel['${selKey}']='Cadastro de dados';render()">do cadastro do muro: ${obqF(muroCad)}</button>`:'');return `<div${ativo||muroCad>0?' class="obq-from-cad"':''}><label>${esc(f.l)}${f.u?' ('+esc(f.u)+')':''}${badge}</label>${f.t==='sel'?`<select onchange="${h}">${f.o.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input type="number" step="any" min="0" value="${obqV(v)}" onchange="${h}">`}</div>`})()});
+  return out})();
  const resCalc=d.out.filter(o=>(Number((C.R[k.id]||{})[o.k])>0&&(!o.dep||Number((C.R[k.id]||{})[o.dep])>0))||b.it.some(x=>x.bk===k.id&&x.out===o.k&&Number(x.perda)>0));
  const res=resCalc.length?resCalc.map(o=>{const its=b.it.filter(x=>x.bk===k.id&&x.out===o.k);
   const dest=its.length?its.map(it=>{const x=C.items.find(z=>z.it.id===it.id);
@@ -686,7 +726,9 @@ const blk=({k,g})=>{const d=OBQ_BT[k.tp];if(!d)return '';
  const perdaF=resCalc.flatMap(o=>b.it.filter(x=>x.bk===k.id&&x.out===o.k&&!obqPerdaDuplicada(b,x)).map(it=>{const x=C.items.find(z=>z.it.id===it.id);
   return `<div><label>Perda (%) · ${esc(it.desc)}</label><input type="number" step="any" min="0" value="${obqV(it.perda)}" placeholder="0,00" onchange="obqIt('${it.id}','perda',this.value)" aria-label="Perda de ${esc(it.desc)}">${x&&x.qc>0?`<small class="mu" style="margin-top:4px">vai pra lista: <b>${obqF(x.qc)} ${esc(it.und)}</b></small>`:''}</div>`})).join('');
  const nk='nota:'+k.id;
- return `<div class="tcard obq-mem-card"><div class="tctop" style="justify-content:space-between;margin:0 0 4px;flex-wrap:nowrap"><input class="ti" style="flex:1;font-weight:600;font-size:16px" value="${esc(k.nome)}" onchange="obqBSet('${k.id}',this.value)" aria-label="Nome do cálculo"><span class="mu" style="white-space:nowrap">${esc(d.n)}</span><button class="x" title="Excluir cálculo" onclick="obqDelB('${k.id}',this)">×</button></div><div class="mu" style="font-size:12.5px;margin-bottom:14px">${C.cod[g.id]} · ${esc(g.nome)}</div><div class="obq-res"><div class="obq-res-t">Resultado</div><div class="obq-res-grid">${res}</div></div><div class="ofg obq-fields">${inp}${perdaF}</div><details class="obq-nota"${obqOpen[nk]?' open':''}><summary onclick="obqOpen['${nk}']=!this.parentNode.open">Como é calculado</summary><p class="more" style="margin:8px 0 0">${esc(d.nota)}</p></details></div>`};
+ const cadNota=k.tp==='estaca'?`<p class="more" style="margin:0 0 10px">O diâmetro das estacas fica na <button type="button" class="lnk" style="margin:0" onclick="obqMemSel['${selKey}']='Cadastro de dados';render()">pílula Cadastro de dados</button>, linha a linha com quantidade e profundidade.</p>`:'';
+ const semCampos='';
+ return `<div class="tcard obq-mem-card"><div class="tctop" style="justify-content:space-between;margin:0 0 4px;flex-wrap:nowrap"><input class="ti" style="flex:1;font-weight:600;font-size:16px" value="${esc(k.nome)}" onchange="obqBSet('${k.id}',this.value)" aria-label="Nome do cálculo"><span class="mu" style="white-space:nowrap">${esc(d.n)}</span><button class="x" title="Excluir cálculo" onclick="obqDelB('${k.id}',this)">×</button></div><div class="mu" style="font-size:12.5px;margin-bottom:14px">${C.cod[g.id]} · ${esc(g.nome)}</div><div class="obq-res"><div class="obq-res-t">Resultado</div><div class="obq-res-grid">${res}</div></div>${cadNota}<div class="ofg obq-fields">${inp}${perdaF}</div>${semCampos}<details class="obq-nota"${obqOpen[nk]?' open':''}><summary onclick="obqOpen['${nk}']=!this.parentNode.open">Como é calculado</summary><p class="more" style="margin:8px 0 0">${esc(d.nota)}</p></details></div>`};
 const anotView=`<div class="tcard obq-mem-card"><div class="tctop" style="margin:0 0 4px"><h3 style="margin:0;font-size:16px">Anotações da etapa</h3></div><p class="more" style="margin:0 0 10px">Texto livre, salva sozinho enquanto tu escreve e fica guardado neste orçamento. Premissas, contatos, medidas conferidas no local, o que precisar.</p>${ntEditor('obqnt',ntHtml,`obqNtSave('${ntKey}')`)}</div>`;
 const corpo=pill==='Anotações'?anotView:pill==='Cadastro de dados'?cadView:(sel?subPills+blk(sel):anotView);
 const voltar=`<button class="lnk" style="margin:0" onclick="obqEt='';obqGp='';render()">← Lista de itens</button>`;
