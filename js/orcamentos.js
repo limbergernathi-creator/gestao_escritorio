@@ -15,7 +15,7 @@ function cAdd(k){const n={cf:{desc:'',valor:''},ex:{desc:'',valor:''},cx:{nome:'
 function cDel(k,id,btn){if(!sure(btn,'c'+id))return;cfg()[k]=cfg()[k].filter(x=>x.id!==id);save();render()}
 function oNew(){const o=oMk();db.orc.push(o);save();ot='list';oc=o.id;render()}
 const oF=id=>db.orc.find(x=>x.id===id);
-function oSet(id,f,v){const o=oF(id);if(o){o[f]=v;if(f==='status')oStatusSync(o,v);if(f==='tipo'){const op=db.opp.find(x=>x.orc===id);if(op)op.tipo=v}if(f==='cid'&&o.pid){const p=db.projects.find(x=>x.id===o.pid);if(p&&p.cid!==v)o.pid=''}save();render()}}
+function oSet(id,f,v){const o=oF(id);if(o){o[f]=v;if(f==='status'&&v==='Enviado')o.enviadoEm=iso(new Date());if(f==='status')oStatusSync(o,v);if(f==='tipo'){const op=db.opp.find(x=>x.orc===id);if(op)op.tipo=v}if(f==='cid'&&o.pid){const p=db.projects.find(x=>x.id===o.pid);if(p&&p.cid!==v)o.pid=''}save();render()}}
 function oAct(id,aid,f,v){const a=(oF(id)||{acts:[]}).acts.find(x=>x.id===aid);if(a){a[f]=v;save();render()}}
 function oAddA(id,etapa,txt){txt=txt.trim();const o=oF(id);if(!o||!txt)return;o.acts.push({id:rid(),etapa,desc:txt,h:0});save();render()}
 function oDelA(id,aid,btn){if(!sure(btn,'a'+aid))return;const o=oF(id);o.acts=o.acts.filter(x=>x.id!==aid);save();render()}

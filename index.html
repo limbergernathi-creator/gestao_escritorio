@@ -490,6 +490,63 @@ dialog.drw.w{width:min(560px,100vw)}
 .ptagbtn{font-family:inherit;cursor:pointer}.ptagbtn:hover{border-color:var(--brand);background:var(--chip)}
 .tagrow{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}.tagrow input[type=text]{flex:1;min-width:120px}.tagrow input[type=color]{width:38px;height:32px;padding:0;border:0;background:none;flex:none}
 .hg td{vertical-align:middle}.hg .ci{height:34px;box-sizing:border-box}.hg-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.hg-name{flex:1;min-width:170px}.hg-por{display:inline-flex;gap:4px;align-items:center;font-size:11px;color:var(--muted);white-space:nowrap}.hg-ambname{height:34px;display:flex;align-items:center;padding-left:22px;color:var(--muted)}.hg-head td{background:var(--chip)}.catpills{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}.catpills button{all:unset;cursor:pointer;box-sizing:border-box;padding:7px 16px;border-radius:999px;border:1px solid var(--line);font-size:13.5px;color:var(--ink)}.catpills button:hover{background:var(--chip)}.catpills button.on{background:var(--brand);color:var(--bg);border-color:var(--brand);font-weight:600}
+
+/* inicial 27/12/2026: resumo do escritório, pendências, marcos do cliente */
+.hm-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.hm-clima-wrap{position:relative;flex:none}
+.hm-clima{all:unset;cursor:pointer;font-size:17px;font-weight:600;color:var(--brand);padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface)}
+.hm-clima:hover{background:var(--chip)}
+.hm-clima-det{position:absolute;right:0;top:calc(100% + 8px);z-index:30;width:min(300px,80vw);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 12px 30px rgba(59,48,40,.18);font-size:13.5px;line-height:1.55}
+.hm-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px;align-items:start;margin-top:18px}
+.hm-main,.hm-side{min-width:0}
+.hm-side{display:grid;gap:14px}
+.hm-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+.hm-board .kc{min-height:120px}
+.hm-prazos{background:var(--brand);color:var(--bg);border-radius:14px;padding:14px 16px}
+.hm-prazos h3{margin:0 0 8px;font-size:14px;letter-spacing:.04em;text-transform:uppercase}
+.hm-prazo{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:12px;align-items:center;width:100%;padding:8px 6px;border-top:1px solid rgba(255,255,255,.22);border-radius:8px}
+.hm-prazo:hover{background:rgba(255,255,255,.1)}
+.hm-prazo:disabled{cursor:default}
+.hm-pdata{text-align:center;flex:none;width:38px}
+.hm-pdata b{display:block;font-size:22px;line-height:1}
+.hm-pdata small{text-transform:uppercase;font-size:10.5px;opacity:.85}
+.hm-prot{min-width:0;font-size:13.5px;line-height:1.35}
+.hm-prot small{display:block;opacity:.85;font-size:12px}
+.hm-prazo.venc .hm-pdata{color:#ffd9d2}
+.hm-prazo.cli .hm-prot{font-weight:600}
+.hm-proj{padding:9px 0;border-bottom:1px solid var(--line)}
+.hm-proj:last-child{border-bottom:0}
+.hm-proj small{display:block;color:var(--muted);margin:2px 0 6px}
+.hm-aniv{margin:0}
+.hm-pend{margin-top:18px;border-left:4px solid var(--late)}
+.hm-pendrow{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:10px;align-items:flex-start;width:100%;padding:8px 6px;border-bottom:1px solid var(--line);border-radius:8px;text-align:left}
+.hm-pendrow:last-of-type{border-bottom:0}
+.hm-pendrow:hover{background:var(--chip)}
+.hm-pendrow small{display:block;color:var(--muted)}
+.hm-pills{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.hm-pills button{all:unset;cursor:pointer;box-sizing:border-box;padding:7px 16px;border-radius:999px;border:1px solid var(--line);font-size:13.5px;color:var(--ink)}
+.hm-pills button:hover{background:var(--chip)}
+.hm-pills button.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:500}
+.hm-mw{display:grid;grid-template-columns:repeat(7,1fr);border-top:1px solid var(--line)}
+.hm-md{min-height:84px;padding:6px;border-left:1px solid var(--line);min-width:0}
+.hm-md.today{background:rgba(193,120,80,.1)}
+.hm-md.oth{opacity:.45}
+.hm-md>b{font-size:12px;color:var(--muted)}
+.hm-md.today>b{color:var(--brand)}
+.hm-mev{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;color:#fff;font-size:11.5px;padding:2px 7px;border-radius:4px;margin-top:3px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.hm-marcos{border-left:4px solid #a38a3c}
+.hm-marco{display:flex;gap:9px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}
+.hm-marco:last-of-type{border-bottom:0}
+.hm-marco small{display:block;color:var(--muted)}
+.hm-marco.venc{background:rgba(164,73,61,.07);border-radius:8px;padding-left:8px;padding-right:8px}
+.hm-marco.ok{opacity:.72}
+.hm-mdot{color:#a38a3c;flex:none;margin-top:1px}
+.hm-mfields{display:flex;gap:8px;flex-wrap:wrap;align-items:center;flex:1;min-width:0}
+.hm-mdias{display:flex;gap:5px;align-items:center;margin:0;font-size:13px;color:var(--muted)}
+.hm-mst{font-size:12.5px;color:var(--muted)}
+.hm-madd{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+@media(max-width:900px){.hm-grid{grid-template-columns:1fr}.hm-board{grid-template-columns:1fr}}
+@media(max-width:520px){.hm-clima-det{right:0;left:auto;width:min(300px,calc(100vw - 48px))}.hm-mfields .ci{max-width:100%}}
 </style>
 <style>
 #login{position:fixed;inset:0;z-index:999;display:none;align-items:center;justify-content:center;background:var(--bg,#f6f1e8);padding:20px}
@@ -897,7 +954,7 @@ main>.tabs2:not(.sub) button{padding:10px 14px 11px;font-size:13.5px}
 <input type="file" id="fileU" accept="image/*" hidden>
 <div id="toast" class="toast" hidden></div>
 <dialog id="dlg"><form id="frm"></form></dialog>
-<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="color:#3b3028;background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">O link do convite expirou ou já foi usado. Alguns aplicativos de e-mail abrem o link sozinhos antes de você. Digite seu e-mail acima e toque em <b>Receber novo link</b> para criar sua senha.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Cheguei pelo convite, criar minha senha</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · convite 4</p></form></div>
+<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="color:#3b3028;background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">O link do convite expirou ou já foi usado. Alguns aplicativos de e-mail abrem o link sozinhos antes de você. Digite seu e-mail acima e toque em <b>Receber novo link</b> para criar sua senha.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Cheguei pelo convite, criar minha senha</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · convite 4 · inicial 1</p></form></div>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="obra.js"></script>
@@ -949,7 +1006,7 @@ function escHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){r
 function showPassword(sess){
  if(pwShown||started)return;pwShown=true;
  var email=(sess&&sess.user&&sess.user.email)||'';
- L.innerHTML='<form class="lbx" id="pwf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>'+(authType==='recovery'?'Criar nova senha':'Criar sua senha')+'</h2><p>'+(email?'Acesso para <b>'+escHtml(email)+'</b>. ':'')+'Escolha a senha que você vai usar para entrar no sistema.</p><label for="pwn">Nova senha</label><input id="pwn" type="password" autocomplete="new-password" minlength="8" required><label for="pwc">Repita a senha</label><input id="pwc" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Salvar senha e entrar</button><button type="button" id="pwskip" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px">Entrar sem criar senha agora</button><div class="err" id="pwx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · convite 4</p></form>';
+ L.innerHTML='<form class="lbx" id="pwf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>'+(authType==='recovery'?'Criar nova senha':'Criar sua senha')+'</h2><p>'+(email?'Acesso para <b>'+escHtml(email)+'</b>. ':'')+'Escolha a senha que você vai usar para entrar no sistema.</p><label for="pwn">Nova senha</label><input id="pwn" type="password" autocomplete="new-password" minlength="8" required><label for="pwc">Repita a senha</label><input id="pwc" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Salvar senha e entrar</button><button type="button" id="pwskip" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px">Entrar sem criar senha agora</button><div class="err" id="pwx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · convite 4 · inicial 1</p></form>';
  L.style.display='flex';
  document.getElementById('pwskip').addEventListener('click',function(){try{history.replaceState(null,'',location.pathname)}catch(err){}start(sess)});
  document.getElementById('pwf').addEventListener('submit',async function(e){
@@ -989,7 +1046,7 @@ function showAccessPanel(kind,notice){
  +'<label for="ace">E-mail</label><input id="ace" type="email" autocomplete="email" required value="'+escHtml(em)+'">'
  +'<button type="submit" id="acsend">Receber novo link</button>'
  +'<div id="acmsg" aria-live="polite" style="display:'+(notice?'block':'none')+';color:#3b3028;background:#f6e3d8;border:1px solid #d8c9ae;border-radius:12px;padding:12px;margin-top:14px;font-size:14px;line-height:1.5">'+(notice||'')+'</div>'
- +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · convite 4</p>'
+ +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · convite 4 · inicial 1</p>'
  +'<button type="button" id="acback" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px;width:100%">Voltar pra tela de login</button></form>';
  L.style.display='flex';
  var inp=document.getElementById('ace');inp.focus();

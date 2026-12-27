@@ -1,8 +1,7 @@
-/* integracoes.js - Etapa 7: previsão do tempo, rotas das obras e
-   Google Agenda conectado.
-   Exemplo dela (imagem no Notion, página "Pagina inicial", vista em
-   25/12/2026): dois cards lado a lado, "Rotas das obras" (nome da obra,
-   endereço e botões Maps/Waze) e "Clima". É esse formato aqui.
+/* integracoes.js - Previsão do tempo, rota do projeto e Google Agenda.
+   Ajuste 27/12/2026: clima só temperatura com emoji no canto da inicial,
+   clicável pros detalhes; rotas saíram da inicial e viraram botões
+   Maps/Waze ao lado do endereço na visão geral do projeto.
 
    1) CLIMA: Open-Meteo, API pública sem chave, coordenadas de
       Santa Cruz do Sul/RS. Busca assíncrona depois que a página já
@@ -11,10 +10,8 @@
       Resultado fica em memória por 30 min pra não refazer a chamada
       a cada render.
 
-   2) ROTAS: projetos em andamento (etapa diferente de "Entregue") com
-      o campo endereco preenchido. Maps e Waze abrem busca pelo
-      endereço + cidade. Sem schema novo: usa endereco/cidade que já
-      existem no cadastro do projeto.
+   2) ROTAS: rotaBtns(p) na visão geral do projeto, busca pelo endereço
+      + cidade já cadastrados. Sem schema novo.
 
    3) GOOGLE AGENDA: conectado via Google Identity Services, Client ID
       no config.js, escopo calendar.events, agenda primária. Ver seção
@@ -48,7 +45,18 @@ function climaIcone(cod,isDay){
   else d=nuvem;
   return `<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 }
-function climaHtml(d){
+function climaEmoji(cod,isDay){
+  if(cod===0)return isDay===0?'🌙':'☀️';
+  if(cod===1||cod===2)return isDay===0?'🌙':'⛅';
+  if(cod===3)return '☁️';
+  if(cod===45||cod===48)return '🌫️';
+  if([51,53,55,56,57].includes(cod))return '🌦️';
+  if([61,63,65,66,67,80,81,82].includes(cod))return '🌧️';
+  if([71,73,75,77,85,86].includes(cod))return '❄️';
+  if([95,96,99].includes(cod))return '⛈️';
+  return '🌤️';
+}
+function climaDados(d){
   const c=d.current||{},dia=(d.daily||{});
   const cod=c.weather_code!=null?c.weather_code:(dia.weather_code||[])[0];
   const max=climaNum((dia.temperature_2m_max||[])[0],'°'),min=climaNum((dia.temperature_2m_min||[])[0],'°');
@@ -60,13 +68,33 @@ function climaHtml(d){
     c.relative_humidity_2m!=null?'Umidade: '+Math.round(c.relative_humidity_2m)+'%':'',
     c.wind_speed_10m!=null?'Vento: '+Math.round(c.wind_speed_10m)+' km/h':''
   ].filter(Boolean);
-  const cond=CLIMA_TXT[cod]||'';
-  return `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span role="img" aria-label="${esc(cond)}" title="${esc(cond)}" style="color:var(--brand);display:inline-flex;flex:none">${climaIcone(cod,c.is_day)}</span><b style="font-size:34px;color:var(--brand);line-height:1.1">${climaNum(c.temperature_2m,'°')}</b><span>${esc(cond)}</span></div>
-  <small class="mu" style="display:block;margin-top:6px">${linhas.map(esc).join(' · ')}</small>`;
+  return {emoji:climaEmoji(cod,c.is_day),temp:climaNum(c.temperature_2m,'°'),
+    cond:CLIMA_TXT[cod]||'',detalhe:linhas.join(' · ')};
+}
+function climaHtml(d){
+  const x=climaDados(d);
+  return `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span style="font-size:34px;line-height:1">${x.emoji}</span><b style="font-size:34px;color:var(--brand);line-height:1.1">${x.temp}</b><span>${esc(x.cond)}</span></div>
+  <small class="mu" style="display:block;margin-top:6px">${esc(x.detalhe)}</small>`;
+}
+function climaTopoHtml(){
+  setTimeout(climaBusca,0);
+  const c=climaCache&&climaCache.dados;
+  return `<div class="hm-clima-wrap">
+    <button type="button" class="hm-clima" id="clima-topo" onclick="hmClimaOpen=!hmClimaOpen;render()" aria-expanded="${hmClimaOpen?'true':'false'}" title="Clima em ${esc(CLIMA_LOCAL.nome)}: tocar para ver detalhes">${c?c.emoji+' '+c.temp:'🌤️ …'}</button>
+    ${hmClimaOpen?`<div class="hm-clima-det" id="clima-detalhe">${c?`<b>${esc(c.cond)}</b> · ${esc(CLIMA_LOCAL.nome)}<br>${esc(c.detalhe)}`:'Carregando previsão de hoje…'}</div>`:''}
+  </div>`;
 }
 async function climaBusca(){
-  const el=document.getElementById('clima-corpo');if(!el)return;
-  if(climaCache&&Date.now()-climaCache.quando<30*60*1000){el.innerHTML=climaCache.html;return}
+  const topo=document.getElementById('clima-topo'),det=document.getElementById('clima-detalhe');
+  if(!topo&&!det&&!document.getElementById('clima-corpo'))return;
+  const aplica=()=>{
+    const c=climaCache.dados;
+    const t=document.getElementById('clima-topo');if(t)t.textContent=c.emoji+' '+c.temp;
+    const d=document.getElementById('clima-detalhe');
+    if(d)d.innerHTML='<b>'+esc(c.cond)+'</b> · '+esc(CLIMA_LOCAL.nome)+'<br>'+esc(c.detalhe);
+    const corpo=document.getElementById('clima-corpo');if(corpo)corpo.innerHTML=climaCache.html;
+  };
+  if(climaCache&&Date.now()-climaCache.quando<30*60*1000){aplica();return}
   try{
     const ctl=('AbortController' in window)?new AbortController():null;
     const t=ctl?setTimeout(()=>ctl.abort(),6000):null;
@@ -79,38 +107,23 @@ async function climaBusca(){
     if(!r.ok)throw new Error('clima '+r.status);
     const d=await r.json();
     if(!d||!d.current)throw new Error('clima sem dados');
-    const html=climaHtml(d);
-    climaCache={quando:Date.now(),html};
-    const el2=document.getElementById('clima-corpo');if(el2)el2.innerHTML=html;
+    climaCache={quando:Date.now(),html:climaHtml(d),dados:climaDados(d)};
+    aplica();
   }catch(e){
     /* fallback silencioso: sem toast, sem travar, só texto discreto */
-    const el2=document.getElementById('clima-corpo');
-    if(el2)el2.innerHTML='<small class="mu">Previsão indisponível no momento.</small>';
+    const d=document.getElementById('clima-detalhe');
+    if(d)d.innerHTML='<small class="mu">Previsão indisponível no momento.</small>';
+    const corpo=document.getElementById('clima-corpo');
+    if(corpo)corpo.innerHTML='<small class="mu">Previsão indisponível no momento.</small>';
   }
 }
-function rotasHtml(and){
-  const com=(and||[]).filter(p=>(p.endereco||'').trim());
-  if(!com.length)return `<small class="mu" style="display:block;padding:6px 0">Nenhum projeto em andamento com endereço da obra preenchido. Preencha "Endereço da obra" no cadastro do projeto que ele aparece aqui, com rota no Maps e no Waze.</small>`;
-  return com.map(p=>{
-    const end=p.endereco.trim(),cid=(p.cidade||'').trim();
-    const q=encodeURIComponent(end+(cid&&!end.toLowerCase().includes(cid.toLowerCase())?', '+cid:''));
-    const btn='display:inline-block;padding:5px 14px;border:1px solid var(--line);border-radius:999px;color:var(--ink);text-decoration:none;font-size:13px;margin-right:6px';
-    return `<div style="padding:10px 0;border-top:1px solid var(--line)">
-      <button class="nm" onclick="nav('project','${p.id}')" style="font-weight:600">${esc(p.nome)}</button>
-      <small class="mu" style="display:block;margin:2px 0 8px">${esc(end)}${cid?' · '+esc(cid):''}</small>
-      <a href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener noreferrer" style="${btn}">Maps</a><a href="https://waze.com/ul?q=${q}&navigate=yes" target="_blank" rel="noopener noreferrer" style="${btn}">Waze</a>
-    </div>`;
-  }).join('');
-}
-function homeIntegracoes(and){
-  /* dispara a busca só depois do render; a página não espera o clima */
-  setTimeout(climaBusca,0);
-  const card='border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:16px 18px;min-width:0';
-  const tit='font-weight:700;margin-bottom:6px';
-  return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin:0 0 34px">
-    <div style="${card}"><div style="${tit}">Rotas das obras</div>${rotasHtml(and)}</div>
-    <div style="${card}"><div style="${tit}">Clima <small class="mu" style="font-weight:400">· ${esc(CLIMA_LOCAL.nome)}</small></div><div id="clima-corpo"><small class="mu">Carregando previsão de hoje…</small></div></div>
-  </div>`;
+/* botões de rota ao lado do endereço, na visão geral do projeto */
+function rotaBtns(p){
+  const end=((p&&p.endereco)||'').trim();if(!end)return '';
+  const cid=((p.cidade)||'').trim();
+  const q=encodeURIComponent(end+(cid&&!end.toLowerCase().includes(cid.toLowerCase())?', '+cid:''));
+  const btn='display:inline-block;padding:4px 12px;border:1px solid var(--line);border-radius:999px;color:var(--ink);text-decoration:none;font-size:12.5px;margin-left:6px;white-space:nowrap';
+  return `<a href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener noreferrer" style="${btn}" title="Abrir rota no Maps">Maps</a><a href="https://waze.com/ul?q=${q}&navigate=yes" target="_blank" rel="noopener noreferrer" style="${btn}" title="Abrir rota no Waze">Waze</a>`;
 }
 
 /* ---------- Google Agenda: conectado via Google Identity Services ----------

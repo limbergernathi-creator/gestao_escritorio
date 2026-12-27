@@ -406,12 +406,13 @@ const nPerg=secsPub.reduce((a,s)=>a+s.qs.filter(q=>q.tipo!=='info').length,0);
 return `<h2 style="margin-top:28px">Formulários de briefing</h2>
 <p class="more" style="margin-bottom:12px">Escolha o modelo e, nos briefings por ambientes, marque só os ambientes deste projeto. Ele aparece na aba Formulários do portal, por etapas, e as respostas ficam aqui. Editar o modelo depois não altera formulários já publicados.</p>
 <div class="tools" style="margin-bottom:6px;flex-wrap:wrap"><select class="ci" id="frm-sel-${p.id}" aria-label="Modelo de formulário" onchange="frmPubTpl['${p.id}']=this.value;frmPubAmb['${p.id}']=null;render()">${tpls.map(x=>`<option value="${x.id}"${x.id===selId?' selected':''}>${esc(x.nome)}</option>`).join('')}</select>
+<label style="display:flex;gap:6px;align-items:center;margin:0">Cliente responde em <input type="number" min="1" class="ci" id="frm-dias-${p.id}" style="width:64px" value="5" aria-label="Prazo do cliente em dias úteis"> dias úteis</label>
 <button class="btn" onclick="frmPublish('${p.id}')">+ Adicionar ao portal</button>
 <button class="btn ghost" onclick="cfs='prj';cfO.frm=true;nav('cfg2')">Gerenciar modelos</button>
 ${t?`<span class="frm-cnt">${nPerg} perguntas em ${secsPub.length} etapas</span>`:''}</div>
 ${t&&t.ambSel?`<p class="more" style="margin:8px 0 0">Ambientes deste projeto:</p>
 <div class="frm-ambsel">${ambs.map(a=>`<label class="${escolhidos.includes(a)?'on':''}"><input type="checkbox"${escolhidos.includes(a)?' checked':''} onchange="frmAmbTog('${p.id}','${a}',this.checked)"> ${esc(frmAmbNome(a))}</label>`).join('')}</div>`:''}
-${l.map(f=>{const[st,cls]=frmStatus(f);return `<div class="frm-row"><b>${esc(f.nome)}<small style="display:block;color:var(--muted);font-weight:400">Publicado em ${fd(iso(new Date(f.criadoEm)))}${f.respondidoEm?' · respondido em '+fd(iso(new Date(f.respondidoEm))):''}${f.ambientes&&f.ambientes.length?' · '+f.ambientes.map(frmAmbNome).join(', '):''}</small></b>
+${l.map(f=>{const[st,cls]=frmStatus(f);return `<div class="frm-row"><b>${esc(f.nome)}<small style="display:block;color:var(--muted);font-weight:400">Publicado em ${fd(iso(new Date(f.criadoEm)))}${f.prazo&&f.status!=='respondido'?' · cliente responde até '+fd(f.prazo):''}${f.respondidoEm?' · respondido em '+fd(iso(new Date(f.respondidoEm))):''}${f.ambientes&&f.ambientes.length?' · '+f.ambientes.map(frmAmbNome).join(', '):''}</small></b>
 <span class="frm-st ${cls}">${st}</span>
 <label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" style="width:auto"${f.ativo?' checked':''} onchange="frmAtivo('${f.id}',this.checked)"> Visível no portal</label>
 <button class="btn ghost" onclick="frmRespOpen=frmRespOpen==='${f.id}'?'':'${f.id}';render()">${frmRespOpen===f.id?'Fechar respostas':'Ver respostas'}</button>
@@ -423,10 +424,18 @@ let ambientes=[];
 if(t.ambSel){ambientes=frmPubAmb[pid]||[];
  if(!ambientes.length){toast('Selecione pelo menos um ambiente deste projeto.');return}}
 const secs=clone(t.secs.filter(s=>!s.amb||ambientes.includes(s.amb)));
-const f={id:uid(),pid,tplId:t.id,nome:t.nome,sub:t.sub||'',desc:t.desc||'',secs,ambientes,etapa:0,ativo:true,status:'aberto',resp:{},criadoEm:Date.now(),respondidoEm:0};
-db.pform.push(f);save();render();toast('Briefing publicado no portal do cliente, com '+secs.length+' etapas.')}
+const dias=Math.max(1,Math.floor(Number((document.getElementById('frm-dias-'+pid)||{}).value)||5));
+const f={id:uid(),pid,tplId:t.id,nome:t.nome,sub:t.sub||'',desc:t.desc||'',secs,ambientes,etapa:0,ativo:true,status:'aberto',resp:{},criadoEm:Date.now(),respondidoEm:0,prazoDias:dias};
+/* marco do cliente no planejamento, com o prazo escolhido no envio */
+const proj=db.projects.find(x=>x.id===pid);
+if(proj&&typeof marcoCriar==='function'){const m=marcoCriar(proj,{tipo:'Briefing',titulo:'Responder '+t.nome,prazoDias:dias,origem:'briefing',refId:f.id});f.prazo=m.prazo;f.marcoId=m.id}
+db.pform.push(f);save();render();toast('Briefing publicado no portal do cliente, com '+secs.length+' etapas. Prazo do cliente: '+dias+' dias úteis'+(f.prazo?' (até '+fd(f.prazo)+')':'')+'.')}
 function frmAtivo(id,on){const f=frmPub(id);if(f){f.ativo=on;save();render()}}
-function frmPubDel(id,btn){if(!sure(btn,'frmp'+id))return;db.pform=db.pform.filter(f=>f.id!==id);save();render()}
+function frmPubDel(id,btn){if(!sure(btn,'frmp'+id))return;const f=frmPub(id);
+db.pform=db.pform.filter(x=>x.id!==id);
+/* excluiu o briefing, sai o marco aberto dele pra não virar pendência fantasma */
+if(f){const proj=db.projects.find(x=>x.id===f.pid);if(proj&&typeof marcosDe==='function'){proj.marcosCli=marcosDe(proj).filter(m=>!(m.refId===id&&marcoAberto(m)));if(proj.aguard&&!marcosDe(proj).some(m=>m.id===proj.aguard.marcoId))delete proj.aguard}}
+save();render()}
 function frmRespTxt(f,q,v){
 if(v==null||v===''||(Array.isArray(v)&&!v.length))return '<span style="color:var(--muted)">Sem resposta</span>';
 if(q.tipo==='upload')return `<span class="bf-thumbs" style="margin-left:0">${v.map(u=>`<figure><a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Referência do cliente"></a></figure>`).join('')}</span>`;
@@ -447,7 +456,7 @@ const aberto=l.find(f=>f.id===frmOpen);
 if(aberto)return `<button class="lnk" style="margin:0 0 12px" onclick="frmOpen='';render()">← Formulários</button>`+
  frmFormHtml(aberto,false,{cliente:cn(p.cid),projeto:p.nome});
 return `<h2>Formulários</h2><p class="more" style="margin-bottom:14px">Responda com calma, etapa por etapa. Suas respostas ficam salvas enquanto você preenche, pode parar e continuar depois.</p>
-${l.map(f=>{const[st,cls]=frmStatus(f);return `<div class="frm-row"><b>${esc(f.nome)}<small style="display:block;color:var(--muted);font-weight:400">${f.secs.length} etapas · ${frmCount(f)} perguntas${f.desc?' · '+esc(f.desc):''}</small></b>
+${l.map(f=>{const[st,cls]=frmStatus(f);return `<div class="frm-row"><b>${esc(f.nome)}<small style="display:block;color:var(--muted);font-weight:400">${f.secs.length} etapas · ${frmCount(f)} perguntas${f.prazo&&f.status!=='respondido'?' · responda até '+fd(f.prazo):''}${f.desc?' · '+esc(f.desc):''}</small></b>
 <span class="frm-st ${cls}">${st}</span>
 <button class="btn" onclick="frmOpen='${f.id}';render()">${f.status==='respondido'?'Ver / editar respostas':'Responder'}</button></div>`}).join('')||'<p class="empty">Nenhum formulário por aqui no momento.</p>'}`}
 function frmPendCount(p){return (db.pform||[]).filter(f=>f.pid===p.id&&f.ativo&&f.status!=='respondido').length}
@@ -549,6 +558,7 @@ function frmSubmit(fid){const f=frmPub(fid);if(!f)return;
 for(let i=0;i<f.secs.length;i++){const falta=f.secs[i].qs.find(q=>q.obrig&&q.tipo!=='info'&&!frmRespondida(f,q));
  if(falta){toast('Falta responder: '+falta.titulo);frmGo(fid,i,0);return}}
 f.status='respondido';f.respondidoEm=Date.now();f.etapa=f.secs.length;
+if(typeof marcoFecharRef==='function')marcoFecharRef(f.pid,f.id);
 const p=db.projects.find(x=>x.id===f.pid)||{};
 notify('@owner',(cn(p.cid)||'O cliente')+' respondeu o briefing “'+f.nome+'”.',f.pid,'acli:'+f.pid);
 save();render();toast('Respostas enviadas ao escritório. Obrigado!')}

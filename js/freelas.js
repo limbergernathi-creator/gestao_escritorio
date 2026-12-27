@@ -124,7 +124,13 @@ return b||h?`<div style="margin-bottom:16px">${b}${h}</div>`:''}
 function agOpen(pid){const p=db.projects.find(x=>x.id===pid);if(!p)return;const a=p.aguard||{},hj=iso(new Date());
 $('#frm').innerHTML=`<h2>Aguardando cliente</h2><p class="more">Até a data limite o cronograma segue normal. Se a resposta chegar depois, os dias de espera pausam os prazos e as etapas seguintes são reajustadas quando você retomar.</p><label>O que você está aguardando?</label><input name="motivo" value="${esc(a.motivo||'')}" placeholder="Ex.: aprovação do 3D R00"><label>Cliente deve responder até (opcional)</label><input type="date" name="ate" value="${a.ate||''}">${p.aguard?'':'<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="mk" style="width:auto" checked> Criar também uma aprovação no portal do cliente</label>'}<div class="acts"><span></span><div><button type="button" class="btn ghost" onclick="$(\'#dlg\').close()">Cancelar</button><button class="btn">Salvar</button></div></div>`;
 $('#frm').onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData($('#frm'))),mt=(d.motivo||'').trim();if(!mt){toast('Diga o que você está aguardando.');return}
-const novo=!p.aguard;p.aguard={desde:a.desde||hj,ate:d.ate||'',motivo:mt};if(novo&&'mk' in d)db.apr.push({id:uid(),pid,tipo:'Aprovação',titulo:mt,desc:'',prazo:d.ate||'',status:'Aguardando',resposta:''});save();$('#dlg').close();render()};
+const novo=!p.aguard;const marcoId=a.marcoId||'';
+p.aguard={desde:a.desde||hj,ate:d.ate||'',motivo:mt};if(marcoId)p.aguard.marcoId=marcoId;
+if(novo&&'mk' in d){const ap={id:uid(),pid,tipo:'Aprovação',titulo:mt,desc:'',prazo:d.ate||'',status:'Aguardando',resposta:'',prazoDias:5};db.apr.push(ap);
+  if(typeof marcoCriar==='function'){const m=marcoCriar(p,{tipo:'Aprovação de etapa',titulo:mt,prazoDias:5,prazo:d.ate||'',origem:'aprovacao',refId:ap.id});ap.prazo=m.prazo;ap.marcoId=m.id;p.aguard.ate=m.prazo;p.aguard.marcoId=m.id}}
+else if(novo&&typeof marcoCriar==='function'){const m=marcoCriar(p,{tipo:'Documento',titulo:mt,prazoDias:5,prazo:d.ate||'',origem:'manual'});p.aguard.ate=m.prazo;p.aguard.marcoId=m.id}
+else if(marcoId&&typeof marcosDe==='function'){const m=marcosDe(p).find(x=>x.id===marcoId);if(m){m.titulo=mt;if(d.ate)m.prazo=d.ate}}
+save();$('#dlg').close();render()};
 $('#dlg').className='';$('#dlg').showModal()}
 function agCancel(pid,btn){const p=db.projects.find(x=>x.id===pid);if(!p||!sure(btn,'agc'+pid,'Confirmar: cancelar'))return;delete p.aguard;save();render()}
 function agRetomar(pid,btn){const p=db.projects.find(x=>x.id===pid);if(!p||!p.aguard)return;const a=p.aguard,pi=agIni(a),hj=iso(new Date()),N=agDias(p);
@@ -135,7 +141,11 @@ if(N>0){p.cr=p.cr||{};stgOf(p).forEach(([k])=>{const c=p.cr[k];if(!c||!c.ini)ret
  db.tasks.forEach(t=>{if(t.pid===pid&&!dn(t)&&t.prazo&&t.prazo>=pi){t.prazo=shiftBiz(t.prazo,N);if(t.bd)t.bd=t.prazo}});
  db.obra.forEach(o=>{if(o.pid===pid&&o.ini&&o.ini>=pi&&o.status!=='Concluído')o.ini=shiftBiz(o.ini,N)});
  p.pausas=[...(p.pausas||[]),{ini:pi,fim:hj,dias:N,motivo:a.motivo||''}]}
-delete p.aguard;save();render();toast(N?'Prazos reajustados em +'+duN(N)+'.':'Aguardo encerrado: o cliente respondeu dentro do prazo, sem ajuste.')}
+const marcoId=a.marcoId;delete p.aguard;
+/* fecha o marco ligado sem empurrar de novo: o ajuste acima já foi feito */
+if(marcoId&&typeof marcosDe==='function'){const m=marcosDe(p).find(x=>x.id===marcoId);if(m&&marcoAberto(m)){m.status='resolvido';m.resolvidoEm=hj;m.diasAjustados=Math.max(Number(m.diasAjustados)||0,typeof marcoAtraso==='function'?marcoAtraso(m,hj):N)}}
+if(typeof marcoPromoveAguard==='function')marcoPromoveAguard(p);
+save();render();toast(N?'Prazos reajustados em +'+duN(N)+'.':'Aguardo encerrado: o cliente respondeu dentro do prazo, sem ajuste.')}
 function agBanner(p){const a=p.aguard;if(!a)return '';const hj=iso(new Date()),pi=agIni(a),mt=a.motivo?`Estamos aguardando: ${esc(a.motivo)}. `:'';let t,x;
 if(a.ate&&hj<=a.ate){t='Precisamos da sua resposta até '+fdL(a.ate);x=mt+'Até essa data o cronograma segue normal. Se a resposta chegar depois, os dias de espera pausam os prazos e as próximas etapas serão reajustadas pelo mesmo tempo. A nova previsão de entrega será atualizada aqui no portal.'}
 else if(a.ate){t='Cronograma pausado: aguardamos sua resposta';x=mt+'O prazo de resposta ('+fd(a.ate)+') já passou. Desde '+fdL(pi)+' os prazos estão pausados e as próximas etapas serão reajustadas pelos dias de espera. Assim que você responder, retomamos o trabalho.'}

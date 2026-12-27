@@ -10,6 +10,8 @@ if(typeof can==='function'){
 }
 if(!sure(btn,k+id))return;
 const evDel=k==='events'?db.events.find(x=>x.id===id):null;
+if(k==='apr'){const a=db.apr.find(x=>x.id===id),proj=a&&db.projects.find(x=>x.id===a.pid);
+if(proj&&typeof marcosDe==='function'){proj.marcosCli=marcosDe(proj).filter(m=>!(m.refId===id&&marcoAberto(m)));if(proj.aguard&&!marcosDe(proj).some(m=>m.id===proj.aguard.marcoId)){delete proj.aguard;if(typeof marcoPromoveAguard==='function')marcoPromoveAguard(proj)}}}
 db[k]=db[k].filter(x=>x.id!==id);
 if(k==='projects'){db.tasks=db.tasks.filter(t=>t.pid!==id);db.quotes=db.quotes.filter(x=>x.pid!==id);db.docs=db.docs.filter(x=>x.pid!==id);db.obra=db.obra.filter(x=>x.pid!==id);db.apr=db.apr.filter(x=>x.pid!==id);db.compras=db.compras.filter(x=>x.pid!==id);db.fpag=db.fpag.filter(x=>x.pid!==id);(db.obq||[]).forEach(x=>{if(x.pid===id)x.pid=''});if(view==='project')view='projects'}
 if(k==='clients'){['events','fin','projects'].forEach(n=>db[n].forEach(x=>{if(x.cid===id)x.cid=''}));if(view==='client')view='clients'}

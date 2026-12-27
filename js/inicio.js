@@ -1,20 +1,313 @@
-/* inicio.js - Início, feriados e cronograma. Trecho movido do index.html original, sem mudança de lógica. */
-function vHome(){
-const h=new Date().getHours(),g=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite',hoje=iso(new Date());
-const and=db.projects.filter(p=>p.etapa!=='Entregue');
-const prz=and.flatMap(p=>stgOf(p).map(([k,n])=>({d:stFim(p,k),e:n,p:p.nome}))).filter(x=>x.d&&x.d>=iso(new Date())).sort((a,b)=>a.d.localeCompare(b.d)).slice(0,2);
-const rec=db.fin.filter(f=>(f.data||'').slice(0,7)===hoje.slice(0,7)&&f.tipo!=='Custo').reduce((s,f)=>s+Number(f.valor||0),0);
-const rcb=db.fin.filter(f=>f.tipo!=='Custo'&&!f.pago).reduce((s,f)=>s+Number(f.valor||0),0);
-const pp=board(db.tasks.filter(t=>t.resp&&!dn(t)),{cols:ST.slice(0,3),who:1,min:1,noadd:1});
-const pr=and.map(p=>{const tk=db.tasks.filter(t=>t.pid===p.id),e=projEnd(p);return `<tr><td><button class="nm" onclick="nav('project','${p.id}')">${esc(p.nome)}</button><small>${esc(cn(p.cid))}</small></td><td>${esc(p.etapa)}</td><td>${seg(p)}</td><td>${tk.length?tk.filter(dn).length+' de '+tk.length:'—'}</td><td class="${e&&e<hoje?'late':''}">${fd(e)}</td></tr>`}).join('');
-const andOrd=and.slice().sort((a,b)=>(typeof projParado==='function'&&projParado(a)?1:0)-(typeof projParado==='function'&&projParado(b)?1:0));
-return `<h1>${g}, Nathália</h1><p class="lead" style="text-transform:none">Um resumo do escritório hoje.</p>
-<h2 style="margin-top:6px">Projetos em andamento</h2><div style="margin-bottom:34px">${andOrd.length?`${galeria(andOrd)}`:'<p class="empty">Cadastre um projeto para acompanhá-lo aqui.</p>'}</div>
-<div class="kp"><div><small>Projetos em andamento</small><b>${and.length}</b></div><div style="grid-column:span 2"><small>Próximos prazos</small>${prz.length?prz.map(x=>`<span class="sm" style="font-size:14px;margin:4px 0">${fdS(x.d)} · ${esc(x.e)} · ${esc(x.p)}</span>`).join(''):'<span class="sm">Defina o cronograma dos projetos</span>'}</div></div>
-${typeof homeIntegracoes==='function'?homeIntegracoes(and):''}${anivCard()}
-<h2>Cronograma dos projetos</h2><div style="margin-bottom:34px">${crToggle('h')}${hcv==='tl'?tlHtml(allItems()):monthCal()}</div>
-<h2>Visão geral escritório <button class="lnk" onclick="nav('tasks')">Ver todas</button></h2><div style="margin-bottom:34px">${pp}</div>`;
+/* inicio.js - Página inicial (resumo do escritório), prazos do cliente
+   (marcos no planejamento), feriados e cronograma.
+   Ajuste 27/12/2026: inicial sem galeria/rotas/card de contagem; tarefas
+   por status em 2/3, próximos prazos e projetos em lista em 1/3,
+   pendências, agenda do escritório com pílulas pro cronograma.
+   Marcos do cliente ficam em p.marcosCli, sem apagar dado antigo. */
+
+/* ================= prazos do cliente (marcos) ================= */
+const MARCO_TIPOS=['Briefing','Aprovação de etapa','Pagamento','Documento','Escolha de material'];
+const MARCO_COR='#a38a3c';
+const marcosDe=(p,k)=>(p&&p.marcosCli||[]).filter(m=>!k||m.etapaK===k);
+const marcoAberto=m=>m&&m.status!=='resolvido';
+function marcoPrazoCalc(criado,dias){const n=Math.max(1,Math.floor(Number(dias)||5));return typeof shiftBiz==='function'?shiftBiz(criado||iso(new Date()),n):fim(nextBiz(criado||iso(new Date())),n)}
+/* dias úteis de atraso: prazo sexta, resolve segunda = 1 */
+function marcoAtraso(m,ate){if(!m||!m.prazo)return 0;const f=ate||m.resolvidoEm||iso(new Date());if(f<=m.prazo)return 0;return typeof bizCount==='function'?bizCount(m.prazo,f):0}
+function marcoDiferenca(m){if(!m||!m.prazo||!m.resolvidoEm)return 0;if(m.resolvidoEm>m.prazo)return marcoAtraso(m);if(m.resolvidoEm<m.prazo&&typeof bizCount==='function')return -bizCount(m.resolvidoEm,m.prazo);return 0}
+function marcoEtapaAtualK(p){const l=stgL(p),x=l.find(y=>y.n===p.etapa);return x?x.k:(l[0]||{}).k||''}
+function marcoCriar(p,o){
+  if(!p)return null;o=o||{};
+  p.marcosCli=p.marcosCli||[];
+  if(o.refId){const ja=p.marcosCli.find(m=>m.refId===o.refId&&marcoAberto(m));if(ja)return ja}
+  const criado=o.criado||iso(new Date()),dias=Math.max(1,Math.floor(Number(o.prazoDias)||5));
+  const m={id:uid(),tipo:MARCO_TIPOS.includes(o.tipo)?o.tipo:'Documento',
+    titulo:(o.titulo||'').trim()||'Retorno do cliente',
+    etapaK:o.etapaK||marcoEtapaAtualK(p),criado,prazoDias:dias,
+    prazo:o.prazo||marcoPrazoCalc(criado,dias),status:'aguardando',
+    resolvidoEm:'',origem:o.origem||'manual',refId:o.refId||'',diasAjustados:0};
+  p.marcosCli.push(m);
+  /* reaproveita o "aguardando cliente" existente pro portal avisar,
+     sem criar um segundo sistema de pausa */
+  if(!p.aguard)p.aguard={desde:criado,ate:m.prazo,motivo:m.titulo,marcoId:m.id};
+  return m;
 }
+function marcoPromoveAguard(p){
+  if(!p||p.aguard)return;
+  const m=marcosDe(p).filter(marcoAberto).sort((a,b)=>String(a.prazo||'9999').localeCompare(String(b.prazo||'9999')))[0];
+  if(m)p.aguard={desde:m.criado,ate:m.prazo,motivo:m.titulo,marcoId:m.id};
+}
+function marcoSyncAguard(p,m){
+  if(p&&m&&p.aguard&&p.aguard.marcoId===m.id){p.aguard.ate=m.prazo;p.aguard.motivo=m.titulo}
+}
+function marcoShift(p,m,N){
+  if(!p||!m||N<=0)return;
+  const pi=m.prazo?iso(addD(parse(m.prazo),1)):iso(new Date());
+  const L=stgL(p),ix=L.findIndex(x=>x.k===m.etapaK);
+  p.cr=p.cr||{};
+  L.forEach((x,j)=>{
+    if(ix>=0&&j<=ix)return; /* só etapas seguintes à do marco */
+    const c=p.cr[x.k];if(!c||!c.ini)return;
+    const f=fim(c.ini,cDias(c));
+    if(c.ini>=pi)c.ini=shiftBiz(c.ini,N);
+    else if(f&&f>=pi){
+      if(c.subs&&c.subs.length){const sc=subCalc(p,x.k),t=sc.find(z=>z.a&&z.b&&z.a<=pi&&z.b>=pi)||sc[sc.length-1];if(t)t.x.dias=(Number(t.x.dias)||0)+N}
+      else c.dias=(Number(c.dias)||0)+N;
+    }
+  });
+  db.tasks.forEach(t=>{if(t.pid===p.id&&!dn(t)&&t.prazo&&t.prazo>=pi){t.prazo=shiftBiz(t.prazo,N);if(t.bd)t.bd=t.prazo}});
+  (db.obra||[]).forEach(o=>{if(o.pid===p.id&&o.ini&&o.ini>=pi&&o.status!=='Concluído')o.ini=shiftBiz(o.ini,N)});
+  p.pausas=[...(p.pausas||[]),{ini:pi,fim:m.resolvidoEm||iso(new Date()),dias:N,motivo:'Cliente: '+m.titulo,marcoId:m.id}];
+}
+/* fecha o marco; se atrasou, empurra as etapas seguintes e registra.
+   Não chama save/render: quem chama decide (fluxos do cliente já salvam). */
+function marcoFechar(p,m,quando){
+  if(!p||!m||!marcoAberto(m))return m;
+  m.status='resolvido';m.resolvidoEm=quando||iso(new Date());
+  const total=marcoAtraso(m),falta=total-(Number(m.diasAjustados)||0);
+  if(falta>0){marcoShift(p,m,falta);m.diasAjustados=total}
+  if(p.aguard&&p.aguard.marcoId===m.id){delete p.aguard;marcoPromoveAguard(p)}
+  return m;
+}
+function marcoFecharRef(pid,refId){
+  const p=db.projects.find(x=>x.id===pid);if(!p||!refId)return;
+  marcosDe(p).filter(m=>m.refId===refId&&marcoAberto(m)).forEach(m=>marcoFechar(p,m));
+}
+function marcoAdd(pid){
+  const p=db.projects.find(x=>x.id===pid);if(!p)return;
+  const g=id=>(document.getElementById(id)||{}).value||'';
+  const titulo=g('mc-tit-'+pid).trim();
+  if(!titulo){toast('Diga o que o cliente precisa responder ou entregar.');return}
+  marcoCriar(p,{tipo:g('mc-tipo-'+pid),titulo,etapaK:g('mc-et-'+pid),
+    prazoDias:Number(g('mc-dias-'+pid))||5,origem:'manual'});
+  save();render();toast('Prazo do cliente criado no planejamento.');
+}
+function marcoSet(pid,id,f,v){
+  const p=db.projects.find(x=>x.id===pid),m=p&&marcosDe(p).find(x=>x.id===id);if(!m)return;
+  if(f==='prazoDias'){m.prazoDias=Math.max(1,Math.floor(Number(v)||5));m.prazo=marcoPrazoCalc(m.criado,m.prazoDias)}
+  else if(f==='prazo'){m.prazo=v;if(v&&typeof bizCount==='function')m.prazoDias=Math.max(1,bizCount(m.criado,v))}
+  else m[f]=v;
+  marcoSyncAguard(p,m);save();render();
+}
+function marcoResolve(pid,id,btn){
+  const p=db.projects.find(x=>x.id===pid),m=p&&marcosDe(p).find(x=>x.id===id);if(!m)return;
+  const N=marcoAtraso(m,iso(new Date()))-(Number(m.diasAjustados)||0);
+  if(N>0&&btn&&!sure(btn,'mcr'+id,'Confirmar: resolver e empurrar +'+N+' dia'+(N>1?'s':'')+' útil'+(N>1?'eis':'')))return;
+  marcoFechar(p,m);save();render();
+  toast(N>0?'Marco resolvido. Etapas seguintes empurradas em '+N+' dia'+(N>1?'s':'')+' útil'+(N>1?'eis':'')+' pelo atraso do cliente.':'Marco do cliente resolvido dentro do prazo.');
+}
+function marcoReopen(pid,id){
+  const p=db.projects.find(x=>x.id===pid),m=p&&marcosDe(p).find(x=>x.id===id);if(!m)return;
+  m.status='aguardando';m.resolvidoEm='';
+  if(!p.aguard)p.aguard={desde:m.criado,ate:m.prazo,motivo:m.titulo,marcoId:m.id};
+  save();render();
+}
+function marcoDel(pid,id,btn){
+  const p=db.projects.find(x=>x.id===pid);if(!p)return;
+  if(btn&&!sure(btn,'mcd'+id,'Excluir marco'))return;
+  p.marcosCli=marcosDe(p).filter(m=>m.id!==id);
+  if(p.aguard&&p.aguard.marcoId===id){delete p.aguard;marcoPromoveAguard(p)}
+  save();render();
+}
+function marcoStatusTxt(m){
+  const hoje=iso(new Date());
+  if(!marcoAberto(m)){const d=marcoDiferenca(m);
+    return 'Resolvido em '+fd(m.resolvidoEm)+(d>0?' · '+d+' dia'+(d>1?'s':'')+' útil'+(d>1?'eis':'')+' de atraso do cliente':d<0?' · '+(-d)+' dia'+(d<-1?'s':'')+' útil'+(d<-1?'eis':'')+' antes do prazo':' · no prazo')}
+  if(m.prazo&&m.prazo<hoje){const N=marcoAtraso(m,hoje);
+    return 'Vencido em '+fd(m.prazo)+' · '+N+' dia'+(N>1?'s':'')+' útil'+(N>1?'eis':'')+' de atraso do cliente até hoje'}
+  return 'Cliente responde até '+fd(m.prazo)+' ('+(m.prazoDias||5)+' dias úteis)';
+}
+function marcoRowHtml(p,m,edit){
+  const hoje=iso(new Date()),venc=marcoAberto(m)&&m.prazo&&m.prazo<hoje;
+  const et=(stgL(p).find(x=>x.k===m.etapaK)||{}).n||'';
+  if(!edit)return `<div class="hm-marco${venc?' venc':''}${marcoAberto(m)?'':' ok'}"><span class="hm-mdot">◆</span><span><b>${esc(m.titulo)}</b><small>${esc(m.tipo)} · responsável: cliente${et?' · etapa '+esc(et):''} · ${esc(marcoStatusTxt(m))}</small></span></div>`;
+  return `<div class="hm-marco ed${venc?' venc':''}${marcoAberto(m)?'':' ok'}">
+    <span class="hm-mdot">◆</span>
+    <div class="hm-mfields">
+      <input class="ci" style="flex:2;min-width:170px" value="${esc(m.titulo)}" onchange="marcoSet('${p.id}','${m.id}','titulo',this.value)" aria-label="O que o cliente precisa responder">
+      <select class="ci" onchange="marcoSet('${p.id}','${m.id}','tipo',this.value)" aria-label="Tipo do prazo do cliente">${MARCO_TIPOS.map(t=>`<option${t===m.tipo?' selected':''}>${t}</option>`).join('')}</select>
+      <select class="ci" onchange="marcoSet('${p.id}','${m.id}','etapaK',this.value)" aria-label="Etapa do marco">${stgL(p).map(x=>`<option value="${x.k}"${x.k===m.etapaK?' selected':''}>${esc(x.n)}</option>`).join('')}</select>
+      <label class="hm-mdias"><input type="number" min="1" class="ci" style="width:64px" value="${m.prazoDias||5}" onchange="marcoSet('${p.id}','${m.id}','prazoDias',this.value)" aria-label="Prazo em dias úteis"> dias úteis</label>
+      <input type="date" class="ci" value="${m.prazo||''}" onchange="marcoSet('${p.id}','${m.id}','prazo',this.value)" aria-label="Prazo do cliente">
+      <span class="hm-mst${venc?' late':''}">${esc(marcoStatusTxt(m))}</span>
+      ${marcoAberto(m)
+        ?`<button class="btn ghost" onclick="marcoResolve('${p.id}','${m.id}',this)">Cliente respondeu</button>`
+        :`<button class="btn ghost" onclick="marcoReopen('${p.id}','${m.id}')">Reabrir</button>`}
+      <button class="x" onclick="marcoDel('${p.id}','${m.id}',this)" aria-label="Excluir marco">×</button>
+    </div>
+  </div>`;
+}
+/* bloco no planejamento/cronograma do projeto */
+function marcosHtml(p){
+  const l=marcosDe(p).slice().sort((a,b)=>(marcoAberto(a)?0:1)-(marcoAberto(b)?0:1)||String(a.prazo||'9999').localeCompare(String(b.prazo||'9999')));
+  const venc=l.filter(m=>marcoAberto(m)&&m.prazo&&m.prazo<iso(new Date()));
+  const ow=typeof OW!=='function'||OW();
+  return `<div class="tcard hm-marcos">
+    <h3>◆ Prazos do cliente <span class="cnt">${l.filter(marcoAberto).length} aguardando</span></h3>
+    <p class="more" style="padding:0 0 8px">Marcos que dependem do cliente, não do escritório. Se passar do prazo, as etapas seguintes empurram pelos dias úteis de atraso e fica registrado que o atraso é do cliente.</p>
+    ${venc.map(m=>`<div class="att" style="margin-bottom:8px"><b>${esc(m.titulo)}</b> venceu em ${fd(m.prazo)}: ${marcoAtraso(m,iso(new Date()))} dia(s) útil(eis) de atraso do cliente até hoje. Se ele responder hoje, as etapas seguintes empurram esse tanto.</div>`).join('')}
+    ${l.map(m=>marcoRowHtml(p,m,ow)).join('')||'<p class="empty" style="padding:6px 0">Nenhum prazo do cliente neste projeto ainda.</p>'}
+    ${ow?`<div class="hm-madd">
+      <select class="ci" id="mc-tipo-${p.id}" aria-label="Tipo do prazo do cliente">${MARCO_TIPOS.map(t=>`<option>${t}</option>`).join('')}</select>
+      <input class="ci" id="mc-tit-${p.id}" style="flex:2;min-width:190px" placeholder="+ Prazo do cliente (ex.: aprovar o 3D R00)" onkeydown="if(event.key==='Enter')marcoAdd('${p.id}')">
+      <select class="ci" id="mc-et-${p.id}" aria-label="Etapa do marco">${stgL(p).map(x=>`<option value="${x.k}"${x.n===p.etapa?' selected':''}>${esc(x.n)}</option>`).join('')}</select>
+      <label class="hm-mdias"><input type="number" min="1" class="ci" id="mc-dias-${p.id}" style="width:64px" value="5" aria-label="Prazo em dias úteis"> dias úteis</label>
+      <button class="btn" onclick="marcoAdd('${p.id}')">Adicionar marco do cliente</button>
+    </div>`:''}
+  </div>`;
+}
+
+/* ================= pendências da inicial ================= */
+function homePendencias(){
+  const hoje=iso(new Date()),em3=iso(addD(new Date(),3)),out=[];
+  const push=(ord,icone,titulo,detalhe,click)=>out.push({ord,icone,titulo,detalhe,click});
+  /* parcela vencida ou vencendo em até 3 dias */
+  (db.fin||[]).filter(f=>f.tipo!=='Custo'&&!f.pago&&f.data&&f.data<=em3)
+    .sort((a,b)=>a.data.localeCompare(b.data)).forEach(f=>{
+      const venc=f.data<hoje;
+      push(venc?0:3,'💸',(venc?'Parcela vencida: ':'Parcela vencendo: ')+(f.desc||'Parcela'),
+        [pn(f.pid),cn(f.cid),brl(f.valor),(venc?'venceu em ':'vence em ')+fd(f.data)].filter(Boolean).join(' · '),
+        `fm='${f.data.slice(0,7)}';nav('fin')`);
+    });
+  /* marcos do cliente vencidos (aprovação, briefing e demais tipos) */
+  db.projects.filter(p=>p.etapa!=='Entregue').forEach(p=>{
+    marcosDe(p).filter(m=>marcoAberto(m)&&m.prazo&&m.prazo<hoje).forEach(m=>{
+      /* briefing oculto no portal não está esperando o cliente */
+      if(m.origem==='briefing'){const f=(db.pform||[]).find(x=>x.id===m.refId);if(f&&!f.ativo)return}
+      push(1,m.tipo==='Briefing'?'📝':'◆',
+        (m.tipo==='Briefing'?'Briefing não respondido: ':m.tipo==='Aprovação de etapa'?'Aprovação esperando o cliente: ':'Prazo do cliente vencido: ')+m.titulo,
+        p.nome+' · venceu em '+fd(m.prazo)+' · '+marcoAtraso(m,hoje)+' dia(s) útil(eis) de atraso do cliente',
+        `nav('project','${p.id}');ptab='cr';render()`);
+    });
+    /* aprovação antiga no portal, sem marco, já vencida */
+    (db.apr||[]).filter(a=>a.pid===p.id&&a.status==='Aguardando'&&a.prazo&&a.prazo<hoje
+      &&!marcosDe(p).some(m=>m.refId===a.id&&marcoAberto(m))).forEach(a=>{
+      push(1,'◆','Aprovação esperando o cliente: '+a.titulo,
+        p.nome+' · venceu em '+fd(a.prazo),`nav('project','${p.id}');ptab='acli';render()`);
+    });
+    /* briefing antigo publicado, sem marco, com prazo vencido */
+    (db.pform||[]).filter(f=>f.pid===p.id&&f.ativo&&f.status!=='respondido'&&f.prazo&&f.prazo<hoje
+      &&!marcosDe(p).some(m=>m.refId===f.id&&marcoAberto(m))).forEach(f=>{
+      push(1,'📝','Briefing não respondido: '+f.nome,
+        p.nome+' · venceu em '+fd(f.prazo),`nav('project','${p.id}');ptab='acli';render()`);
+    });
+  });
+  /* proposta de lead enviada e sem resposta há 5+ dias úteis */
+  (db.orc||[]).filter(o=>o.status==='Enviado'&&!o.aprov).forEach(o=>{
+    const desde=o.enviadoEm||o.data;if(!desde)return;
+    const dias=typeof bizCount==='function'?bizCount(desde,hoje):0;
+    if(dias>=5)push(2,'📨','Proposta sem resposta: '+(cn(o.cid)||o.nome),
+      o.nome+' · enviada em '+fd(desde)+' · '+dias+' dias úteis sem resposta',
+      `ot='list';oc='${o.id}';nav('orc')`);
+  });
+  /* tarefa atrasada, qualquer responsável */
+  db.tasks.filter(t=>!dn(t)&&t.prazo&&t.prazo<hoje)
+    .sort((a,b)=>a.prazo.localeCompare(b.prazo)).forEach(t=>{
+      push(1,'⏰','Tarefa atrasada: '+t.txt,
+        [pn(t.pid),t.resp||'sem responsável','prazo '+fd(t.prazo)].filter(Boolean).join(' · '),
+        t.pid?`nav('project','${t.pid}')`:`nav('tasks')`);
+    });
+  return out.sort((a,b)=>a.ord-b.ord);
+}
+
+/* ================= página inicial ================= */
+let hmTab='agenda',hmPer='sem',hmClimaOpen=false;
+function homeAgendaList(){
+  const decoFn=typeof deco==='function'?deco:(x=>x);
+  const toE=x=>decoFn({id:x.id,k:'e',data:x.data,hora:x.hora,fim:x.fim,titulo:x.titulo,ok:x.ok,resp:x.resp,cat:catOf(x),pid:x.pid,sub:pn(x.pid)||cn(x.cid)});
+  const toT=x=>decoFn({id:x.id,k:'t',data:tkDate(x),hora:x.bi,fim:x.bf,titulo:x.txt,ok:dn(x),resp:x.resp,cat:x.tipo||'Tarefa',pid:x.pid,sub:pn(x.pid)});
+  return db.events.filter(x=>x.cat!=='Pessoal'&&x.off!==false).map(toE)
+    .concat(db.tasks.filter(x=>x.resp&&tkDate(x)&&x.bi).map(toT));
+}
+function homeAgendaMes(){
+  const [y,m]=cm.split('-').map(Number),first=new Date(y,m-1,1),
+    st=addD(first,-first.getDay()),nw=Math.ceil((first.getDay()+new Date(y,m,0).getDate())/7),
+    hoje=iso(new Date()),list=homeAgendaList();
+  const lb=first.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+  let out='';
+  for(let w=0;w<nw;w++){
+    const ws=addD(st,w*7);
+    out+='<div class="hm-mw">'+[...Array(7)].map((_,i)=>{
+      const d=addD(ws,i),k=iso(d),ev=list.filter(x=>x.data===k).sort((a,b)=>(a.hora||'').localeCompare(b.hora||''));
+      return `<div class="hm-md${k===hoje?' today':''}${d.getMonth()!==m-1?' oth':''}"><b>${d.getDate()}</b>
+        ${ev.slice(0,3).map(x=>`<button class="hm-mev" style="background:${x.color};${x.lt?'color:#3b3028':''}" title="${esc(x.titulo)}${x.resp?' · '+esc(x.resp):''}" onclick="${x.k==='t'?`openTk('${x.id}',this.getBoundingClientRect())`:`openEv('${x.id}',null,this.getBoundingClientRect())`}">${x.hora?esc(x.hora)+' ':''}${esc(x.titulo)}</button>`).join('')}
+        ${ev.length>3?`<small class="mu">+${ev.length-3} mais</small>`:''}</div>`;
+    }).join('')+'</div>';
+  }
+  return `<div class="tools" style="margin-bottom:12px"><button class="btn ghost" onclick="cmShift(-1)">Anterior</button><button class="btn ghost" onclick="cm=iso(new Date()).slice(0,7);render()">Hoje</button><button class="btn ghost" onclick="cmShift(1)">Próximo</button><b style="align-self:center;text-transform:capitalize;margin-left:8px">${lb}</b></div>
+  <div class="tw"><div style="min-width:680px"><div class="cmh">${['dom.','seg.','ter.','qua.','qui.','sex.','sáb.'].map(x=>`<span>${x}</span>`).join('')}</div>${out}</div></div>`;
+}
+function homeAgendaHtml(){
+  const pills=`<div class="hm-pills" role="tablist" aria-label="Agenda ou cronograma">
+    <button class="${hmTab==='agenda'?'on':''}" onclick="hmTab='agenda';render()">Agenda do escritório</button>
+    <button class="${hmTab==='cronCal'?'on':''}" onclick="hmTab='cronCal';render()">Cronograma · calendário</button>
+    <button class="${hmTab==='cronTl'?'on':''}" onclick="hmTab='cronTl';render()">Cronograma · linha do tempo</button>
+  </div>`;
+  if(hmTab==='cronCal')return pills+monthCal();
+  if(hmTab==='cronTl')return pills+tlHtml(allItems());
+  const navSem=`<div class="tools" style="margin-bottom:12px">
+    <button class="btn ghost${hmPer==='sem'?' on':''}" onclick="hmPer='sem';render()">Semana</button>
+    <button class="btn ghost${hmPer==='mes'?' on':''}" onclick="hmPer='mes';render()">Mês</button>
+    ${hmPer==='sem'?`<button class="btn ghost" onclick="apo--;render()">Anterior</button><button class="btn ghost" onclick="apo=0;render()">Hoje</button><button class="btn ghost" onclick="apo++;render()">Próxima</button>`:''}
+  </div>`;
+  return pills+navSem+(hmPer==='mes'?homeAgendaMes():gridWeek(homeAgendaList(),true,'',true));
+}
+function vHome(){
+  const h=new Date().getHours(),g=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite',hoje=iso(new Date());
+  const and=db.projects.filter(p=>p.etapa!=='Entregue')
+    .sort((a,b)=>(typeof projParado==='function'&&projParado(a)?1:0)-(typeof projParado==='function'&&projParado(b)?1:0));
+  /* tarefas por status, responsável visível, sem responsável também entra */
+  const tks=db.tasks.filter(t=>!dn(t)).sort((a,b)=>String(a.prazo||'9999').localeCompare(String(b.prazo||'9999')));
+  const boardHtml=`<div class="hm-board">${ST.slice(0,3).map(st=>{
+    const l=tks.filter(t=>(t.status||ST[0])===st);
+    return `<div class="kc" ondragover="event.preventDefault()" ondragenter="this.classList.add('ov')" ondragleave="this.classList.remove('ov')" ondrop="this.classList.remove('ov');dropK(event,'${st}')">
+      <h3 class="kh ${stc(st)}">${st}<span>${l.length}</span></h3>
+      ${l.slice(0,6).map(t=>kcard(t,{who:1})).join('')||'<small class="more">Nenhuma tarefa</small>'}
+      ${l.length>6?`<button class="lnk" onclick="nav('tasks')">+ ${l.length-6} tarefas</button>`:''}
+    </div>`;
+  }).join('')}</div>`;
+  /* próximos prazos: etapas, marcos do cliente e tarefas, vencidos primeiro */
+  const prz=[];
+  and.forEach(p=>{
+    stgOf(p).forEach(([k,n])=>{const d=stFim(p,k);if(d)prz.push({d,rot:n+' · '+p.nome,cli:false,pid:p.id})});
+    marcosDe(p).filter(m=>marcoAberto(m)&&m.prazo).forEach(m=>prz.push({d:m.prazo,rot:'◆ Cliente: '+m.titulo+' · '+p.nome,cli:true,pid:p.id}));
+  });
+  tks.filter(t=>t.prazo).forEach(t=>prz.push({d:t.prazo,rot:t.txt+(pn(t.pid)?' · '+pn(t.pid):''),cli:false,pid:t.pid||''}));
+  const przOrd=prz.filter(x=>x.d<hoje||x.d>=hoje).sort((a,b)=>a.d.localeCompare(b.d)).slice(0,5);
+  const prazosHtml=`<div class="hm-prazos"><h3>Próximos prazos</h3>
+    ${przOrd.length?przOrd.map(x=>`<button class="hm-prazo${x.d<hoje?' venc':''}${x.cli?' cli':''}" ${x.pid?`onclick="nav('project','${x.pid}')"`:'disabled'}>
+      <span class="hm-pdata"><b>${x.d.slice(8,10)}</b><small>${parse(x.d).toLocaleDateString('pt-BR',{month:'short'}).replace('.','')}</small></span>
+      <span class="hm-prot">${esc(x.rot)}<small>${x.d<hoje?'venceu em '+fd(x.d):x.d===hoje?'hoje':fd(x.d)}</small></span>
+    </button>`).join(''):'<p class="empty" style="padding:6px 0">Defina o cronograma dos projetos para ver os prazos aqui.</p>'}
+  </div>`;
+  /* projetos em lista simples: andamento, etapa e status */
+  const projHtml=`<div class="tcard" style="margin:0"><h3>Projetos <button class="lnk" onclick="nav('projects')">Ver todos</button></h3>
+    ${and.length?and.map(p=>{
+      const tk=db.tasks.filter(t=>t.pid===p.id),d=tk.filter(dn).length,pct=tk.length?Math.round(d/tk.length*100):0;
+      return `<div class="hm-proj">
+        <button class="nm" onclick="nav('project','${p.id}')">${esc(p.nome)}</button>
+        <small>${esc(cn(p.cid))}${cn(p.cid)?' · ':''}${esc(p.etapa)}${typeof projTagsHtml==='function'?projTagsHtml(p):''}${typeof agPill==='function'?agPill(p):''}</small>
+        <div class="sp"><div class="pb"><i style="width:${pct}%"></i></div><span>${d}/${tk.length} · ${pct}%</span></div>
+      </div>`;
+    }).join(''):'<p class="empty" style="padding:6px 0">Cadastre um projeto para acompanhá-lo aqui.</p>'}
+  </div>`;
+  const pend=homePendencias();
+  const pendHtml=pend.length?`<div class="tcard hm-pend"><h3>Pendências <span class="cnt">${pend.length}</span></h3>
+    ${pend.slice(0,8).map(x=>`<button class="hm-pendrow" onclick="${x.click}"><span>${x.icone}</span><span><b>${esc(x.titulo)}</b><small>${esc(x.detalhe)}</small></span></button>`).join('')}
+    ${pend.length>8?`<small class="more">+ ${pend.length-8} pendências nas telas de cada área.</small>`:''}
+  </div>`:'';
+  const clima=typeof climaTopoHtml==='function'?climaTopoHtml():'';
+  return `<div class="hm-head"><div><h1>${g}, Nathália</h1><p class="lead" style="text-transform:none;margin-bottom:0">Um resumo do escritório hoje.</p></div>${clima}</div>
+  <div class="hm-grid">
+    <section class="hm-main"><h2>Tarefas por status <button class="lnk" onclick="nav('tasks')">Ver todas</button></h2>${boardHtml}</section>
+    <aside class="hm-side">${prazosHtml}${projHtml}${anivCard()}</aside>
+  </div>
+  ${pendHtml}
+  <h2 style="margin-top:30px">Agenda e cronograma</h2>
+  <div style="margin-bottom:34px">${homeAgendaHtml()}</div>
+  <p class="mu" style="font-size:12px;text-align:right">versão 27/12/2026 · inicial 1</p>`;
+}
+
+/* ================= feriados e cronograma (base existente) ================= */
 function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),dy=((h+l-7*m+114)%31)+1;return new Date(y,mo-1,dy)}
 const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
 const parse=x=>{const [y,m,d]=x.split('-').map(Number);return new Date(y,m-1,d)};
