@@ -790,7 +790,22 @@ main>.tabs2:not(.sub) button.on{background-image:none}
 .cpmenu .cpmenu-b{position:absolute;right:0;top:42px;z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(59,48,40,.16);padding:10px 12px;display:flex;flex-direction:column;gap:8px;min-width:220px}
 .cpt .cpi2{width:100%;border:0;background:transparent;color:var(--ink);font:inherit;padding:3px 4px;border-radius:5px;box-sizing:border-box;min-width:0}
 .cpt .cpi2:focus{background:var(--chip);outline:0}
-.cpt select.cpi2{cursor:pointer}
+".cpt select.cpi2{cursor:pointer}
+/* fornecedor com busca conforme digita, na linha e na edicao do item */
+.cpfbox{position:relative;display:block;flex:1;min-width:0}
+.cpfbox .cpf-in{width:100%;box-sizing:border-box}
+.qb .cpfbox .cpf-in{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface);color:var(--ink);font:inherit}
+.cpf-list{position:fixed;z-index:300;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(59,48,40,.18);padding:4px;display:flex;flex-direction:column;max-height:280px;overflow:auto}
+.cpf-list[hidden]{display:none}
+.cpf-opt{border:0;background:none;text-align:left;font:inherit;color:var(--ink);padding:8px 10px;border-radius:8px;cursor:pointer;white-space:normal}
+.cpf-opt:hover,.cpf-opt.hl{background:var(--chip)}
+.cpf-opt.cpf-new{color:var(--brand);font-weight:600}
+/* edicao do item: foto em cima ao lado do nome, especificacao abaixo */
+.cped-top{display:flex;gap:16px;align-items:flex-start}
+.cped-foto{flex:none;width:140px;display:flex;flex-direction:column;gap:6px}
+.cped-foto .btn{padding:6px 8px;font-size:13px}
+.cped-nome{flex:1;min-width:0}
+@media (max-width:560px){.cped-foto{width:104px}.cped-foto .cpth.big{width:104px;height:104px}}
 .cpt .cpnum{text-align:right}
 .cpt tr.cpnew td{border-bottom:1px dashed var(--line);opacity:.85}
 .cpt tr.cpnew:focus-within{opacity:1}
@@ -1069,6 +1084,33 @@ main>.tabs2:not(.sub) button{padding:10px 14px 11px;font-size:13.5px}
 .kp b.sm{font-size:15px}
 .obq-mem-card{padding:14px}
 }
+
+/* compras grade 1 (27/12/2026): cabecalho e linhas na mesma grade
+   fixa, status em pilula discreta, valores com largura propria e
+   rolagem horizontal contida no card, sem estourar a pagina. */
+.cptw{max-width:100%;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+.cpt{table-layout:fixed;width:100%;min-width:1080px}
+.cpt th,.cpt td{box-sizing:border-box;overflow:hidden}
+.cpt th{padding:9px 8px;vertical-align:middle;line-height:1.25}
+.cpt .cpb th,.cpt .cpg td{overflow:visible}
+.cpr td,.cpt tr.cpnew td{padding:10px 8px;vertical-align:middle}
+.cpt .cpi2{max-width:100%;text-overflow:ellipsis}
+.cpt select.cpi2{padding-right:18px}
+.cpt .cpn{padding-right:10px}
+.cpt .cpn input{text-align:right}
+.cpt td.cppill{background:transparent!important}
+.cpt td.cppill select.cpi2{border-radius:999px;padding:5px 22px 5px 10px;font-weight:600;font-size:12.5px;text-align:left}
+.cpt td.sb-Emaberto select.cpi2{background-color:rgba(229,142,134,.28)!important}
+.cpt td.sb-Aprovado select.cpi2{background-color:rgba(120,150,200,.28)!important}
+.cpt td.sb-Pago select.cpi2{background-color:rgba(111,138,106,.32)!important}
+.cpt td.pb-Baixa select.cpi2{background-color:rgba(240,214,120,.4)!important}
+.cpt td.pb-Média select.cpi2{background-color:rgba(232,170,100,.35)!important}
+.cpt td.pb-Alta select.cpi2{background-color:rgba(220,110,100,.35)!important}
+.cpt .cpact{white-space:nowrap;text-align:right;padding-right:4px}
+.cpt .cpact .x{padding:2px 4px}
+.cpt .cpi{width:auto}
+.cpt .cpth{width:56px;height:56px}
+@media(max-width:760px){.cpt{min-width:1080px}.cptw{border-radius:12px}}
 </style>
 </head>
 <body>
@@ -1109,7 +1151,7 @@ main>.tabs2:not(.sub) button{padding:10px 14px 11px;font-size:13.5px}
 <input type="file" id="fileU" accept="image/*" hidden>
 <div id="toast" class="toast" hidden></div>
 <dialog id="dlg"><form id="frm"></form></dialog>
-<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="color:#3b3028;background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">O link do convite expirou ou já foi usado. Alguns aplicativos de e-mail abrem o link sozinhos antes de você. Digite seu e-mail acima e toque em <b>Receber novo link</b> para criar sua senha.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Cheguei pelo convite, criar minha senha</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · compras ambiente 1</p></form></div>
+<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="color:#3b3028;background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">O link do convite expirou ou já foi usado. Alguns aplicativos de e-mail abrem o link sozinhos antes de você. Digite seu e-mail acima e toque em <b>Receber novo link</b> para criar sua senha.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Cheguei pelo convite, criar minha senha</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · compras grade 1</p></form></div>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="obra.js"></script>
@@ -1292,7 +1334,7 @@ function escHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){r
 function showPassword(sess){
  if(pwShown||started)return;pwShown=true;
  var email=(sess&&sess.user&&sess.user.email)||'';
- L.innerHTML='<form class="lbx" id="pwf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>'+(authType==='recovery'?'Criar nova senha':'Criar sua senha')+'</h2><p>'+(email?'Acesso para <b>'+escHtml(email)+'</b>. ':'')+'Escolha a senha que você vai usar para entrar no sistema.</p><label for="pwn">Nova senha</label><input id="pwn" type="password" autocomplete="new-password" minlength="8" required><label for="pwc">Repita a senha</label><input id="pwc" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Salvar senha e entrar</button><button type="button" id="pwskip" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px">Entrar sem criar senha agora</button><div class="err" id="pwx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · compras ambiente 1</p></form>';
+ L.innerHTML='<form class="lbx" id="pwf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>'+(authType==='recovery'?'Criar nova senha':'Criar sua senha')+'</h2><p>'+(email?'Acesso para <b>'+escHtml(email)+'</b>. ':'')+'Escolha a senha que você vai usar para entrar no sistema.</p><label for="pwn">Nova senha</label><input id="pwn" type="password" autocomplete="new-password" minlength="8" required><label for="pwc">Repita a senha</label><input id="pwc" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Salvar senha e entrar</button><button type="button" id="pwskip" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px">Entrar sem criar senha agora</button><div class="err" id="pwx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · compras grade 1</p></form>';
  L.style.display='flex';
  document.getElementById('pwskip').addEventListener('click',function(){try{history.replaceState(null,'',location.pathname)}catch(err){}start(sess)});
  document.getElementById('pwf').addEventListener('submit',async function(e){
@@ -1332,7 +1374,7 @@ function showAccessPanel(kind,notice){
  +'<label for="ace">E-mail</label><input id="ace" type="email" autocomplete="email" required value="'+escHtml(em)+'">'
  +'<button type="submit" id="acsend">Receber novo link</button>'
  +'<div id="acmsg" aria-live="polite" style="display:'+(notice?'block':'none')+';color:#3b3028;background:#f6e3d8;border:1px solid #d8c9ae;border-radius:12px;padding:12px;margin-top:14px;font-size:14px;line-height:1.5">'+(notice||'')+'</div>'
- +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · compras ambiente 1</p>'
+ +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · compras grade 1</p>'
  +'<button type="button" id="acback" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px;width:100%">Voltar pra tela de login</button></form>';
  L.style.display='flex';
  var inp=document.getElementById('ace');inp.focus();
