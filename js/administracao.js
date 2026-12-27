@@ -345,12 +345,55 @@ function quoteFechamento(q){
   return c;
 }
 function quoteFechamentoBtn(id){const q=db.quotes.find(x=>x.id===id);if(q){quoteFechamento(q);save();render()}}
-function fpgHtml(p){const l=fpL(p.id),t=l.reduce((a,c)=>a+fpT(c),0),pg=l.reduce((a,c)=>a+fpP(c),0);
-return `<div class="top" style="margin-bottom:0"><h2 style="margin:0">Pagamentos a fornecedores</h2><button class="btn" onclick="fpOpen('${p.id}')">+ Nova compra fechada</button></div><p class="more" style="margin-top:6px">Compras fechadas pelo cliente com cada fornecedor. O cliente vê no portal, na aba Pagamentos, quanto paga a cada mês e para quem.</p>${fpTiles(t,pg,t-pg)}${fpPorForn(l)}
-<h3 class="sec">Compras fechadas</h3>${l.map(c=>`<div class="tcard"><div class="tctop" style="justify-content:space-between;margin:0 0 8px"><div><b>${esc(fname(c.forn))}</b> <span class="mu">${esc(c.desc)}</span>${c.vis===false?' <span class="chip">oculto no portal</span>':''}</div><div><b>${brl(fpT(c))}</b> <span class="mu">· pago ${brl(fpP(c))}</span> <button class="btn ghost" onclick="fpOpen('${p.id}','${c.id}')">Editar</button></div></div>${c.parc.map((x,i)=>`<div class="tctop" style="margin:0 0 6px"><span style="width:44px" class="mu">${i+1}/${c.parc.length}</span><input type="date" class="ci" value="${x.d||''}" onchange="fpSet('${c.id}','${x.id}','d',this.value)" aria-label="Vencimento"><input type="number" min="0" step="0.01" class="ci" style="width:130px" value="${x.v}" onchange="fpSet('${c.id}','${x.id}','v',this.value)" aria-label="Valor"><label style="margin:0;display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" style="width:auto"${x.pago?' checked':''} onchange="fpSet('${c.id}','${x.id}','pago',this.checked)"> paga</label><button class="x" onclick="fpDelP('${c.id}','${x.id}')" aria-label="Remover parcela">×</button></div>`).join('')}<button class="lnk" style="margin:4px 0 0" onclick="fpAddP('${c.id}')">+ Parcela</button></div>`).join('')||'<p class="empty">Nenhuma compra fechada ainda. Cadastre cada compra com o fornecedor, o valor e as parcelas.</p>'}
-${l.length?`<h3 class="sec">Pagamentos por mês</h3>${fpMeses(l)}`:''}`}
-function fpgPortal(p){const l=fpL(p.id).filter(c=>c.vis!==false),t=l.reduce((a,c)=>a+fpT(c),0),pg=l.reduce((a,c)=>a+fpP(c),0);
-return `<h2>Pagamentos a fornecedores</h2><p class="more" style="margin-bottom:6px">O que você contratou com cada fornecedor, o que já foi pago e o que vence a cada mês.</p>${l.length?fpTiles(t,pg,t-pg)+fpPorForn(l)+'<h3 class="sec">A pagar por mês</h3>'+fpMeses(l):'<p class="empty">Nenhum pagamento a fornecedor cadastrado ainda.</p>'}`}
+/* Fluxo unico (27/12/2026): Pagamentos a fornecedores e so LEITURA.
+   Fonte: item fechado da lista de compras (parcelas em x.parc, geradas
+   no item) + orcamento aprovado sem fechamento antigo + cadastro manual
+   antigo (db.fpag), que continua visivel sem duplicar: orcamento com
+   fechamento antigo entra pelo fpag, nao duas vezes. Marcar parcela
+   paga aqui reflete no item da lista. */
+function fpFluxo(pid,portal){
+  const out=[];
+  (db.compras||[]).filter(x=>x.pid===pid&&typeof cpFechado==='function'&&cpFechado(x)).forEach(x=>{
+    if(portal&&(x.parcPlan||{}).vis===false)return;
+    const parc=(Array.isArray(x.parc)&&x.parc.length)?x.parc:[{id:'av-'+x.id,v:cpTot(x),d:'',pago:x.status==='Pago',rot:'À vista'}];
+    parc.forEach((par,i)=>out.push({fonte:'compra',cid:x.id,parcId:par.id,forn:(x.q[x.esc]||{}).f||'',desc:x.item||'Item da lista',rot:par.rot||((i+1)+'/'+parc.length),v:Number(par.v)||0,d:par.d||'',pago:!!par.pago}));
+  });
+  const legados=fpL(pid).filter(c=>!portal||c.vis!==false);
+  legados.forEach(c=>c.parc.forEach((par,i)=>out.push({fonte:'antigo',cid:c.id,parcId:par.id,forn:c.forn,desc:c.desc||'Compra fechada',rot:(i+1)+'/'+c.parc.length,v:Number(par.v)||0,d:par.d||'',pago:!!par.pago,quoteId:c.quoteId||''})));
+  (db.quotes||[]).filter(q=>q.pid===pid&&q.status==='Aprovado'&&!(db.fpag||[]).some(c=>c.quoteId===q.id))
+    .forEach(q=>out.push({fonte:'orcamento',cid:q.id,parcId:'',forn:q.forn||'',desc:[q.cat,q.desc].filter(Boolean).join(' · ')||'Orçamento aprovado',rot:'À vista',v:Number(q.valor)||0,d:'',pago:false}));
+  return out.sort((a,b)=>(a.d||'9999').localeCompare(b.d||'9999'));
+}
+function fpFluxoMeses(l,ed){
+  const hoje=iso(new Date()),g={};
+  l.forEach(o=>{const k=(o.d||'').slice(0,7)||'—';(g[k]=g[k]||[]).push(o)});
+  return Object.keys(g).sort((a,b)=>a==='—'?1:b==='—'?-1:a.localeCompare(b)).map(k=>{
+    const L=g[k],ab=L.filter(o=>!o.pago).reduce((a,o)=>a+o.v,0),tt=L.reduce((a,o)=>a+o.v,0);
+    return `<div class="tcard"><div class="tctop" style="justify-content:space-between;margin:0 0 6px"><h3 style="margin:0;text-transform:capitalize">${k==='—'?'Sem data definida':MESES[+k.slice(5,7)-1]+' '+k.slice(0,4)}</h3><span>${ab>0?`A pagar <b>${brl(ab)}</b>`:'<span class="mu">Tudo pago</span>'}<span class="mu"> · total ${brl(tt)}</span></span></div>${L.map(o=>{
+      const chk=ed&&o.fonte==='compra'?`<input type="checkbox" style="width:auto" ${o.pago?'checked':''} onchange="cpParcPago('${o.cid}','${o.parcId}',this.checked)" aria-label="Parcela paga"> `
+        :ed&&o.fonte==='antigo'?`<input type="checkbox" style="width:auto" ${o.pago?'checked':''} onchange="fpSet('${o.cid}','${o.parcId}','pago',this.checked)" aria-label="Parcela paga"> `:'';
+      return `<div class="lrw"><div class="lrb"><b>${chk}${esc(fname(o.forn)||'Fornecedor a definir')}</b><small>${esc(o.desc)} · ${esc(o.rot)}${o.d?' · vence '+fd(o.d):''}${o.fonte==='antigo'?' · cadastro antigo':o.fonte==='orcamento'?' · orçamento aprovado':''}</small></div><span class="pill" style="background:${o.pago?'rgba(111,138,106,.28)':(o.d&&o.d<hoje?'rgba(164,73,61,.2)':'var(--chip)')};color:var(--ink);margin:0">${o.pago?'Pago':(o.d&&o.d<hoje?'Atrasada':'Em aberto')}</span><span class="lrv">${brl(o.v)}</span></div>`}).join('')}</div>`;
+  }).join('');
+}
+function fpFluxoPorForn(l){
+  const by={};
+  l.forEach(o=>{const k=o.forn||'';const b=by[k]=by[k]||{t:0,p:0,n:0,tn:0,nx:''};b.t+=o.v;b.tn++;if(o.pago)b.p+=o.v;else{b.n++;if(o.d&&(!b.nx||o.d<b.nx))b.nx=o.d}});
+  const e=Object.entries(by);
+  return e.length?`<div class="tw"><table class="fpx"><tr><th>Fornecedor</th><th>Valor total</th><th>Valor pago</th><th>Valor em aberto</th><th>Parcelas em aberto</th></tr>${e.map(([f,o])=>`<tr><td><b>${esc(fname(f)||'Fornecedor a definir')}</b></td><td>${brl(o.t)}</td><td>${brl(o.p)}</td><td>${brl(o.t-o.p)}</td><td>${o.n} de ${o.tn}${o.nx?' · próxima '+fdS(o.nx):''}</td></tr>`).join('')}</table></div>`:'';
+}
+function fpgHtml(p){
+  const l=fpFluxo(p.id,false),t=l.reduce((a,o)=>a+o.v,0),pg=l.filter(o=>o.pago).reduce((a,o)=>a+o.v,0);
+  const antigos=fpL(p.id);
+  return `<div class="top" style="margin-bottom:0"><h2 style="margin:0">Pagamentos a fornecedores</h2></div>
+  <p class="more" style="margin-top:6px">Fluxo do que o cliente fechou, mês a mês, sem cadastrar de novo: nasce do item <b>Aprovado</b> na lista de compras (entrada e parcelas informadas no item) e do orçamento aprovado acima. Marcar a parcela paga aqui reflete no item. O cliente vê no portal, na aba Pagamentos.</p>
+  ${l.length?fpTiles(t,pg,t-pg)+fpFluxoPorForn(l)+'<h3 class="sec">Pagamentos por mês</h3>'+fpFluxoMeses(l,true)
+    :'<p class="empty">Nada fechado ainda. Aprove um item na lista de compras, com fornecedor escolhido, e as parcelas aparecem aqui sozinhas.</p>'}
+  ${antigos.length?`<h3 class="sec">Cadastros antigos</h3><p class="more">Compras cadastradas direto aqui antes do fluxo único. Continuam no fluxo acima, sem duplicar; edite ou exclua se for o caso.</p>${antigos.map(c=>`<div class="tcard"><div class="tctop" style="justify-content:space-between;margin:0"><div><b>${esc(fname(c.forn))}</b> <span class="mu">${esc(c.desc)}</span>${c.vis===false?' <span class="chip">oculto no portal</span>':''}</div><div><b>${brl(fpT(c))}</b> <span class="mu">· pago ${brl(fpP(c))}</span> <button class="btn ghost" onclick="fpOpen('${p.id}','${c.id}')">Editar</button></div></div></div>`).join('')}`:''}`;
+}
+function fpgPortal(p){
+  const l=fpFluxo(p.id,true),t=l.reduce((a,o)=>a+o.v,0),pg=l.filter(o=>o.pago).reduce((a,o)=>a+o.v,0);
+  return `<h2>Pagamentos a fornecedores</h2><p class="more" style="margin-bottom:6px">O que você contratou com cada fornecedor, o que já foi pago e o que vence a cada mês.</p>${l.length?fpTiles(t,pg,t-pg)+fpFluxoPorForn(l)+'<h3 class="sec">A pagar por mês</h3>'+fpFluxoMeses(l,false):'<p class="empty">Nenhum pagamento a fornecedor cadastrado ainda.</p>'}`;
+}
 
 /* ===== backup ===== */
 let bkTxt='';

@@ -6,25 +6,34 @@
    5) apoio à aprovação do cliente no portal ligada à entrega R00/R01.
    Lista de compras e briefings breves ficam nos arquivos deles. */
 
-/* ================= 1) arquivos com versão ================= */
-const ARQ_MAX=10*1024*1024;        /* limite por arquivo, avisado na tela */
-const ARQ_LOCAL_MAX=2*1024*1024;   /* sem nuvem, o arquivo fica no navegador */
-const arqTam=n=>{n=Number(n)||0;if(!n)return '';if(n<1024)return n+' B';if(n<1048576)return Math.round(n/102.4)/10+' KB';return Math.round(n/104857.6)/10+' MB'};
+/* ================= 1) arquivos: só link do Drive, por etapa e revisão =================
+   Decisão 27/12/2026: arquivo sempre passa de 10 MB, então nada de
+   upload. Cada documento guarda as revisões (R00, R01...) como links,
+   com quem cadastrou e quando. Documento antigo com upload continua
+   visível como revisão legada, sem apagar. */
 const arqQuando=v=>{if(!v)return '';const d=new Date(v);if(isNaN(d))return fd(String(v).slice(0,10));
   return d.toLocaleDateString('pt-BR')+(String(v).includes('T')?' às '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'')};
 const arqUrl=u=>/^data:/i.test(u||'')?u:(typeof safeUrl==='function'?safeUrl(u):u||'');
 const arqQuem=()=>(typeof ME==='function'&&ME())||(db.people.find(p=>p.papel==='Proprietária')||{}).nome||'Escritório';
-/* documento antigo (só link) vira versão 1 no lugar; nada é apagado nem
-   duplicado: o link continua sendo o da versão mais nova. */
+const arqEtapas=p=>{
+  const doProj=(typeof stgL==='function'?stgL(p).map(x=>x.n):[]);
+  const base=doProj.length?doProj:(typeof GN!=='undefined'?GN:[]);
+  const extras=[...new Set((db.docs||[]).filter(d=>d.pid===p.id).map(d=>d.etapa||d.tipo).filter(Boolean))].filter(e=>!base.includes(e));
+  return [...base,...extras];
+};
+const arqEtapaDe=d=>d.etapa||d.tipo||'Outros';
+const arqRevDe=(d,v,i)=>v.rev||('R'+String(i).padStart(2,'0'));
 function arqMigraDoc(d){
   if(!d)return false;let mudou=false;
   if(!Array.isArray(d.versoes)){
-    d.versoes=d.link?[{id:uid(),nome:d.titulo||'Arquivo',url:d.link,por:'',em:d.data?d.data+'T12:00:00':'',legado:true}]:[];
+    d.versoes=d.link?[{id:uid(),nome:d.titulo||'Arquivo',rev:d.revisao||'R00',url:d.link,por:'',em:d.data?d.data+'T12:00:00':'',legado:true}]:[];
     mudou=true;
   }
+  d.versoes.forEach((v,i)=>{if(!v.rev){v.rev='R'+String(i).padStart(2,'0');mudou=true}});
+  if(!d.etapa&&d.tipo){d.etapa=d.tipo;mudou=true}
   const ult=d.versoes[d.versoes.length-1];
   if(ult&&d.link!==ult.url){d.link=ult.url;mudou=true}
-  if(!ult&&d.link){d.link='';mudou=true}
+  if(ult&&d.revisao!==ult.rev){d.revisao=ult.rev;mudou=true}
   return mudou;
 }
 function arqMigraProjeto(p){
@@ -33,98 +42,82 @@ function arqMigraProjeto(p){
   if(mudou)save();
   return mudou;
 }
-const arqVersaoLinha=(d,v,i,ed,ultima)=>`<div class="row" style="align-items:center">
-  <span><b>v${i+1}</b>${ultima?' <span class="chip">atual</span>':''} ${esc(v.nome||'Arquivo')}
-  <small>${[v.por?'enviado por '+v.por:'',arqQuando(v.em),arqTam(v.tamanho),v.legado?'arquivo que já estava no projeto':''].filter(Boolean).map(esc).join(' · ')||'sem registro de envio'}</small></span>
-  <span style="white-space:nowrap"><a class="btn ghost" href="${esc(arqUrl(v.url))}" target="_blank" rel="noopener noreferrer">Abrir</a>
-  <a class="btn ghost" href="${esc(arqUrl(v.url))}" download="${esc(v.nome||'arquivo')}" target="_blank" rel="noopener noreferrer">Baixar</a>
-  ${ed?`<button class="btn ghost" onclick="arqExcluirVersao('${d.id}','${v.id}',this)" title="Excluir só esta versão; as outras ficam">Excluir versão</button>`:''}</span></div>`;
-/* substitui o dHtml simples da agenda.js: mesmo dado (db.docs), agora com
-   versões. No portal (ed=false) o cliente abre/baixa e vê as anteriores. */
-function dHtml(p,ed){
-  arqMigraProjeto(p);
-  const docs=(db.docs||[]).filter(d=>d.pid===p.id)
-    .sort((a,b)=>String((b.versoes[b.versoes.length-1]||{}).em||b.data||'').localeCompare(String((a.versoes[a.versoes.length-1]||{}).em||a.data||'')));
-  const toolbar=ed?`<div class="tcard" style="margin-bottom:12px">
-    <div class="tctop" style="margin:0;align-items:center">
-      <select class="ci" id="arq-tipo-${p.id}" aria-label="Tipo do arquivo">${(typeof DT!=='undefined'?DT:['Outro']).map(t=>`<option>${esc(t)}</option>`).join('')}</select>
-      <label class="btn" style="cursor:pointer">Enviar arquivo<input type="file" style="display:none" onchange="arqNovo('${p.id}',this)"></label>
-      <button class="btn ghost" onclick="openF('docs','',{pid:'${p.id}'})">+ Link de arquivo (Drive)</button>
-    </div>
-    <p class="more" style="margin:8px 0 0">Limite de <b>10 MB por arquivo</b>. Arquivo novo entra como versão 1; para atualizar um arquivo que já existe, use <b>+ Nova versão</b> nele: a versão anterior fica guardada, com quem enviou e quando. Sem a nuvem, arquivo de até 2 MB fica guardado no navegador; acima disso, use o link do Drive.</p>
-  </div>`:'';
-  if(!docs.length)return toolbar;
-  return toolbar+docs.map(d=>{
-    const vs=d.versoes||[],ult=vs[vs.length-1];
-    const anteriores=vs.slice(0,-1).map((v,i)=>arqVersaoLinha(d,v,i,ed,false)).join('');
-    return `<div class="tcard" style="margin-bottom:10px">
-      <div class="tctop" style="justify-content:space-between;margin:0 0 4px">
-        <span><span class="pill" style="background:var(--chip);color:var(--brand)">${esc(d.tipo||'Arquivo')}</span> <b>${esc(d.titulo||'Sem título')}</b>
-        <span class="cnt">${vs.length} vers${vs.length===1?'ão':'ões'}</span></span>
-        ${ed?`<span><label class="btn ghost" style="cursor:pointer">+ Nova versão<input type="file" style="display:none" onchange="arqNovaVersao('${d.id}',this)"></label>
-        <button class="btn ghost" onclick="openF('docs','${d.id}')">Editar</button></span>`:''}
-      </div>
-      ${ult?arqVersaoLinha(d,ult,vs.length-1,ed,true):'<p class="empty" style="padding:4px 0">Nenhuma versão deste arquivo. Envie a primeira em + Nova versão.</p>'}
-      ${anteriores?`<details style="margin-top:6px"><summary style="cursor:pointer;color:var(--brand)">Versões anteriores (${vs.length-1})</summary>${anteriores}</details>`:''}
-    </div>`;
-  }).join('');
+function arqSalvarLink(pid){
+  const g=id=>(document.getElementById(id)||{}).value||'';
+  const etapa=g('arq-etapa-'+pid).trim(),titulo=g('arq-titulo-'+pid).trim(),
+        rev=(g('arq-rev-'+pid).trim()||'R00').toUpperCase(),link=g('arq-link-'+pid).trim();
+  if(!titulo){toast('Dê um título ao arquivo.');return}
+  if(!/^https?:\/\//i.test(link)){toast('Cole o link do Drive (começando com https://).');return}
+  const docs=db.docs||(db.docs=[]);
+  let d=docs.find(x=>x.pid===pid&&arqEtapaDe(x)===etapa&&(x.titulo||'').trim().toLowerCase()===titulo.toLowerCase());
+  const versao={id:uid(),nome:titulo,rev,url:link,por:arqQuem(),em:new Date().toISOString()};
+  if(d){
+    arqMigraDoc(d);
+    if(d.versoes.some(v=>v.rev===rev)){toast('A revisão '+rev+' já existe neste arquivo. Usa a próxima, tipo R01.');return}
+    d.versoes.push(versao);d.etapa=etapa;d.tipo=etapa;
+  }else{
+    d={id:uid(),pid,etapa,tipo:etapa,titulo,data:iso(new Date()),link,versoes:[versao]};
+    docs.push(d);
+  }
+  d.link=link;d.revisao=rev;d.data=iso(new Date());
+  save();render();toast('Link guardado em '+etapa+' · '+titulo+' · '+rev+'.');
 }
-function arqLerDataUrl(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(file)})}
-/* reaproveita o armazenamento que já existe (bucket fotos do Supabase, via
-   NL_UPLOAD_FILE do index.html). Se a nuvem recusar ou não houver login,
-   arquivo pequeno fica embutido; grande não é guardado pela metade. */
-async function arqEnviar(file){
-  if(!file)throw new Error('nenhum arquivo');
-  if(file.size>ARQ_MAX)throw new Error('limite');
-  if(window.NL_UPLOAD_FILE){
-    try{const r=await window.NL_UPLOAD_FILE(file);return {url:r.url,path:r.path||'',onde:'nuvem'}}
-    catch(e){
-      if(file.size>ARQ_LOCAL_MAX)throw new Error('nuvem');
-      toast('A nuvem recusou o envio; o arquivo ficou guardado no navegador (até 2 MB).');
-    }
-  }else if(file.size>ARQ_LOCAL_MAX)throw new Error('sem-nuvem');
-  return {url:await arqLerDataUrl(file),path:'',onde:'navegador'};
-}
-function arqErro(e,file){
-  if(e&&e.message==='limite')toast('Arquivo com '+arqTam(file.size)+': o limite é 10 MB por arquivo. Compacta, divide ou manda pelo link do Drive.');
-  else if(e&&e.message==='nuvem')toast('A nuvem recusou esse arquivo (tipo ou tamanho) e ele passa de 2 MB, então não coube no navegador. Tenta de novo ou usa o link do Drive.');
-  else if(e&&e.message==='sem-nuvem')toast('Sem login na nuvem, só arquivo de até 2 MB fica guardado aqui. Esse tem '+arqTam(file.size)+': entra com login ou usa o link do Drive.');
-  else toast('Não foi possível enviar o arquivo.');
-}
-async function arqNovo(pid,inp){
-  const file=inp.files&&inp.files[0];inp.value='';if(!file)return;
-  toast('Enviando '+file.name+'…');
-  try{
-    const r=await arqEnviar(file);
-    const tipo=(document.getElementById('arq-tipo-'+pid)||{}).value||'Outro';
-    db.docs.push({id:uid(),pid,tipo,titulo:file.name.replace(/\.[^.]+$/,''),data:iso(new Date()),link:r.url,
-      versoes:[{id:uid(),nome:file.name,url:r.url,path:r.path,tamanho:file.size,tipoArq:file.type||'',por:arqQuem(),em:new Date().toISOString()}]});
-    save();render();toast('Arquivo enviado como versão 1.');
-  }catch(e){arqErro(e,file)}
-}
-async function arqNovaVersao(docId,inp){
-  const file=inp.files&&inp.files[0];inp.value='';if(!file)return;
-  const d=(db.docs||[]).find(x=>x.id===docId);if(!d)return;
-  arqMigraDoc(d);
-  toast('Enviando nova versão de '+d.titulo+'…');
-  try{
-    const r=await arqEnviar(file);
-    d.versoes.push({id:uid(),nome:file.name,url:r.url,path:r.path,tamanho:file.size,tipoArq:file.type||'',por:arqQuem(),em:new Date().toISOString()});
-    d.link=r.url;d.data=iso(new Date());
-    save();render();toast('Nova versão guardada: agora é a v'+d.versoes.length+'. A anterior continua no arquivo.');
-  }catch(e){arqErro(e,file)}
-}
-function arqExcluirVersao(docId,vid,btn){
+function arqExcluirRevisao(docId,vid,btn){
   const d=(db.docs||[]).find(x=>x.id===docId);if(!d)return;
   arqMigraDoc(d);
   const i=d.versoes.findIndex(v=>v.id===vid);if(i<0)return;
-  if(btn&&typeof sure==='function'&&!sure(btn,'arqv'+vid,'Excluir só a v'+(i+1)+'?'))return;
-  const [fora]=d.versoes.splice(i,1);
+  if(btn&&typeof sure==='function'&&!sure(btn,'arqv'+vid,'Excluir só a '+arqRevDe(d,d.versoes[i],i)+'?'))return;
+  d.versoes.splice(i,1);
   const ult=d.versoes[d.versoes.length-1];
-  d.link=ult?ult.url:'';
-  if(fora.path&&window.NL_DELETE_FILE)window.NL_DELETE_FILE(fora.path).catch(()=>{});
+  d.link=ult?ult.url:'';d.revisao=ult?ult.rev:'';
   save();render();
-  toast('Versão excluída. '+(d.versoes.length?'As outras '+d.versoes.length+' versão(ões) continuam.':'O arquivo ficou sem versão; o cadastro dele continua aqui.'));
+  toast('Revisão excluída. '+(d.versoes.length?'As outras '+d.versoes.length+' continuam.':'O arquivo ficou sem revisão; o cadastro dele continua aqui.'));
+}
+function arqExcluirDoc(docId,btn){
+  const d=(db.docs||[]).find(x=>x.id===docId);if(!d)return;
+  if(btn&&typeof sure==='function'&&!sure(btn,'arqd'+docId,'Excluir o arquivo e as revisões?'))return;
+  db.docs=db.docs.filter(x=>x.id!==docId);
+  save();render();toast('Arquivo excluído.');
+}
+const arqRevLinha=(d,v,i,ed,ultima)=>`<div class="row" style="align-items:center">
+  <span><span class="chip" style="${ultima?'background:var(--brand);color:var(--bg)':''}">${esc(arqRevDe(d,v,i))}</span>${ultima?' <b>atual</b>':''}
+  <small>${[v.por?'cadastrado por '+v.por:'',arqQuando(v.em),v.legado?'link que já estava no projeto':''].filter(Boolean).map(esc).join(' · ')||'sem registro de cadastro'}</small></span>
+  <span style="white-space:nowrap"><a class="btn ghost" href="${esc(arqUrl(v.url))}" target="_blank" rel="noopener noreferrer">Abrir no Drive</a>
+  ${ed?`<button class="btn ghost" onclick="arqExcluirRevisao('${d.id}','${v.id}',this)" title="Excluir só esta revisão; as outras ficam">Excluir</button>`:''}</span></div>`;
+function dHtml(p,ed){
+  arqMigraProjeto(p);
+  const docs=(db.docs||[]).filter(d=>d.pid===p.id);
+  const etapas=arqEtapas(p);
+  const toolbar=ed?`<div class="tcard" style="margin-bottom:14px">
+    <h3 style="margin:0 0 8px">Novo link do Drive</h3>
+    <div class="tctop" style="margin:0;align-items:center">
+      <select class="ci" id="arq-etapa-${p.id}" aria-label="Etapa do arquivo">${etapas.map(t=>`<option>${esc(t)}</option>`).join('')}</select>
+      <input class="ci" id="arq-titulo-${p.id}" placeholder="Título (ex.: Caderno executivo)" style="flex:1;min-width:180px" aria-label="Título do arquivo">
+      <input class="ci" id="arq-rev-${p.id}" placeholder="R00" value="R00" style="width:76px" aria-label="Revisão">
+      <input class="ci" id="arq-link-${p.id}" placeholder="Cole o link do Drive" style="flex:2;min-width:220px" aria-label="Link do Drive">
+      <button class="btn" onclick="arqSalvarLink('${p.id}')">Guardar link</button>
+    </div>
+    <p class="more" style="margin:8px 0 0">Só link, sem upload: o arquivo fica no Drive. Mesmo título na mesma etapa com revisão nova (R01, R02…) entra como revisão do mesmo arquivo, e a anterior continua guardada.</p>
+  </div>`:'';
+  if(!docs.length)return toolbar+(ed?'':'');
+  const grupos=etapas.filter(e=>docs.some(d=>arqEtapaDe(d)===e));
+  return toolbar+grupos.map(etapa=>{
+    const daEtapa=docs.filter(d=>arqEtapaDe(d)===etapa)
+      .sort((a,b)=>(a.titulo||'').localeCompare(b.titulo||''));
+    return `<h3 class="sec" style="margin-top:18px">${esc(etapa)} <span class="cnt">${daEtapa.length} arquivo${daEtapa.length===1?'':'s'}</span></h3>`
+      +daEtapa.map(d=>{
+        const vs=d.versoes||[],ult=vs[vs.length-1];
+        const anteriores=vs.slice(0,-1).map((v,i)=>arqRevLinha(d,v,i,ed,false)).join('');
+        return `<div class="tcard" style="margin-bottom:10px">
+          <div class="tctop" style="justify-content:space-between;margin:0 0 4px">
+            <span><b>${esc(d.titulo||'Sem título')}</b> <span class="cnt">${vs.length} revis${vs.length===1?'ão':'ões'}</span></span>
+            ${ed?`<button class="btn ghost" onclick="arqExcluirDoc('${d.id}',this)">Excluir arquivo</button>`:''}
+          </div>
+          ${ult?arqRevLinha(d,ult,vs.length-1,ed,true):'<p class="empty" style="padding:4px 0">Sem revisão ainda. Guarda o link acima com este título.</p>'}
+          ${anteriores?`<details style="margin-top:6px"><summary style="cursor:pointer;color:var(--brand)">Revisões anteriores (${vs.length-1})</summary>${anteriores}</details>`:''}
+        </div>`;
+      }).join('');
+  }).join('');
 }
 
 /* ================= 2) Pix da parcela ================= */

@@ -355,7 +355,7 @@ function vHome(){
   ${pendHtml}
   <h2 style="margin-top:30px">Agenda e cronograma</h2>
   <div style="margin-bottom:34px">${homeAgendaHtml()}</div>
-  <p class="mu" style="font-size:12px;text-align:right">versão 27/12/2026 · inicial 2 · projeto 3 · compras 3 · checks 1 · fornecedores 1 · busca orçamentos 1 · análise etapa 3 · modelos por tipo 1</p>`;
+  <p class="mu" style="font-size:12px;text-align:right">versão 27/12/2026 · inicial 2 · projeto 3 · compras 3 · checks 1 · fornecedores 1 · busca orçamentos 1 · análise etapa 3 · modelos por tipo 1 · fluxo compras 1</p>`;
 }
 
 /* ================= feriados e cronograma (base existente) ================= */

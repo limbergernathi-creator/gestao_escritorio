@@ -33,7 +33,7 @@ const ESC_CSS=`
 .esc-doc *{box-sizing:border-box}
 .esc-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;border-bottom:1px solid #e3ded4;padding-bottom:16px}
 .esc-hdl{display:flex;gap:14px;align-items:center;min-width:0}
-.esc-mark{width:46px;height:46px;flex:none;background:#141414;color:#fff;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;letter-spacing:.04em}
+.esc-logo{background:var(--logo) no-repeat left center/contain;width:230px;max-width:52vw;aspect-ratio:560/90;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .esc-esc-nome{font-size:16.5px;font-weight:700;line-height:1.25}
 .esc-esc-sub{font-size:13px;color:#6f6f6f;margin-top:2px}
 .esc-hdr{text-align:right;flex:none}
@@ -160,8 +160,8 @@ function escDoc(p,mode){
   };
   return `<div class="esc-doc${mode==='pdf'?' esc-pdf':''}">
   <header class="esc-hd">
-    <div class="esc-hdl"><div class="esc-mark" aria-hidden="true">${esc(escIniciais())}</div>
-    <div><div class="esc-esc-nome">${esc(escNomeEsc())}</div>${contato?`<div class="esc-esc-sub">${esc(contato)}</div>`:''}</div></div>
+    <div class="esc-hdl"><div><div class="esc-logo" role="img" aria-label="Logo ${esc(escNomeEsc())}"></div>
+    ${contato?`<div class="esc-esc-sub" style="margin-top:6px">${esc(contato)}</div>`:''}</div></div>
     <div class="esc-hdr"><div class="esc-tipo"><i></i>ESCOPO DE OBRA</div><div class="esc-cod">${escCodigo(p)} · ${dataTxt}</div></div>
   </header>
   <h2 class="esc-tit">Escopo de obra</h2>
