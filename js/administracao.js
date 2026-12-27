@@ -328,6 +328,23 @@ return Object.keys(g).sort((a,b)=>a==='—'?1:b==='—'?-1:a.localeCompare(b)).m
 return `<div class="tcard"><div class="tctop" style="justify-content:space-between;margin:0 0 6px"><h3 style="margin:0;text-transform:capitalize">${k==='—'?'Sem data definida':MESES[+k.slice(5,7)-1]+' '+k.slice(0,4)}</h3><span>${ab>0?`A pagar <b>${brl(ab)}</b>`:'<span class="mu">Tudo pago</span>'}<span class="mu"> · total ${brl(tt)}</span></span></div>${L.map(o=>`<div class="lrw"><div class="lrb"><b>${esc(fname(o.c.forn))}</b><small>${esc(o.c.desc)}${o.c.desc?' · ':''}parcela ${o.i+1}/${o.n}${o.x.d?' · vence '+fd(o.x.d):''}</small></div><span class="pill" style="background:${o.x.pago?'rgba(111,138,106,.28)':(o.x.d&&o.x.d<hoje?'rgba(164,73,61,.2)':'var(--chip)')};color:var(--ink);margin:0">${o.x.pago?'Pago':(o.x.d&&o.x.d<hoje?'Atrasada':'Em aberto')}</span><span class="lrv">${brl(o.x.v)}</span></div>`).join('')}</div>`}).join('')}
 function fpPorForn(l){const by={};l.forEach(c=>{const o=by[c.forn]=by[c.forn]||{t:0,p:0,n:0,tn:0,nx:''};c.parc.forEach(x=>{o.t+=Number(x.v)||0;o.tn++;if(x.pago)o.p+=Number(x.v)||0;else{o.n++;if(x.d&&(!o.nx||x.d<o.nx))o.nx=x.d}})});
 const e=Object.entries(by);return e.length?`<div class="tw"><table class="fpx"><tr><th>Fornecedor</th><th>Valor total</th><th>Valor pago</th><th>Valor em aberto</th><th>Parcelas em aberto</th></tr>${e.map(([f,o])=>`<tr><td><b>${esc(fname(f))}</b></td><td>${brl(o.t)}</td><td>${brl(o.p)}</td><td>${brl(o.t-o.p)}</td><td>${o.n} de ${o.tn}${o.nx?' · próxima '+fdS(o.nx):''}</td></tr>`).join('')}</table></div>`:''}
+/* Orçamento aprovado vira fechamento com fornecedor sozinho, uma vez só
+   (quoteId amarra). É dinheiro do cliente direto pro fornecedor, fora do
+   financeiro do projeto/escritório. Parcela nasce única e sem data:
+   ela ajusta valor, parcelas e vencimentos na própria tela. */
+function quoteFechamento(q){
+  if(!q||!q.pid)return null;
+  db.fpag=db.fpag||[];
+  const ja=db.fpag.find(c=>c.quoteId===q.id);
+  if(ja)return ja;
+  const c={id:uid(),pid:q.pid,forn:q.forn||'',quoteId:q.id,vis:true,
+    desc:[q.cat,q.desc].filter(Boolean).join(' · ')||'Orçamento aprovado',
+    parc:[{id:uid(),v:Number(q.valor)||0,d:'',pago:false}]};
+  db.fpag.push(c);
+  if(typeof toast==='function')toast('Orçamento aprovado: fechamento com fornecedor criado em Orçamentos.');
+  return c;
+}
+function quoteFechamentoBtn(id){const q=db.quotes.find(x=>x.id===id);if(q){quoteFechamento(q);save();render()}}
 function fpgHtml(p){const l=fpL(p.id),t=l.reduce((a,c)=>a+fpT(c),0),pg=l.reduce((a,c)=>a+fpP(c),0);
 return `<div class="top" style="margin-bottom:0"><h2 style="margin:0">Pagamentos a fornecedores</h2><button class="btn" onclick="fpOpen('${p.id}')">+ Nova compra fechada</button></div><p class="more" style="margin-top:6px">Compras fechadas pelo cliente com cada fornecedor. O cliente vê no portal, na aba Pagamentos, quanto paga a cada mês e para quem.</p>${fpTiles(t,pg,t-pg)}${fpPorForn(l)}
 <h3 class="sec">Compras fechadas</h3>${l.map(c=>`<div class="tcard"><div class="tctop" style="justify-content:space-between;margin:0 0 8px"><div><b>${esc(fname(c.forn))}</b> <span class="mu">${esc(c.desc)}</span>${c.vis===false?' <span class="chip">oculto no portal</span>':''}</div><div><b>${brl(fpT(c))}</b> <span class="mu">· pago ${brl(fpP(c))}</span> <button class="btn ghost" onclick="fpOpen('${p.id}','${c.id}')">Editar</button></div></div>${c.parc.map((x,i)=>`<div class="tctop" style="margin:0 0 6px"><span style="width:44px" class="mu">${i+1}/${c.parc.length}</span><input type="date" class="ci" value="${x.d||''}" onchange="fpSet('${c.id}','${x.id}','d',this.value)" aria-label="Vencimento"><input type="number" min="0" step="0.01" class="ci" style="width:130px" value="${x.v}" onchange="fpSet('${c.id}','${x.id}','v',this.value)" aria-label="Valor"><label style="margin:0;display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" style="width:auto"${x.pago?' checked':''} onchange="fpSet('${c.id}','${x.id}','pago',this.checked)"> paga</label><button class="x" onclick="fpDelP('${c.id}','${x.id}')" aria-label="Remover parcela">×</button></div>`).join('')}<button class="lnk" style="margin:4px 0 0" onclick="fpAddP('${c.id}')">+ Parcela</button></div>`).join('')||'<p class="empty">Nenhuma compra fechada ainda. Cadastre cada compra com o fornecedor, o valor e as parcelas.</p>'}

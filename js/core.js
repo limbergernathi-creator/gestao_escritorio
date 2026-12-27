@@ -36,12 +36,12 @@ let view='home',cur='',wo=0,fm=iso(new Date()).slice(0,7);
 let qa='',rz=0;
 let pv='jr',so={};
 let tv='board',tfp='*',tfj='*';
-let ptab='jr',pfr='*',atab='of';
+let ptab='jr',pfr='*',atab='pe';
 let hmod='sem',ahm=iso(new Date()).slice(0,7),ot='opp',oc='';
 let pedit=true;
 let pc='',cm=iso(new Date()).slice(0,7);
 let hv='proj',hm=iso(new Date()).slice(0,7),ap='',apo=0;
-function nav(v,id){if(typeof duMode==='function'&&duMode()){render();return}if(v==='tasks'){v='agenda';atab='tk'}view=v;cur=id||'';Q={};etm=false;if(v==='project')ptab='vg';document.body.classList.remove('menu');render();window.scrollTo(0,0)}
+function nav(v,id){if(typeof duMode==='function'&&duMode()){render();return}if(v==='tasks'){v='agenda';atab='tk'}else if(v==='agenda'){atab='pe';if(typeof ME==='function')ap=ME()}view=v;cur=id||'';Q={};etm=false;if(v==='project')ptab='vg';document.body.classList.remove('menu');render();window.scrollTo(0,0)}
 function render(){
 if(typeof duMode==='function'&&duMode()){document.body.classList.add('duguest');$('#main').innerHTML=duGuestView();return}
 document.body.classList.remove('duguest');
