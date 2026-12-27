@@ -1,6 +1,6 @@
 /* core.js - Estado, utilidades, navegação e renderização. Trecho movido do index.html original, sem mudança de lógica. */
 const KEY='nl-gestao-v2';
-let db={clients:[],projects:[],events:[],tasks:[],fin:[],people:[],holidays:[],hours:[],quick:[],timer:null,quotes:[],docs:[],preview:'',obra:[],orc:[],cfg:null,msgs:[],tpl:[],look:{},pdocs:[],pmsgs:[],rh:[],notifs:[],convs:[],cmsg:[],apr:[],fixas:[],forn:[],compras:[],base:[],ckt:[],play:[],pessoal:[],opp:[],fpag:[],obq:[],links:[],ftpl:[],pform:[]};
+let db={clients:[],projects:[],events:[],tasks:[],fin:[],people:[],holidays:[],hours:[],quick:[],timer:null,quotes:[],docs:[],preview:'',obra:[],orc:[],cfg:null,msgs:[],tpl:[],look:{},pdocs:[],pmsgs:[],rh:[],notifs:[],convs:[],cmsg:[],apr:[],fixas:[],forn:[],compras:[],base:[],ckt:[],play:[],pessoal:[],opp:[],prop:[],contr:[],propResp:[],ectas:[],fpag:[],obq:[],links:[],ftpl:[],pform:[],emailFila:[]};
 try{const s=localStorage.getItem(KEY);if(s)db=Object.assign(db,JSON.parse(s))}catch(e){}
 db.tasks.forEach(t=>{if(!t.status)t.status=t.done?((db.look&&db.look.statusDone)||'Finalizada'):((db.look&&db.look.status&&db.look.status[0])||'Não iniciada')}); /* etapa 6 */
 db.quick=(db.quick||[]).filter(q=>!q.done);
@@ -26,7 +26,7 @@ clients:{t:'cliente',f:[['nome','Nome','text'],['tel','WhatsApp','text'],['email
 projects:{t:'projeto',f:[['nome','Nome do projeto','text'],['cid','Cliente','client'],['tipos','Tipo de projeto','ptipos'],['cidade','Cidade','text'],['endereco','Endereço da obra','text'],['metragem','Metragem (m²)','number'],['valor','Valor do projeto (R$)','number'],['parcelas','Nº de parcelas (criadas no financeiro)','number'],['venc1','Vencimento da 1ª parcela (vazio = sem data prevista)','date'],['contrato','Contrato assinado em','date'],['etapa','Etapa atual','sel',ET],['tags','Status','ptags'],['obs','Observações','area']]},
 events:{t:'compromisso',f:[['titulo','Título','text'],['data','Data','date'],['hora','Hora','time'],['tipo','Tipo','sel',EV],['resp','Responsável','person'],['cid','Cliente','client'],['obs','Observações','area']]},
 tasks:{t:'tarefa',f:[['txt','Tarefa','text'],['pid','Projeto','project'],['gp','Grupo','sel',GN],['resp','Responsável','person'],['prazo','Prazo','date'],['obs','Observação','area']]},
-fin:{t:'lançamento',f:[['desc','Descrição','text'],['pid','Projeto','project'],['cid','Cliente','client'],['tipo','Tipo','sel',FT],['valor','Valor (R$)','number'],['data','Vencimento (vazio = sem data prevista)','date'],['cat','Categoria da despesa','ocat'],['forma','Forma de pagamento','text'],['pago','Pago','chk']]}
+fin:{t:'lançamento',f:[['desc','Descrição','text'],['pid','Projeto','project'],['cid','Cliente','client'],['tipo','Tipo','sel',FT],['valor','Valor (R$)','number'],['data','Vencimento (vazio = sem data prevista)','date'],['cat','Categoria da despesa','ocat'],['forma','Forma de pagamento','text'],['conta','Conta do escritório','ectas'],['pago','Pago','chk']]}
 };
 S.people={t:'membro',f:[['nome','Nome','text'],['funcao','Função','role'],['email','E-mail','email'],['tel','WhatsApp','text'],['aniv','Aniversário','date'],['cor','Cor nas etiquetas','cor']]};
 S.holidays={t:'feriado',f:[['nome','Nome','text'],['data','Data','date']]};

@@ -62,12 +62,15 @@ function seedTpl(){if(db.tpl&&db.tpl.some(x=>x.v>=2))return;if(CL.on&&!CL.owner)
 function mkTask(pid,tp,a){return {id:uid(),txt:tp.nome.replace(/\{ambiente\}/g,a||'').trim(),resp:'',pid,gp:tp.etapa,status:ST[0],prazo:'',obs:'',amb:a||'',sub:lines(tp.subs).map(txt=>({id:uid(),txt,done:false}))}}
 
 function expand(pid,tp){const p=db.projects.find(x=>x.id===pid)||{};if(!tplOk(tp,p))return [];
-/* etapa 5: arquitetonico+interiores - tarefa padrao cai na etapa do seu tipo; tarefa comum (sem tipo) fica no arquitetonico */
-const suf=escopoProj(p)==='Arquitetônico + interiores'?(tp.tipo==='Interiores'?' (interiores)':' (arquitetônico)'):'',gp=tp.etapa+suf;
-if(!stgN(p).includes(gp))return [];const have=db.tasks.filter(t=>t.pid===pid).map(t=>t.gp+'|'+t.txt),out=[],m=modoOf(tp),amb=p.amb||[];
+/* modelos por tipo: tarefa padrao cai na etapa do seu tipo (comum fica no
+   arquitetonico quando os dois); tplEtapaNome casa com etapa com ou sem
+   sufixo, pra trocar o tipo nao duplicar tarefa ja criada */
+const gp=typeof tplEtapaNome==='function'?tplEtapaNome(tp,p):tp.etapa;
+if(!gp)return [];const have=new Set(db.tasks.filter(t=>t.pid===pid).map(t=>t.gp+'|'+t.txt)),out=[],m=modoOf(tp),amb=p.amb||[];
 const mk=a=>{const t=mkTask(pid,tp,a);t.gp=gp;return t};
-if(m==='amb')amb.forEach(a=>{const t=mk(a);if(!have.includes(t.gp+'|'+t.txt))out.push(t)});
-else{const t=mk('');if(m==='sub')amb.forEach(a=>t.sub.push({id:uid(),txt:a,done:false}));if(!have.includes(t.gp+'|'+t.txt))out.push(t)}
+const push=t=>{const k=t.gp+'|'+t.txt;if(!have.has(k)){have.add(k);out.push(t)}};
+if(m==='amb')amb.forEach(a=>push(mk(a)));
+else{const t=mk('');if(m==='sub')amb.forEach(a=>t.sub.push({id:uid(),txt:a,done:false}));push(t)}
 return out}
 function addTpl(pid){db.tpl.forEach(tp=>db.tasks.push(...expand(pid,tp)));save();render()}
 function addFromTpl(pid,id){const tp=db.tpl.find(x=>x.id===id);if(!tp)return;db.tasks.push(...expand(pid,tp));save();render()}

@@ -156,17 +156,16 @@ function permDraftSave(){
   permDraft=null;save();render();toast('Permissões salvas.');
 }
 function personPermsHtml(m){
-  const editing=permDraft&&permDraft.kind==='person'&&permDraft.id===m.id;
-  const perms=editing?permDraft.perms:personPerms(m);
+  /* análise etapa 1: sem interruptores no cadastro da equipe. A seleção
+     fica só no padrão por papel, em Configurações. Personalização antiga
+     (m.perms) não foi apagada e continua valendo em can(), até voltar ao papel. */
   const role=roleOf(m);
-  return `<div class="tcard"><div class="tctop" style="justify-content:space-between;margin:0 0 6px">
-    <h3 style="margin:0">Personalizar permissões</h3>
-    ${editing?`<span class="tools"><button class="btn ghost" onclick="permDraftCancel()">Cancelar</button><button class="btn" onclick="permDraftSave()">Salvar</button></span>`
-             :`<button class="btn ghost" onclick="permDraftStart('person','${m.id}',personPerms(db.people.find(x=>x.id==='${m.id}')))">Editar permissões</button>`}
-    </div>
-    <p class="more" style="margin:0 0 10px">Base do papel <b>${esc(role?role.nome:'Colaborador')}</b>${m.perms?' com personalização desta pessoa':''}. O que mudar aqui vale só para ${esc(m.nome.split(' ')[0])}.</p>
-    <div class="${editing?'':'pm-ro'}">${permGroupsHtml(perms,'permDraftSet')}</div>
-    ${m.perms&&!editing?`<button class="lnk" onclick="const m=db.people.find(x=>x.id==='${m.id}');if(m){delete m.perms;save();render()}">Voltar às permissões do papel</button>`:''}
+  const on=PERM_KEYS.filter(k=>personPerms(m)[k]).length;
+  return `<div class="tcard">
+    <h3 style="margin-top:0">Permissões</h3>
+    <p class="more" style="margin:0 0 10px">Papel <b>${esc(role?role.nome:'Colaborador')}</b> · ${on}/${PERM_KEYS.length} permissões${m.perms?' · com personalização antiga desta pessoa, ainda valendo':''}. Os interruptores ficam no padrão de cada papel, em Configurações; aqui só se escolhe o papel (em Função).</p>
+    <button class="btn ghost" onclick="cfs='eq';cfO.rp=true;nav('cfg2')">Abrir papéis e permissões</button>
+    ${m.perms?`<button class="lnk" onclick="const m=db.people.find(x=>x.id==='${m.id}');if(m){delete m.perms;save();render()}">Voltar às permissões do papel</button>`:''}
   </div>`;
 }
 function roleCreate(){
@@ -189,7 +188,7 @@ function roleDel(id,btn){
 }
 function rolesHtml(){
   const list=rolesList();
-  return `<p class="more" style="margin:0 0 12px">O papel define o que cada pessoa vê e faz. Crie um a partir de um papel parecido e ajuste só o que muda. Na ficha de cada pessoa dá para personalizar por cima do papel.</p>
+  return `<p class="more" style="margin:0 0 12px">O papel define o que cada pessoa vê e faz. Crie um a partir de um papel parecido e ajuste só o que muda. É aqui, no padrão de cada papel, que ficam os interruptores; na ficha de cada pessoa só se escolhe o papel.</p>
   <div class="tctop" style="margin:0 0 14px;flex-wrap:wrap">
     <input id="rolename" class="ci" placeholder="Nome do novo papel (ex.: Arquiteto sênior)" style="flex:1;min-width:200px">
     <select id="rolebase" class="ci" aria-label="Criar a partir de">${list.map(r=>`<option value="${r.id}">a partir de ${esc(r.nome)}</option>`).join('')}</select>
@@ -245,7 +244,7 @@ function vMember(){
       <select class="ci" onchange="const m=db.people.find(x=>x.id==='${m.id}');if(m){m.roleId=this.value;const r=rolesList().find(x=>x.id===this.value);if(r)m.funcao=r.nome;save();render()}" aria-label="Função da pessoa">
         ${rolesList().map(r=>`<option value="${r.id}"${role&&r.id===role.id?' selected':''}>${esc(r.nome)}</option>`).join('')}
       </select>
-      <p class="more" style="margin-top:8px">Trocar a função muda a base de permissões. A personalização abaixo continua valendo por cima.</p>
+      <p class="more" style="margin-top:8px">Trocar a função muda o papel e, com ele, as permissões definidas em Configurações.</p>
       ${CL.on&&typeof inviteCardHtml==='function'?inviteCardHtml(m):''}
     </div>
     <div>${personPermsHtml(m)}
@@ -459,15 +458,13 @@ function coresHtml(){
   const pg=lay('pg'),fr=lay('fr');
   const modo=(k,L,l)=>`<div class="tctop" style="margin:0 0 6px"><span style="width:150px">${l}</span>
     <button class="btn ghost${L.m==='solid'?' on':''}" onclick="laySet('${k}','m','solid')">Cor sólida</button>
-    <button class="btn ghost${L.m==='blot'?' on':''}" onclick="laySet('${k}','m','blot')">Degradê manchado</button>
-    <button class="btn ghost" onclick="laySug('${k}')">Sugerir complementares</button></div>`;
+    <button class="btn ghost${L.m==='blot'?' on':''}" onclick="laySet('${k}','m','blot')">Degradê manchado</button></div>`;
   return `<p class="more" style="margin-bottom:12px">Todas as cores do sistema num lugar só. Clique num card para abrir o seletor. A mudança salva e aplica na hora. No modo escuro as cores são ajustadas automaticamente.</p>
   <div class="corg">${defs.map(card).join('')}</div>
   <div class="corbar" aria-hidden="true">${defs.map(d=>`<i style="background:${d.v}"></i>`).join('')}</div>
   <div class="tctop"><button class="btn ghost" onclick="coresReset()">Voltar ao padrão</button></div>
   <h4 class="qh" style="margin-top:18px">Degradê ou cor sólida</h4>
-  ${modo('fr',fr,'Menu lateral')}${modo('pg',pg,'Fundo da página')}
-  <h4 class="qh" style="margin-top:18px">Paletas prontas</h4>${preBody()}`;
+  ${modo('fr',fr,'Menu lateral')}${modo('pg',pg,'Fundo da página')}`; /* análise etapa 1: sem paletas prontas nem sugestão de complementares; as cores seguem personalizáveis acima */
 }
 
 /* ================= logo reduzida ================= */

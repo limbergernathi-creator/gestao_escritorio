@@ -18,7 +18,9 @@ if(k==='apr'&&f==='status'&&typeof marcoFecharRef==='function'){
     if(proj&&!marcosDe(proj).some(m=>m.refId===it.id&&marcoAberto(m))){
       const m=marcoCriar(proj,{tipo:it.tipo==='Aprovação'?'Aprovação de etapa':'Documento',titulo:it.titulo||'Retorno do cliente',prazoDias:Number(it.prazoDias)||5,origem:'aprovacao',refId:it.id});
       it.prazo=m.prazo;it.marcoId=m.id}
-  }else if(v!=='Aguardando')marcoFecharRef(it.pid,it.id);
+  }else if(v!=='Aguardando'){marcoFecharRef(it.pid,it.id);
+    if(it.entId&&(v==='Aprovado'||v==='Ajustes solicitados')){const proj=db.projects.find(x=>x.id===it.pid),ent=proj&&(proj.entregas||[]).find(x=>x.id===it.entId);
+      if(ent&&ent.status==='aguardando')setTimeout(()=>entSet(it.pid,it.entId,'status',v==='Aprovado'?'aprovado':'ajustes'),0)}}
 }if(k==='hours'){if(!OW()&&(it.pessoa!==ME()||f==='pessoa'))return;if(f==='pid'){it.tid='';it.etapa='';it.amb=''}}it[f]=v;save();render()} /* etapa 4: colaborador so edita as proprias horas; trocar projeto limpa a etapa */
 function delRow(k,id,btn){if(k==='hours'&&!OW()){const h=db.hours.find(x=>x.id===id);if(!h||h.pessoa!==ME())return}if(!sure(btn,k+id))return;db[k]=db[k].filter(x=>x.id!==id);save();render()}
 const rsel=v=>'<option value="">—</option>'+people().map(n=>`<option${n===v?' selected':''}>${esc(n)}</option>`).join('');
@@ -108,7 +110,7 @@ const tiposTxt=p=>projTipos(p).join(' + ');
 const escopoDeTipos=l=>{const a=l.some(t=>tipoGrupo(t)==='arq'),i=l.some(t=>tipoGrupo(t)==='int');return a&&i?'Arquitetônico + interiores':a?'Arquitetônico':i?'Interiores':''};
 const escopoProj=p=>p?escopoDeTipos(projTipos(p)):'';
 const syncProjTipos=(p,l)=>{p.tipos=normTipos(l);p.tipo=p.tipos.join(' + ');p.escopo=escopoDeTipos(p.tipos);return p};
-const tplOk=(tp,p)=>{const e=escopoProj(p);if(!tp.tipo||!e)return true;return e==='Arquitetônico + interiores'||e===tp.tipo};
+const tplOk=(tp,p)=>{const e=escopoProj(p);if(!tp.tipo)return true;if(!e)return false;return e==='Arquitetônico + interiores'||e===tp.tipo}; /* modelos por tipo: sem arquitetonico/interiores no projeto, so os comuns entram */
 const baseEtapa=n=>String(n||'').replace(/ \((arquitetônico|interiores)\)$/,'');
 const ETAPAS_ARQ=[['lev','Levantamento'],['est','Estudo preliminar'],['cri','Projeto criativo'],['exe','Projeto executivo'],['leg','Projeto legal'],['orc','Orçamentos'],['obr','Obra']];
 function etapasPadrao(esc){
@@ -117,6 +119,41 @@ if(esc==='Interiores')return STG.map(([k,n])=>({k,n,g:'int'}));
 if(esc==='Arquitetônico + interiores')return ETAPAS_ARQ.map(([k,n])=>({k:'a-'+k,n:n+' (arquitetônico)',g:'arq'})).concat(STG.map(([k,n])=>({k:'i-'+k,n:n+' (interiores)',g:'int'})));
 return STG.map(([k,n])=>({k,n}));}
 function applyEtapasTipo(p){const e=escopoProj(p);p.etp=etapasPadrao(e);if(!p.etp.some(x=>x.n===p.etapa))p.etapa=p.etp[0].n;return true}
+/* Trocar o tipo com tarefas ja criadas: mantem etapas, tarefas, datas e
+   entregas existentes (nada duplica nem some) e so acrescenta as etapas
+   padrao que faltam do novo tipo, arquitetonico antes de interiores.
+   As tarefas modelo que faltam entram pelo addTpl, que ja deduplica. */
+function mergeEtapasTipo(p){
+  const esc=escopoProj(p);if(!esc)return false;
+  const pad=etapasPadrao(esc),cur=Array.isArray(p.etp)&&p.etp.length?p.etp.slice():[];
+  const usados=new Set(),out=[];
+  pad.forEach(d=>{
+    const base=baseEtapa(d.n);
+    const ex=cur.find(x=>!usados.has(x)&&baseEtapa(x.n)===base&&(!x.g||!d.g||x.g===d.g));
+    if(ex){usados.add(ex);if(d.g&&!ex.g)ex.g=d.g;out.push(ex)}else out.push(d);
+  });
+  /* etapas criadas por ela fora do padrao ficam, no fim do bloco do tipo delas */
+  cur.filter(x=>!usados.has(x)).forEach(x=>{
+    if(x.g==='arq'){let pos=0;out.forEach((y,j)=>{if(y.g==='arq')pos=j+1});out.splice(pos,0,x)}
+    else out.push(x);
+  });
+  p.etp=out;
+  if(p.etapa!=='Entregue'&&!p.etp.some(x=>x.n===p.etapa))p.etapa=p.etp[0].n;
+  return true;
+}
+/* etapa do projeto onde o modelo cai: casa pelo nome base e pelo tipo,
+   entao funciona com etapa sem sufixo (projeto antigo ou tipo trocado)
+   e com sufixo (arquitetonico + interiores) sem duplicar tarefa. */
+function tplEtapaNome(tp,p){
+  const esc=escopoProj(p),g=tp.tipo==='Interiores'?'int':'arq';
+  const cand=stgL(p).filter(x=>baseEtapa(x.n)===tp.etapa);
+  if(!cand.length)return '';
+  if(esc==='Arquitetônico + interiores'){
+    const m=cand.find(x=>x.g===g)||cand.find(x=>x.n.endsWith(g==='int'?' (interiores)':' (arquitetônico)'));
+    return m?m.n:'';
+  }
+  return cand[0].n;
+}
 /* secoes do planejamento: quando arquitetonico+interiores, separa os dois conjuntos de etapas */
 function stgSections(p){const l=stgL(p).map((x,j)=>[x.k,x.n,j,x.g||'']);
 if(escopoProj(p)!=='Arquitetônico + interiores')return [['',l]];
@@ -134,8 +171,8 @@ return out.filter(s=>s[1].length)}
    fecha o marco e a etapa, e a próxima conta do dia útil seguinte. */
 const ENT_ST=[['desenvolvimento','Em desenvolvimento'],['aguardando','Entregue · aguardando aprovação'],['ajustes','Solicitado ajustes'],['aprovado','Aprovado']];
 const fdAA=d=>d&&d.length>=10?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4):'';
-const entStatusTxt=e=>e.status==='aprovado'?('Aprovado'+((e.dataAprov||e.data)?' em '+fdAA(e.dataAprov||e.data):''))
-  :e.status==='ajustes'?('Solicitado ajustes'+(e.dataAjustes?' em '+fdAA(e.dataAjustes):''))
+const entStatusTxt=e=>e.status==='aprovado'?('Aprovado'+((e.dataAprov||e.data)?' em '+fdAA(e.dataAprov||e.data):'')+(e.aprovPor?' por '+e.aprovPor:''))
+  :e.status==='ajustes'?('Solicitado ajustes'+(e.dataAjustes?' em '+fdAA(e.dataAjustes):'')+(e.ajustesPor?' por '+e.ajustesPor:''))
   :e.status==='aguardando'?((e.data?'Entregue em '+fdAA(e.data)+' · ':'Entregue · ')+'aguardando aprovação')
   :e.status==='desenvolvimento'?'Em desenvolvimento':'A entregar';
 /* ponto do fluxo em uma linha curta, na etapa expandida */
@@ -284,6 +321,7 @@ function entSet(pid,id,f,v){
     p.marcosCli=marcosDe(p).filter(m=>!(m.refId==='ent:'+e.id&&marcoAberto(m)));
     if(p.aguard&&!marcosDe(p).some(m=>m.id===p.aguard.marcoId)){delete p.aguard;if(typeof marcoPromoveAguard==='function')marcoPromoveAguard(p)}
   }
+  if(typeof entAprSync==='function')entAprSync(p); /* análise etapa 3: portal acompanha a entrega */
   save();render();
   if(v==='ajustes'&&antes!=='ajustes')toast('Ajustes solicitados na '+e.nome+'. Cria a revisão na etapa pra reajustar os prazos.');
   if(v==='aprovado'&&antes!=='aprovado')toast(e.nome+' aprovada: etapa fechada e a próxima conta do dia útil seguinte.');
@@ -294,6 +332,7 @@ function entDel(pid,id){
   if(e&&(Number(e.revAplicado)||0)){e.diasRev=0;revAplica(p,e)}
   if(e&&typeof marcosDe==='function'){p.marcosCli=marcosDe(p).filter(m=>!(m.refId==='ent:'+id&&marcoAberto(m)));
     if(p.aguard&&!marcosDe(p).some(m=>m.id===p.aguard.marcoId)){delete p.aguard;if(typeof marcoPromoveAguard==='function')marcoPromoveAguard(p)}}
+  if(Array.isArray(db.apr))db.apr=db.apr.filter(a=>!(a.entId===id&&a.status==='Aguardando'));
   p.entregas=(p.entregas||[]).filter(x=>x.id!==id);save();render();
 }
 /* linha do tempo solta na página, sem quadro em volta: etapa fechada é
@@ -396,7 +435,7 @@ const falta=val-sum(rec);
 return `<div class="kp">${[['Valor do projeto',brl(val)],['Valor recebido',brl(rcv)],['Valor a receber',brl(aber)],['Custo das horas',pc.c?brl(pc.c):'—'],['Outros custos',brl(outros)],['Lucro previsto',brl(lucro)]].map(([l,v])=>`<div><small>${l}</small><b class="sm">${v}</b></div>`).join('')}</div>${pc.miss.length?`<p class="more">Sem custo-hora cadastrado: ${esc(pc.miss.join(', '))}. Cadastre o salário em Equipe para o custo das horas entrar no resumo.</p>`:''}
 ${falta>0.009?`<div class="tcard"><div class="tctop"><span>${brl(falta)} do projeto ainda sem recebimento programado. Dividir em</span><input id="gpn" type="number" min="1" value="2" class="ci" style="width:64px"><span>parcelas mensais, a partir de</span><input id="gpd" type="date" class="ci" value="${hoje}"><button class="btn" onclick="genParc('${p.id}')">Programar recebimentos</button></div></div>`:''}
 <div class="top" style="margin-bottom:10px"><h2 style="margin:0">Receitas e custos <span class="cnt">${rec.length} receita${rec.length===1?'':'s'} · ${cus.length} custo${cus.length===1?'':'s'}, em ordem cronológica</span></h2><div class="tools"><button class="btn ghost" onclick="openF('fin','',{pid:'${p.id}',cid:'${p.cid||''}',tipo:'Custo'})">+ Novo custo</button><button class="btn" onclick="openF('fin','',{pid:'${p.id}',cid:'${p.cid||''}',tipo:'Parcela'})">+ Nova receita</button></div></div>
-${list.length?`<div class="tw"><table style="min-width:620px"><tr><th>Vencimento</th><th>Descrição</th><th>Tipo</th><th>Situação</th><th>Valor</th><th>Pago</th><th></th></tr>${list.map(f=>`<tr><td>${fd(f.data)}</td><td>${esc(f.desc)}</td><td>${esc(f.tipo)}</td><td class="${sit(f)==='Vencido'?'late':''}">${sit(f)}</td><td><b${f.tipo==='Custo'?' style="color:var(--late)"':''}>${f.tipo==='Custo'?'− ':''}${brl(f.valor)}</b></td><td><input type="checkbox"${f.pago?' checked':''} onchange="tg('fin','${f.id}','pago')" aria-label="Pago"></td><td><button class="btn ghost" onclick="openF('fin','${f.id}')">Editar</button></td></tr>`).join('')}<tr><td colspan="4" style="color:var(--muted)">Receitas ${brl(sum(rec))} · Custos ${brl(sum(cus))}</td><td colspan="3"><b>${brl(sum(rec)-sum(cus))}</b></td></tr></table></div>`:'<p class="empty">Nenhum lançamento ainda neste projeto.</p>'}`}
+${list.length?`<div class="tw"><table style="min-width:620px"><tr><th>Vencimento</th><th>Descrição</th><th>Tipo</th><th>Situação</th><th>Valor</th><th>Pago</th><th></th></tr>${list.map(f=>`<tr><td>${fd(f.data)}</td><td>${esc(f.desc)}</td><td>${esc(f.tipo)}</td><td class="${sit(f)==='Vencido'?'late':''}">${sit(f)}</td><td><b${f.tipo==='Custo'?' style="color:var(--late)"':''}>${f.tipo==='Custo'?'− ':''}${brl(f.valor)}</b></td><td><input type="checkbox"${f.pago?' checked':''} onchange="tg('fin','${f.id}','pago')" aria-label="Pago"></td><td style="white-space:nowrap">${typeof pixBtnHtml==='function'?pixBtnHtml(f):''} <button class="btn ghost" onclick="openF('fin','${f.id}')">Editar</button></td></tr>`).join('')}<tr><td colspan="4" style="color:var(--muted)">Receitas ${brl(sum(rec))} · Custos ${brl(sum(cus))}</td><td colspan="3"><b>${brl(sum(rec)-sum(cus))}</b></td></tr></table></div>`:'<p class="empty">Nenhum lançamento ainda neste projeto.</p>'}`}
 
 function ambHoursHtml(p,l){const tot=sumH(l),nomes=[...(p.amb||[])];l.forEach(h=>{if(h.amb&&!nomes.includes(h.amb))nomes.push(h.amb)});const rows=nomes.map(n=>[n,sumH(l.filter(h=>h.amb===n))]).filter(e=>e[1]>0||(p.amb||[]).includes(e[0]));const sem=sumH(l.filter(h=>!h.amb));
 return `<h2 style="margin-top:28px">Horas por ambiente</h2><div class="tw"><table style="min-width:420px"><tr><th>Ambiente</th><th>Horas</th><th>Parte do total</th></tr>${rows.map(([n,v])=>`<tr><td>${esc(n)}</td><td><b>${fh(v)}</b></td><td>${tot?Math.round(v/tot*100)+'%':'—'}</td></tr>`).join('')}<tr><td>Sem ambiente</td><td><b>${fh(sem)}</b></td><td>${tot?Math.round(sem/tot*100)+'%':'—'}</td></tr></table></div>${nomes.length?'':'<p class="more">Cadastre os ambientes do projeto na Visão geral para escolher o ambiente em cada registro de horas.</p>'}`}
@@ -434,14 +473,16 @@ const code='NL-'+(p.contrato||hoje).slice(0,4)+'-'+String(db.projects.findIndex(
 const flt=tk;
 const etapaJr=([k,n],j)=>{const c=(p.cr||{})[k]||{},f=fim(c.ini,cDias(c)),all=tk.filter(t=>t.gp===n),l=all,d=all.filter(dn).length,o=isO(p,n);
 const mcAnt=j>0&&typeof marcosDe==='function'?marcosDe(p,stgL(p)[j-1].k).filter(m=>marcoAberto(m)):[];
-return `<div class="sg${o?' op':''}"><div class="sh2"><button class="sgt" onclick="tgO('${p.id}','${n}')">${n}</button><span class="rg">${c.ini&&f?fdS(c.ini)+' – '+fdS(f):''}${j===ix?'<span class="pill" style="background:var(--chip);color:var(--brand);margin:0">etapa atual</span>':''}${mcAnt.length?'<span class="pill" style="background:rgba(163,138,60,.28);color:var(--ink);margin:0" title="Aguardando prazo do cliente da etapa anterior">◆ aguardando cliente</span>':''}${f?`<span class="${f<hoje&&!(all.length&&d===all.length)?'late':''}">Prazo ${fd(f)}</span>`:''}</span><div class="sp"><span>${d}/${all.length}</span><div class="pb"><i style="width:${all.length?d/all.length*100:0}%;background:${all.length&&d===all.length?'var(--ok)':'var(--brand)'}"></i></div></div></div>${o?`<div class="sb"><div class="tw">${l.map(t=>trow(t,hoje)).join('')}</div><input class="add" placeholder="Adicionar tarefa…" onkeydown="if(event.key==='Enter')addTask(this.value,'','${p.id}','${n}')">${j!==ix?`<button class="lnk" style="margin:10px 0 0" onclick="setF('projects','${p.id}','etapa','${n}')">Definir como etapa atual</button>`:''}</div>`:''}</div>`};const jrl=stgSections(p).map(([t,l])=>(t?`<h3 class="pgh">${t}</h3>`:'')+l.map(x=>etapaJr(x,x[2])).join('')).join('');
+return `<div class="sg${o?' op':''}"><div class="sh2"><button class="sgt" onclick="tgO('${p.id}','${n}')">${n}</button><span class="rg">${c.ini&&f?fdS(c.ini)+' – '+fdS(f):''}${j===ix?'<span class="pill" style="background:var(--chip);color:var(--brand);margin:0">etapa atual</span>':''}${mcAnt.length?'<span class="pill" style="background:rgba(163,138,60,.28);color:var(--ink);margin:0" title="Aguardando prazo do cliente da etapa anterior">◆ aguardando cliente</span>':''}${f?`<span class="${f<hoje&&!(all.length&&d===all.length)?'late':''}">Prazo ${fd(f)}</span>`:''}</span><div class="sp"><span>${d}/${all.length}</span><div class="pb"><i style="width:${all.length?d/all.length*100:0}%;background:${all.length&&d===all.length?'var(--ok)':'var(--brand)'}"></i></div></div></div>${o?`<div class="sb"><div class="tw">${l.map(t=>trow(t,hoje)).join('')}</div><input class="add" placeholder="Adicionar tarefa…" onkeydown="if(event.key==='Enter')addTask(this.value,'','${p.id}','${n}')">${j!==ix?`<button class="lnk" style="margin:10px 0 0" onclick="setF('projects','${p.id}','etapa','${n}')">Definir como etapa atual</button>`:''}</div>`:''}</div>`};const jrl=stgSections(p).map(([t,l])=>{const nomes=l.map(x=>x[1]),nt=tk.filter(x=>nomes.includes(x.gp)).length;
+const cab=t?`<h3 class="pgh"><span class="pill" style="background:var(--chip);color:var(--brand);margin:0">${esc(t.replace('Etapas ',''))}</span><span class="cnt">${nt} tarefa${nt===1?'':'s'}</span>${t==='Etapas interiores'?'<small class="mu" style="font-weight:400;margin-left:8px">começa depois do arquitetônico</small>':''}</h3>`:'';
+return cab+l.map(x=>etapaJr(x,x[2])).join('')}).join('');
 let body='';
 if(ptab==='vg')body=visaoGeral(p,tk,eq,ix,hoje);
 else if(ptab==='jr')body=`<div class="top" style="margin-bottom:10px"><h2 style="margin:0">Etapas e tarefas <span class="cnt">${dd} de ${tk.length} concluídas</span> <button class="lnk" onclick="addTpl('${p.id}')">+ Bloco de tarefas padrão</button></h2><div class="tools"><button class="btn ghost${pv==='jr'?' on':''}" onclick="pv='jr';render()">Lista</button><button class="btn ghost${pv==='board'?' on':''}" onclick="pv='board';render()">Quadro</button></div></div>${pv==='board'?board(flt.filter(t=>t.resp),{noadd:1}):jrl}`;
 else if(ptab==='ob')body=obraHtml(p);
 else if(ptab==='nt')body=ntHtml(p,'notas','Bloco de notas');
 else if(ptab==='diario')body=typeof diarioHtml==='function'?diarioHtml(p):ntHtml(p,'diario','Diário de obra');
-else if(ptab==='doc')body=`<h2>Documentos <button class="lnk" onclick="openF('docs','',{pid:'${p.id}'})">+ Documento</button></h2>${dHtml(p,true)||'<p class="empty">Nenhum documento ainda. Adicione apresentações, cadernos e listas com o link do arquivo.</p>'}`;
+else if(ptab==='doc')body=`<h2>Arquivos do projeto</h2><p class="more" style="margin-bottom:12px">Central de arquivos com versão: cada arquivo guarda as versões anteriores, quem enviou e quando. O cliente abre e baixa pelo portal.</p>${dHtml(p,true)||'<p class="empty">Nenhum arquivo ainda. Envie apresentações, cadernos e listas aqui.</p>'}`;
 else if(ptab==='orc')body=`<h2>Orçamentos <button class="lnk" onclick="openF('quotes','',{pid:'${p.id}'})">+ Orçamento</button></h2><p class="more" style="margin-bottom:12px">Orçamento de fornecedor aprovado vira fechamento automático abaixo, em pagamentos a fornecedores: o que o cliente fechou e paga direto ao fornecedor, mês a mês. Não é o financeiro do escritório.</p>${qHtml(p,true)||'<p class="empty">Nenhum orçamento ainda.</p>'}<div style="margin-top:28px">${fpgHtml(p)}</div>`;
 else if(ptab==='compras')body=`<h2>Lista de compras</h2>${comprasHtml(p)}`;
 else if(ptab==='portal')body=portalCfg(p);

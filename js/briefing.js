@@ -59,7 +59,7 @@
 .bf-wrap{background:#fffdf8;border:1px solid var(--line,#e7ded2);border-radius:20px;padding:34px 40px 0;overflow:hidden;color:var(--ink)}
 @media(max-width:640px){.bf-wrap{padding:24px 18px 0}}
 .bf-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
-.bf-title{font-size:clamp(30px,5vw,44px);letter-spacing:.14em;font-weight:700;color:var(--brand);line-height:1;margin:0}
+.bf-title{font-family:var(--fontH);font-size:clamp(30px,5vw,44px);letter-spacing:.14em;font-weight:700;color:var(--brand);line-height:1;margin:0}
 .bf-sub{font-family:Caveat,cursive;font-size:clamp(30px,5vw,42px);line-height:1.05;color:var(--ink);margin:2px 0 0}
 .bf-sub::before{content:'• '}
 .bf-sign{font-size:12px;letter-spacing:.18em;color:var(--muted);text-transform:lowercase;padding-top:8px;white-space:nowrap}
@@ -131,20 +131,20 @@ const CORESQ=()=>M('Quais cores você gosta de ver nos ambientes?',['Branco e of
 
 /* ---------- biblioteca de ambientes (interiores residencial) ---------- */
 const FRM_AMB=[
-['sala-estar','Sala de estar',()=>[C('Quantas pessoas usam a sala no dia a dia?'),U('Com que frequência vocês recebem visitas na sala?',['Toda semana','Algumas vezes por mês','Raramente','Quase nunca']),U('Sofá para quantos lugares?',['2 lugares','3 lugares','4 lugares','5 ou mais lugares']),M('O que o sofá precisa ter?',['Chaise','Retrátil','Reclinável','Sofá-cama','Poltronas junto','Puffs'],{outro:true}),TVQ(),M('Para a TV, você imagina...',['Painel de madeira','Rack baixo','Parede limpa, sem painel','Estante junto'],{outro:true}),SN('Gostaria de lareira?'),SN('Um cantinho de leitura faz sentido aqui?'),M('Iluminação que você gosta na sala',['Sanca com luz indireta','Spots no forro','Pendente','Abajures','Luz bem clara e forte'],{outro:true}),U('Cortina da sala',['Voil leve','Blackout','Persiana','Sem cortina','Ainda não sei']),L('Gostaria de reaproveitar algum móvel? Se sim, qual e quais as medidas?')]],
-['sala-jantar','Sala de jantar',()=>[U('Mesa para quantos lugares no dia a dia?',['4 lugares','6 lugares','8 lugares','10 ou mais lugares']),U('Formato da mesa que você prefere',['Retangular','Redonda','Quadrada','Oval','Tanto faz']),U('Com que frequência fazem refeições na mesa de jantar?',['Todos os dias','Fins de semana','Só com visitas','Quase nunca']),SN('Gostaria de buffet ou aparador?'),SN('Gostaria de cristaleira ou louceiro?'),SN('Pendente sobre a mesa?'),M('Cadeiras que você imagina',['Estofadas','Madeira','Com braço','Banco de um lado'],{outro:true}),L('Algum móvel ou objeto de família para reaproveitar aqui?')]],
-['cozinha','Cozinha',()=>[U('Quem cozinha e com que frequência?',['Cozinhamos todos os dias','Algumas vezes por semana','Só fins de semana','Quase nunca, mais delivery']),U('Eletros à vista ou guardados nos armários?',['À vista, bancada livre de uso','Guardados, bancada limpa','Um pouco dos dois']),U('Cooktop ou fogão?',['Cooktop a gás','Cooktop de indução','Fogão de piso','Fogão embutido']),U('Forno',['Forno embutido','Torre quente (forno e micro-ondas)','Forno do próprio fogão','Não preciso de forno']),U('Coifa ou depurador?',['Coifa com saída externa','Depurador','Não quero']),U('Geladeira',['Comum, uma porta','Duplex','Side by side','French door','Duas geladeiras']),SN('Lava-louças?'),U('Micro-ondas fica onde?',['Embutido na torre','Sobre a bancada','Guardado no armário','Não uso micro-ondas']),IM('Qual tipo de cuba você gostaria?',['Cuba simples','Cuba dupla','Cuba farmhouse','Cuba esculpida']),U('Pedra da bancada',['Pedra clara','Pedra escura','Madeira','Inox','Ainda não sei']),U('Ilha ou bancada para sentar?',['Não','Sim, 2 lugares','Sim, 3 lugares','Sim, 4 ou mais lugares']),SN('Precisa de despensa?'),SN('Lixeira embutida na bancada ou no armário?'),M('Eletros pequenos que precisam de lugar',['Air fryer','Cafeteira','Batedeira','Liquidificador','Torradeira','Chaleira elétrica'],{outro:true}),M('Cores de armários que você gosta',['Branco','Bege / areia','Madeira','Verde','Azul','Cinza','Preto'],{outro:true}),L('Alguma coisa da cozinha atual que você quer manter ou nunca mais quer?')]],
-['gourmet','Área gourmet',()=>[U('Churrasqueira de que tipo?',['Carvão','Gás','Elétrica','Parrilla','Não quero churrasqueira']),SN('Forno de pizza?'),M('O que não pode faltar aqui?',['Bancada de apoio','Cervejeira','Adega','Pia com cuba','Mesa grande','TV'],{outro:true}),U('Mesa para quantas pessoas?',['Até 6','8 pessoas','10 ou mais']),U('Com que frequência usam a área gourmet?',['Toda semana','Algumas vezes por mês','Só em datas especiais']),TVQ(),L('Como vocês imaginam usar esse espaço?')]],
-['lavanderia','Lavanderia',()=>[U('Máquina de lavar',['Frontal','Superior','Lava e seca','Duas máquinas','Ainda vou comprar']),SN('Secadora separada?'),U('Tanque',['Simples','Duplo','Esculpido na pedra','Não preciso de tanque']),M('Varal',['De teto','De parede','De chão','Secadora resolve'],{outro:true}),SN('Armário para produtos de limpeza?'),SN('Espaço para vassouras e aspirador?'),SN('Costuma passar roupa aqui?'),SN('Banho de pet na lavanderia?'),L('Algo mais que precise caber aqui?')]],
-['dorm-casal','Dormitório casal',()=>[CAMAQ(),M('Cabeceira que você imagina',['Estofada','Painel de madeira','Boiserie / molduras','Sem cabeceira desenhada'],{outro:true}),TVQ(),U('Roupas ficam onde?',['Closet','Guarda-roupa no quarto','Os dois','Ainda não sei']),SN('Cantinho de leitura ou poltrona?'),SN('Penteadeira?'),U('Cortina do quarto',['Blackout total','Voil com blackout','Persiana','Sem cortina']),SN('Ar-condicionado no quarto?'),CORESQ(),L('Gostaria de reaproveitar algum móvel? Se sim, qual e quais as medidas?')]],
-['dorm-solteiro','Dormitório solteiro',()=>[C('Quem vai usar o quarto e qual a idade?'),CAMAQ(),SN('Precisa de mesa de estudo ou trabalho?'),TVQ(),U('Guarda-roupa',['Com portas de abrir','Portas de correr','Closet','Já tenho um']),SN('Recebe hóspedes neste quarto?'),SN('Bicama ou cama auxiliar?'),CORESQ(),L('Algum tema, cor ou referência para esse quarto?')]],
-['dorm-infantil','Dormitório infantil',()=>[C('Qual a idade da criança?'),U('Sexo',['Feminino','Masculino','Prefiro não dizer']),L('A criança possui alguma alergia? Se sim, qual?'),CAMAQ(),M('Sobre as especificidades da cama',['Berço 3 em 1','Berço acoplável na cama','Cama baú','Bicama / auxiliar','Cama montessoriana','Beliche'],{outro:true}),SN('Cômoda com trocador?'),SN('Poltrona de amamentação ou leitura?'),M('O que mais precisa caber no quarto?',['Baú ou caixa de brinquedos','Mesinha de atividades','Estante de livros','Guarda-roupa grande','Espaço livre para brincar'],{outro:true}),TVQ(),L('Gostaria de alguma decoração voltada para algum super-herói, filme, livro, desenho ou tema? Se sim, qual?'),L('Gostaria de reaproveitar algum móvel ou qualquer outro mobiliário? Se sim, qual?')]],
-['closet','Closet',()=>[C('Quem vai usar o closet?'),U('Suas roupas são mais de...',['Pendurar (cabides)','Dobrar (prateleiras e gavetas)','Meio a meio']),C('Quantidade aproximada de pares de sapato'),SN('Espaço especial para bolsas?'),SN('Gaveta para joias ou cofre?'),SN('Espelho de corpo inteiro?'),SN('Ilha central no closet?'),SN('Iluminação dentro dos armários?'),L('Algo que hoje não cabe no seu armário e precisa caber?')]],
-['banheiro','Banheiro',()=>[L('Alguma cor ou revestimento que goste e que deseje ter no projeto?'),L('Alguma cor ou revestimento que não goste?'),METAIS(),IM('Qual tipo de cuba você gostaria?',['Esculpida','De apoio','Semi encaixe','Sobrepor','Embutida','De parede','Retangular','Redonda / oval']),SN('Cuba dupla?'),M('Sobre o espelho',['Orgânico','Retangular','Redondo','Iluminação frontal','Iluminação difusa'],{outro:true}),U('Chuveiro',['Ducha','Chuveiro elétrico','Dois chuveiros','Chuveiro com desviador']),U('Box',['Vidro','Alvenaria','Sem box']),SN('Nicho dentro do box?'),SN('Banheira?'),U('Vaso sanitário',['Caixa acoplada','Válvula de parede','Suspenso','Tanto faz']),SN('Ducha higiênica?'),U('Pedra da bancada',['Pedra clara','Pedra escura','Porcelanato','Ainda não sei']),M('Armário do banheiro',['Gavetas','Portas','Espelheira com armário','Prateleiras abertas'],{outro:true})]],
-['lavabo','Lavabo',()=>[U('O lavabo deve ser...',['Neutro e discreto','Marcante, para impressionar','Com papel de parede','Com pedra de destaque']),IM('Qual tipo de cuba você gostaria?',['Esculpida','De apoio','Sobrepor','De parede','Redonda / oval']),M('Sobre o espelho',['Orgânico','Retangular','Redondo','Iluminação frontal','Iluminação difusa'],{outro:true}),METAIS(),L('Alguma referência ou ideia para o lavabo?')]],
-['home-office','Home office',()=>[C('Quem vai trabalhar aqui e com o quê?'),U('Quantos monitores na mesa?',['Só notebook','1 monitor','2 monitores','3 ou mais']),SN('Faz reuniões por vídeo? O fundo aparece?'),SN('Impressora no ambiente?'),M('O que precisa caber aqui?',['Estante de livros','Arquivo de documentos','Mesa para visitas','Sofá ou poltrona','Quadro de recados'],{outro:true}),U('Mesa de trabalho',['Compacta','Ampla, para espalhar papéis','Em L','Para duas pessoas']),SN('Recebe clientes ou colegas em casa?'),SN('Precisa de tratamento acústico?'),L('O que mais incomoda no seu espaço de trabalho hoje?')]],
-['varanda','Varanda',()=>[M('Como vocês querem usar a varanda?',['Descanso e leitura','Refeições','Plantas e jardim','Pet','Trabalho ao ar livre'],{outro:true}),SN('Rede de descanso?'),U('Mesa na varanda para quantas pessoas?',['Não quero mesa','2 pessoas','4 pessoas','6 ou mais']),SN('Jardim vertical ou muitos vasos?'),SN('Fechamento em vidro?'),U('Proteção do sol',['Persiana externa','Cortina','Sem proteção','Ainda não sei']),L('Algum móvel para reaproveitar na varanda?')]],
-['garagem','Garagem',()=>[C('Quantos carros e quais os tamanhos?'),M('O que mais fica na garagem?',['Moto','Bicicletas','Ferramentas e bancada','Depósito / caixas','Equipamentos de esporte'],{outro:true}),SN('Armário ou depósito fechado?'),SN('Carregador para carro elétrico?'),U('Portão',['Basculante','Deslizante','Pivotante','Ainda não sei']),L('Algo mais que precise caber aqui?')]],
+['sala-estar','Sala de estar',()=>[C('Quantas pessoas usam a sala no dia a dia?'),U('Sofá para quantos lugares?',['2 lugares','3 lugares','4 lugares','5 ou mais lugares']),M('O que não pode faltar?',['Chaise ou retrátil','Poltronas','Cantinho de leitura','Lareira'],{outro:true}),TVQ(),U('Cortina da sala',['Voil leve','Blackout','Persiana','Sem cortina','Ainda não sei']),L('Algum móvel para reaproveitar? Qual e quais as medidas?')]],
+['sala-jantar','Sala de jantar',()=>[U('Mesa para quantos lugares no dia a dia?',['4 lugares','6 lugares','8 lugares','10 ou mais lugares']),U('Formato da mesa',['Retangular','Redonda','Quadrada','Oval','Tanto faz']),M('O que mais precisa caber?',['Buffet ou aparador','Cristaleira ou louceiro','Pendente sobre a mesa','Banco de um lado'],{outro:true}),L('Algum móvel ou objeto de família para reaproveitar?')]],
+['cozinha','Cozinha',()=>[U('Quem cozinha e com que frequência?',['Todos os dias','Algumas vezes por semana','Só fins de semana','Quase nunca, mais delivery']),U('Cooktop ou fogão?',['Cooktop a gás','Cooktop de indução','Fogão de piso','Fogão embutido']),M('Eletros que precisam de lugar definido',['Forno embutido ou torre quente','Coifa ou depurador','Lava-louças','Micro-ondas embutido','Air fryer e cafeteira'],{outro:true}),U('Geladeira',['Comum','Duplex','Side by side','French door','Duas geladeiras']),IM('Qual tipo de cuba você gostaria?',['Cuba simples','Cuba dupla','Cuba farmhouse','Cuba esculpida']),U('Bancada e ilha',['Sem ilha','Ilha para 2 lugares','Ilha para 3 ou mais','Bancada para sentar']),M('Cores de armários que você gosta',['Branco','Bege / areia','Madeira','Verde','Azul','Cinza','Preto'],{outro:true}),L('Algo da cozinha atual para manter ou nunca mais ter?')]],
+['gourmet','Área gourmet',()=>[U('Churrasqueira de que tipo?',['Carvão','Gás','Elétrica','Parrilla','Não quero']),M('O que não pode faltar?',['Bancada de apoio','Cervejeira ou adega','Pia com cuba','Mesa grande','TV','Forno de pizza'],{outro:true}),U('Mesa para quantas pessoas?',['Até 6','8 pessoas','10 ou mais']),L('Como vocês imaginam usar esse espaço?')]],
+['lavanderia','Lavanderia',()=>[U('Máquina de lavar',['Frontal','Superior','Lava e seca','Duas máquinas','Ainda vou comprar']),M('O que precisa caber?',['Secadora separada','Tanque','Varal','Armário de limpeza','Vassouras e aspirador','Banho de pet'],{outro:true}),L('Algo mais que precise caber aqui?')]],
+['dorm-casal','Dormitório casal',()=>[CAMAQ(),M('Cabeceira que você imagina',['Estofada','Painel de madeira','Boiserie / molduras','Sem cabeceira desenhada'],{outro:true}),TVQ(),U('Roupas ficam onde?',['Closet','Guarda-roupa no quarto','Os dois','Ainda não sei']),M('O que mais faz sentido aqui?',['Poltrona de leitura','Penteadeira','Ar-condicionado','Cortina blackout'],{outro:true}),L('Algum móvel para reaproveitar? Qual e quais as medidas?')]],
+['dorm-solteiro','Dormitório solteiro',()=>[C('Quem vai usar o quarto e qual a idade?'),CAMAQ(),M('O que precisa caber?',['Mesa de estudo ou trabalho','TV','Bicama ou cama auxiliar','Guarda-roupa grande'],{outro:true}),SN('Recebe hóspedes neste quarto?'),L('Algum tema, cor ou referência para esse quarto?')]],
+['dorm-infantil','Dormitório infantil',()=>[C('Qual a idade da criança?'),CAMAQ(),M('O que precisa caber?',['Cômoda com trocador','Poltrona de amamentação','Baú de brinquedos','Mesinha de atividades','Estante de livros','Espaço livre para brincar'],{outro:true}),L('Alguma alergia, tema ou móvel para reaproveitar?')]],
+['closet','Closet',()=>[C('Quem vai usar o closet?'),U('Suas roupas são mais de...',['Pendurar (cabides)','Dobrar (prateleiras e gavetas)','Meio a meio']),M('O que precisa de espaço especial?',['Sapatos','Bolsas','Joias ou cofre','Espelho de corpo inteiro','Ilha central'],{outro:true}),L('Algo que hoje não cabe e precisa caber?')]],
+['banheiro','Banheiro',()=>[L('Cor ou revestimento que você ama e o que não quer de jeito nenhum'),METAIS(),IM('Qual tipo de cuba você gostaria?',['Esculpida','De apoio','Semi encaixe','Sobrepor','Embutida','De parede']),M('Espelho e bancada',['Espelho orgânico','Espelho retangular','Iluminação frontal','Cuba dupla','Pedra clara','Pedra escura'],{outro:true}),U('Chuveiro e box',['Ducha com box de vidro','Chuveiro elétrico','Dois chuveiros','Sem box']),M('O que mais precisa?',['Nicho no box','Banheira','Ducha higiênica','Armário com gavetas','Espelheira com armário'],{outro:true})]],
+['lavabo','Lavabo',()=>[U('O lavabo deve ser...',['Neutro e discreto','Marcante, para impressionar','Com papel de parede','Com pedra de destaque']),IM('Qual tipo de cuba você gostaria?',['Esculpida','De apoio','Sobrepor','De parede','Redonda / oval']),METAIS(),L('Alguma referência ou ideia para o lavabo?')]],
+['home-office','Home office',()=>[C('Quem vai trabalhar aqui e com o quê?'),U('Quantos monitores na mesa?',['Só notebook','1 monitor','2 monitores','3 ou mais']),M('O que precisa caber?',['Estante de livros','Arquivo','Mesa para visitas','Impressora','Tratamento acústico'],{outro:true}),SN('Recebe clientes ou colegas em casa?'),L('O que mais incomoda no seu espaço de trabalho hoje?')]],
+['varanda','Varanda',()=>[M('Como vocês querem usar a varanda?',['Descanso e leitura','Refeições','Plantas e jardim','Pet','Trabalho ao ar livre'],{outro:true}),M('O que precisa caber?',['Mesa','Rede de descanso','Jardim vertical ou vasos','Fechamento em vidro'],{outro:true}),U('Proteção do sol',['Persiana externa','Cortina','Sem proteção','Ainda não sei']),L('Algum móvel para reaproveitar na varanda?')]],
+['garagem','Garagem',()=>[C('Quantos carros e quais os tamanhos?'),M('O que mais fica na garagem?',['Moto','Bicicletas','Ferramentas e bancada','Depósito fechado','Carregador para carro elétrico'],{outro:true}),L('Algo mais que precise caber aqui?')]],
 ['hall','Entrada / hall',()=>[M('O que o hall precisa ter?',['Sapateira','Cabideiro','Banco para calçar sapatos','Espelho','Aparador','Obra de arte ou quadro'],{outro:true}),U('A entrada deve passar a sensação de...',['Acolhedora e quente','Limpa e minimalista','Marcante, com destaque'],{outro:true}),L('Algum objeto de família para a entrada?')]]
 ];
 const frmAmbNome=k=>(FRM_AMB.find(a=>a[0]===k)||[])[1]||k;
@@ -155,116 +155,113 @@ const FRM_AMB_PADRAO=['sala-estar','sala-jantar','cozinha','lavanderia','dorm-ca
 const secDadosMoradores=()=>frmSec('Dados e moradores',[
  U('É casa ou apartamento?',['Casa','Apartamento','Cobertura','Outro']),
  C('Endereço e metragem aproximada do imóvel'),
- U('O imóvel é próprio ou alugado?',['Próprio','Alugado']),
- U('Vocês já moram no imóvel?',['Sim','Não, ainda vamos nos mudar','Está em obra']),
- C('Quantas pessoas vão morar?'),
- L('Qual a idade e a profissão dos moradores?'),
- SN('Algum portador de necessidades especiais irá morar ou utilizar a casa?'),
- C('Se sim, quais cuidados o projeto precisa ter?'),
- SN('Vocês possuem ou pretendem ter algum animal de estimação?'),
- C('Se sim, qual e onde ele fica na casa?'),
- L('Alguém da casa tem alergia? Se sim, a quê?'),
+ U('Vocês já moram no imóvel?',['Sim, é próprio','Sim, é alugado','Não, ainda vamos nos mudar','Está em obra']),
+ C('Quantas pessoas vão morar, idades e profissões?'),
+ L('Alguém precisa de cuidado especial no projeto (acessibilidade, alergia)?'),
+ C('Tem ou pretende ter pet? Qual e onde ele fica?'),
  SN('Terão empregada doméstica ou diarista com frequência?')
 ],{curto:'Dados e moradores'});
 const secRotina=()=>frmSec('Rotina da casa',[
- L('Como é a rotina da família em um dia útil?'),
- L('E no fim de semana, como a casa é usada?'),
- U('Quem cozinha e com que frequência?',['Cozinhamos todos os dias','Algumas vezes por semana','Só fins de semana','Quase nunca']),
+ L('Como é a rotina da família em um dia útil e no fim de semana?'),
+ U('Com que frequência recebem visitas, e quantas pessoas?',['Toda semana','Algumas vezes por mês','Raramente','Quase nunca']),
  M('Onde vocês fazem as refeições?',['Mesa de jantar','Bancada da cozinha','Sala, no sofá','Área gourmet / varanda'],{outro:true}),
- U('Com que frequência recebem visitas?',['Toda semana','Algumas vezes por mês','Raramente','Quase nunca']),
- C('Quando recebem, quantas pessoas costumam vir?'),
- L('Você tem algum hobby ou esporte que pratica? Precisa de espaço para isso?'),
- SN('Alguém trabalha ou estuda de casa?'),
- L('O que existe na sua atual residência que você não gosta?'),
- L('Qual sua maior exigência para esse projeto?'),
+ L('Alguém trabalha, estuda ou tem hobby que precisa de espaço?'),
+ L('O que existe na casa atual que você não gosta?'),
  L('Qual é o sonho de vocês com esse projeto?')
 ],{curto:'Rotina'});
 const secEstilo=()=>frmSec('Estilo e referências',[
  ESTILOQ(),CORESQ(),
- M('Quais cores ou acabamentos você não quer de jeito nenhum?',['Cores fortes','Muito brilho','Preto em tudo','Madeira escura','Estilo clássico','Ambientes escuros'],{outro:true}),
+ M('O que você não quer de jeito nenhum?',['Cores fortes','Muito brilho','Preto em tudo','Madeira escura','Estilo clássico','Ambientes escuros'],{outro:true}),
  M('Quais materiais você ama?',['Madeira natural','Pedra natural','Cimento queimado','Metal preto','Vidro','Tecidos naturais','Palhinha / fibras'],{outro:true}),
- M('Iluminação que você gosta',['Luz quente e aconchegante','Luz branca e clara','Luz indireta','Muita luz natural','Cenas para cada momento'],{outro:true}),
  frmQ('escala','Ambientes mais claros e leves ou mais aconchegantes?',null,{rotMin:'Aconchegante',rotMax:'Claro e leve'}),
- L('Gostaria de reaproveitar algum móvel ou objeto? Se sim, qual e quais as medidas?'),
  REFSQ(),
- L('Alguma referência, loja ou projeto que você admira?')
+ L('Algum móvel ou objeto para reaproveitar? Qual e quais as medidas?')
 ],{curto:'Estilo'});
 const secOrcamento=faixas=>frmSec('Orçamento e prazo',[
  U('Qual investimento vocês imaginam para a obra e os móveis?',faixas),
  U('Se precisar escolher, qual a maior prioridade?',['Custo','Prazo','Qualidade e durabilidade']),
- C('Existe algum prazo inegociável? Qual e por quê?'),
- C('Quando pretendem começar?'),
+ C('Existe prazo inegociável ou data para começar?'),
  C('Quem decide as aprovações do projeto?'),
  SN('A obra pode ser feita em etapas?'),
- SN('Vocês já têm algum profissional ou equipe de obra em vista?'),
  L('Mais alguma coisa importante que devemos saber?')
 ],{curto:'Orçamento e prazo'});
 const FAIXAS_INT=['Até R$ 100 mil','R$ 100 a 300 mil','R$ 300 a 600 mil','Acima de R$ 600 mil','Ainda não sei'];
 
 /* ---------- modelos padrão completos ---------- */
 function frmModelosNovos(){return [
-{chave:'residencial',nome:'Briefing Residencial',sub:'arquitetônico',desc:'Para casas e apartamentos, antes do início do projeto.',ambSel:false,secs:[
- frmSec('Dados e moradores',[C('Onde fica o terreno ou imóvel e qual a metragem?'),U('É casa ou apartamento?',['Casa','Apartamento','Cobertura','Outro']),SN('O terreno ou imóvel já é de vocês?'),C('Quantas pessoas vão morar?'),L('Qual a idade e a profissão dos moradores?'),SN('Algum portador de necessidades especiais irá morar ou utilizar a casa?'),SN('Vocês possuem ou pretendem ter algum animal de estimação?'),SN('Pretendem financiar a construção?')],{curto:'Dados e moradores'}),
+{chave:'residencial',nome:'Briefing Residencial',sub:'arquitetônico',desc:'Para casas e apartamentos, antes do início do projeto. Responda com calma, suas respostas ficam salvas a cada etapa.',ambSel:false,secs:[
+ frmSec('Dados e moradores',[C('Onde fica o terreno ou imóvel e qual a metragem?'),U('É casa ou apartamento?',['Casa','Apartamento','Cobertura','Outro']),SN('O terreno ou imóvel já é de vocês?'),C('Quantas pessoas vão morar, idades e profissões?'),L('Alguém precisa de cuidado especial no projeto (acessibilidade, alergia, pet)?'),SN('Pretendem financiar a construção?')],{curto:'Dados e moradores'}),
  secRotina(),
- frmSec('Programa da casa',[M('Quais ambientes a casa precisa ter?',['Suíte','Quartos','Home office','Sala integrada','Cozinha com ilha','Área gourmet','Lavanderia','Garagem','Piscina','Closet'],{outro:true}),C('Quantos quartos e banheiros?'),SN('Precisa de quarto de hóspedes?'),M('O que não pode faltar?',['Muita luz natural','Pé-direito alto','Jardim','Churrasqueira','Lareira','Varanda ampla'],{outro:true}),L('Como vocês imaginam receber família e amigos?')],{curto:'Programa'}),
+ frmSec('Programa da casa',[M('Quais ambientes a casa precisa ter?',['Suíte','Quartos','Home office','Sala integrada','Cozinha com ilha','Área gourmet','Lavanderia','Garagem','Piscina','Closet'],{outro:true}),C('Quantos quartos e banheiros?'),M('O que não pode faltar?',['Muita luz natural','Pé-direito alto','Jardim','Churrasqueira','Lareira','Varanda ampla'],{outro:true}),L('Como vocês imaginam receber família e amigos?')],{curto:'Programa'}),
  frmSec('Estilo e referências',[IM('Qual fachada combina mais com vocês?',['Contemporânea com madeira','Branca e minimalista','Pedra e vidro','Telhado aparente']),ESTILOQ(),CORESQ(),REFSQ()],{curto:'Estilo'}),
  secOrcamento(['Até R$ 400 mil','R$ 400 a 800 mil','R$ 800 mil a 1,5 milhão','Acima de R$ 1,5 milhão','Ainda não sei'])]},
 {chave:'interiores',nome:'Briefing de Interiores',nomeNovo:'Briefing de Interiores Residencial',sub:'interiores residencial',desc:'Interiores residenciais completos ou por ambiente. Responda com calma, suas respostas ficam salvas a cada etapa.',ambSel:true,secs:[
  secDadosMoradores(),secRotina(),secEstilo(),secOrcamento(FAIXAS_INT),
  ...FRM_AMB.map(a=>frmAmbSec(a[0]))]},
-{chave:'reforma',nome:'Briefing de Reforma',sub:'reforma',desc:'Reformas parciais ou completas.',ambSel:true,secs:[
- frmSec('Dados e moradores',[C('Endereço e metragem do imóvel'),C('Idade aproximada da construção'),C('Quantas pessoas moram hoje?'),L('Qual a idade e a profissão dos moradores?'),SN('Algum portador de necessidades especiais irá morar ou utilizar a casa?'),SN('Vocês possuem ou pretendem ter algum animal de estimação?')],{curto:'Dados e moradores'}),
- frmSec('Problemas e desejos',[L('Quais problemas a reforma precisa resolver?'),M('A reforma envolve trocar...',['Pisos','Revestimentos','Hidráulica','Elétrica','Esquadrias','Marcenaria','Forro / gesso'],{outro:true}),SN('Pode mexer em paredes (demolir ou abrir vãos)?'),SN('Vocês vão continuar morando durante a obra?'),L('O que precisa ser mantido como está?'),L('O que existe hoje na casa que você não gosta?')],{curto:'Problemas e desejos'}),
+{chave:'reforma',nome:'Briefing de Reforma',sub:'reforma',desc:'Reformas parciais ou completas. Responda com calma, suas respostas ficam salvas a cada etapa.',ambSel:true,secs:[
+ frmSec('Dados e moradores',[C('Endereço, metragem e idade aproximada da construção'),C('Quantas pessoas moram hoje, idades e profissões?'),L('Alguém precisa de cuidado especial no projeto (acessibilidade, alergia, pet)?')],{curto:'Dados e moradores'}),
+ frmSec('Problemas e desejos',[L('Quais problemas a reforma precisa resolver?'),M('A reforma envolve trocar...',['Pisos','Revestimentos','Hidráulica','Elétrica','Esquadrias','Marcenaria','Forro / gesso'],{outro:true}),SN('Pode mexer em paredes (demolir ou abrir vãos)?'),SN('Vocês vão continuar morando durante a obra?'),L('O que precisa ser mantido como está, e o que você não gosta hoje?')],{curto:'Problemas e desejos'}),
  secEstilo(),secOrcamento(['Até R$ 50 mil','R$ 50 a 150 mil','R$ 150 a 300 mil','Acima de R$ 300 mil','Ainda não sei']),
  ...FRM_AMB.map(a=>frmAmbSec(a[0]))]},
-{chave:'completo',nome:'Briefing Residencial Completo',sub:'arquitetônico e interiores',desc:'Projeto arquitetônico e de interiores, do terreno à entrega.',ambSel:true,secs:[
- frmSec('Dados e moradores',[C('Onde fica o terreno e quais as medidas?'),SN('O terreno já é de vocês?'),C('Quantas pessoas vão morar?'),L('Qual a idade e a profissão dos moradores?'),SN('Algum portador de necessidades especiais irá morar ou utilizar a casa?'),SN('Vocês possuem ou pretendem ter algum animal de estimação?'),SN('Terão empregada doméstica ou diarista com frequência?'),SN('Pretendem financiar a construção?')],{curto:'Dados e moradores'}),
+{chave:'completo',nome:'Briefing Residencial Completo',sub:'arquitetônico e interiores',desc:'Projeto arquitetônico e de interiores, do terreno à entrega. Responda com calma, suas respostas ficam salvas a cada etapa.',ambSel:true,secs:[
+ frmSec('Dados e moradores',[C('Onde fica o terreno e quais as medidas?'),SN('O terreno já é de vocês?'),C('Quantas pessoas vão morar, idades e profissões?'),L('Alguém precisa de cuidado especial no projeto (acessibilidade, alergia, pet)?'),SN('Pretendem financiar a construção?')],{curto:'Dados e moradores'}),
  secRotina(),
- frmSec('Programa da casa',[M('Quais ambientes a casa precisa ter?',['Suíte','Quartos','Home office','Sala integrada','Cozinha com ilha','Área gourmet','Lavanderia','Garagem','Piscina','Closet'],{outro:true}),C('Quantos quartos e banheiros?'),SN('Precisa de quarto de hóspedes?'),IM('Cozinha aberta ou fechada?',['Aberta e integrada','Fechada','Com ilha e bancada']),M('O que não pode faltar?',['Muita luz natural','Pé-direito alto','Jardim','Churrasqueira','Lareira','Pé-direito duplo'],{outro:true})],{curto:'Programa'}),
- frmSec('Estilo e referências',[IM('Qual fachada combina mais com vocês?',['Contemporânea com madeira','Branca e minimalista','Pedra e vidro','Telhado aparente']),ESTILOQ(),CORESQ(),M('Materiais que vocês amam',['Madeira','Pedra natural','Concreto aparente','Tijolo aparente','Vidro','Metal preto'],{outro:true}),frmQ('escala','Casa mais acolhedora ou mais minimalista?',null,{rotMin:'Acolhedora',rotMax:'Minimalista'}),REFSQ()],{curto:'Estilo'}),
+ frmSec('Programa da casa',[M('Quais ambientes a casa precisa ter?',['Suíte','Quartos','Home office','Sala integrada','Cozinha com ilha','Área gourmet','Lavanderia','Garagem','Piscina','Closet'],{outro:true}),C('Quantos quartos e banheiros?'),IM('Cozinha aberta ou fechada?',['Aberta e integrada','Fechada','Com ilha e bancada']),M('O que não pode faltar?',['Muita luz natural','Pé-direito alto','Jardim','Churrasqueira','Lareira','Pé-direito duplo'],{outro:true})],{curto:'Programa'}),
+ frmSec('Estilo e referências',[IM('Qual fachada combina mais com vocês?',['Contemporânea com madeira','Branca e minimalista','Pedra e vidro','Telhado aparente']),ESTILOQ(),CORESQ(),frmQ('escala','Casa mais acolhedora ou mais minimalista?',null,{rotMin:'Acolhedora',rotMax:'Minimalista'}),REFSQ()],{curto:'Estilo'}),
  secOrcamento(['Até R$ 400 mil','R$ 400 a 800 mil','R$ 800 mil a 1,5 milhão','Acima de R$ 1,5 milhão','Ainda não sei']),
  ...FRM_AMB.map(a=>frmAmbSec(a[0]))]},
 {chave:'corporativo',nome:'Briefing Corporativo',sub:'corporativo',desc:'Escritórios e ambientes de trabalho.',ambSel:false,secs:[
- frmSec('Dados da empresa',[C('Nome da empresa e ramo de atuação'),C('Quantas pessoas trabalham no local?'),C('Endereço e metragem do espaço'),U('O espaço é próprio ou alugado?',['Próprio','Alugado']),L('Como a empresa quer ser percebida por clientes e equipe?')],{curto:'A empresa'}),
- frmSec('Rotina e operação',[M('Quais espaços são necessários?',['Estações de trabalho','Sala de reunião','Sala da diretoria','Recepção','Copa','Sala de descanso','Auditório / treinamento'],{outro:true}),C('Quantas estações de trabalho e salas de reunião?'),SN('Recebem clientes no local com frequência?'),SN('O trabalho é híbrido? Quantos dias presenciais?'),L('Quais problemas o espaço atual causa?'),L('Planos de crescimento da equipe nos próximos anos?')],{curto:'Operação'}),
- frmSec('Identidade e estilo',[SN('A empresa tem identidade visual definida (logo e cores)?'),frmQ('upload','Envie a logo e referências da marca'),IM('Qual clima combina com a empresa?',['Corporativo clássico','Criativo e colorido','Minimalista','Acolhedor, tipo casa']),M('O que é prioridade?',['Acústica','Luz natural','Flexibilidade','Imagem para clientes','Conforto da equipe'],{outro:true}),frmQ('escala','Ambiente mais formal ou mais descontraído?',null,{rotMin:'Formal',rotMax:'Descontraído'}),REFSQ()],{curto:'Identidade'}),
+ frmSec('Dados da empresa',[C('Nome da empresa e ramo de atuação'),C('Quantas pessoas trabalham no local?'),C('Endereço e metragem do espaço (próprio ou alugado?)'),L('Como a empresa quer ser percebida por clientes e equipe?')],{curto:'A empresa'}),
+ frmSec('Rotina e operação',[M('Quais espaços são necessários?',['Estações de trabalho','Sala de reunião','Sala da diretoria','Recepção','Copa','Sala de descanso','Auditório / treinamento'],{outro:true}),C('Quantas estações de trabalho e salas de reunião?'),SN('Recebem clientes no local com frequência?'),L('Quais problemas o espaço atual causa e planos de crescimento da equipe?')],{curto:'Operação'}),
+ frmSec('Identidade e estilo',[frmQ('upload','Envie a logo e referências da marca'),IM('Qual clima combina com a empresa?',['Corporativo clássico','Criativo e colorido','Minimalista','Acolhedor, tipo casa']),M('O que é prioridade?',['Acústica','Luz natural','Flexibilidade','Imagem para clientes','Conforto da equipe'],{outro:true}),REFSQ()],{curto:'Identidade'}),
  secOrcamento(['Até R$ 100 mil','R$ 100 a 300 mil','R$ 300 a 600 mil','Acima de R$ 600 mil','Ainda não sei'])]},
 {chave:'clinica',nome:'Briefing de Clínica',sub:'clínica',desc:'Clínicas e consultórios de saúde.',ambSel:false,secs:[
  frmSec('Dados da clínica',[C('Nome da clínica e especialidades'),C('Endereço e metragem do espaço'),C('Quantos profissionais atendem?'),U('É clínica nova ou reforma de uma existente?',['Nova','Reforma','Ampliação'])],{curto:'A clínica'}),
- frmSec('Atendimento',[M('Quais ambientes são necessários?',['Recepção e espera','Consultórios','Sala de procedimentos','Esterilização','Copa da equipe','Vestiário','Administrativo'],{outro:true}),C('Quantos consultórios e salas de procedimento?'),C('Quantos pacientes por dia, em média?'),SN('Atendem crianças?'),L('Como é o fluxo do paciente, da chegada à saída?')],{curto:'Atendimento'}),
+ frmSec('Atendimento',[M('Quais ambientes são necessários?',['Recepção e espera','Consultórios','Sala de procedimentos','Esterilização','Copa da equipe','Vestiário','Administrativo'],{outro:true}),C('Quantos consultórios, salas de procedimento e pacientes por dia?'),L('Como é o fluxo do paciente, da chegada à saída?')],{curto:'Atendimento'}),
  frmSec('Normas e equipamentos',[M('Quais exigências já conhecem?',['Vigilância sanitária','Acessibilidade','Sala de expurgo','Gerador / nobreak','Ar-condicionado central'],{outro:true}),L('Quais equipamentos grandes precisam de espaço ou instalação específica?')],{curto:'Normas'}),
  frmSec('Estilo e referências',[IM('Qual clima a clínica deve transmitir?',['Limpo e minimalista','Acolhedor e quente','Sofisticado','Colorido e leve']),ESTILOQ(),REFSQ()],{curto:'Estilo'}),
  secOrcamento(['Até R$ 100 mil','R$ 100 a 300 mil','Acima de R$ 300 mil','Ainda não sei'])]},
 {chave:'comercial',nome:'Briefing Comercial',sub:'comercial',desc:'Lojas, restaurantes e pontos comerciais.',ambSel:false,secs:[
  frmSec('Dados do negócio',[C('Nome do negócio e o que vende'),C('Endereço e metragem do ponto'),U('É loja nova ou reforma?',['Nova','Reforma','Mudança de ponto']),L('Quem é o cliente ideal da loja?')],{curto:'O negócio'}),
- frmSec('Operação',[M('Quais áreas são necessárias?',['Vitrine','Área de vendas','Caixa','Provadores','Estoque','Copa / equipe','Banheiro de clientes'],{outro:true}),SN('Precisa de cozinha ou área de preparo?'),L('Como o cliente circula e compra hoje?'),L('O que mais incomoda no ponto atual?')],{curto:'Operação'}),
- frmSec('Identidade e estilo',[SN('A marca tem identidade visual definida?'),frmQ('upload','Envie a logo e referências da marca'),IM('Qual clima combina com a marca?',['Premium e elegante','Jovem e colorido','Natural e artesanal','Industrial']),REFSQ()],{curto:'Identidade'}),
+ frmSec('Operação',[M('Quais áreas são necessárias?',['Vitrine','Área de vendas','Caixa','Provadores','Estoque','Copa / equipe','Banheiro de clientes','Cozinha ou preparo'],{outro:true}),L('Como o cliente circula e compra hoje, e o que mais incomoda no ponto atual?')],{curto:'Operação'}),
+ frmSec('Identidade e estilo',[frmQ('upload','Envie a logo e referências da marca'),IM('Qual clima combina com a marca?',['Premium e elegante','Jovem e colorido','Natural e artesanal','Industrial']),REFSQ()],{curto:'Identidade'}),
  secOrcamento(['Até R$ 80 mil','R$ 80 a 200 mil','Acima de R$ 200 mil','Ainda não sei'])]}
 ]}
 
-/* assinatura dos modelos antigos (seed original), para completar só os que
-   ela nunca editou; modelo editado fica intacto e o novo entra ao lado */
+/* assinatura dos modelos antigos (seed original) e dos modelos completos
+   da versão 2, para encurtar só os que ela nunca editou; modelo editado
+   fica intacto e o breve entra ao lado, sem apagar nada */
 const FRM_ANTIGOS={'Briefing Residencial':'4rydba','Briefing de Interiores':'s7ol6m','Briefing de Reforma':'ez12r9','Briefing Residencial Completo':'1ru0zk5','Briefing Corporativo':'17e2zct','Briefing de Clínica':'oh4zxe','Briefing Comercial':'uuc8dt'};
+const FRM_V2={'residencial':'9jd924','interiores':'1n9etqz','reforma':'okezud','completo':'flmv5u','corporativo':'1qs45e6','clinica':'15jm9aw','comercial':'1k4fq1x'};
 function frmAssinatura(t){const s=(t.secs||[]).map(x=>x.titulo+'|'+x.qs.map(q=>q.tipo+':'+q.titulo).join('~')).join('§');let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0;return h.toString(36)}
 function seedFrm(){
 db.ftpl=db.ftpl||[];db.pform=db.pform||[];
-if(db.cfg&&db.cfg.frmSeedV>=2)return;
+if(db.cfg&&db.cfg.frmSeedV>=3)return;
 const novos=frmModelosNovos();
 if(!db.ftpl.length&&!(db.cfg&&db.cfg.frmSeeded)){
  db.ftpl=novos.map(m=>Object.assign({id:uid()},m));
 }else{
  novos.forEach(m=>{
-  if(db.ftpl.some(t=>t.chave===m.chave))return;
+  const atual=db.ftpl.find(t=>t.chave===m.chave);
+  if(atual){
+   if(FRM_V2[m.chave]===frmAssinatura(atual)){
+    /* nunca editado: encurta no lugar, mantendo id e nome dela */
+    Object.assign(atual,m,{id:atual.id,nome:atual.nome});
+   }else if(!db.ftpl.some(t=>t.chave===m.chave+'-breve')){
+    /* editado por ela: fica como está e o breve entra ao lado */
+    db.ftpl.push(Object.assign({id:uid()},m,{chave:m.chave+'-breve',nome:(m.nomeNovo||m.nome)+' (breve)'}));
+   }
+   return;
+  }
   const antigo=db.ftpl.find(t=>t.nome===m.nome&&!t.chave);
   if(antigo&&FRM_ANTIGOS[m.nome]===frmAssinatura(antigo)){
-   /* nunca editado: completa no lugar, mantendo o id */
    Object.assign(antigo,m,{id:antigo.id,nome:m.nome});
   }else{
    const nome=antigo?(m.nomeNovo||m.nome+' (novo)'):m.nome;
    if(!db.ftpl.some(t=>t.nome===nome))db.ftpl.push(Object.assign({id:uid()},m,{nome}));
   }});
 }
-if(db.cfg){db.cfg.frmSeeded=1;db.cfg.frmSeedV=2}
+if(db.cfg){db.cfg.frmSeeded=1;db.cfg.frmSeedV=3}
 save()}
 
 /* ---------- Configurações: modelos (lista) e editor em página própria ---------- */

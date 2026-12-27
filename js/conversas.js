@@ -41,12 +41,18 @@ return `<div class="top"><div><h1>Personalização</h1><p class="lead" style="te
 
 let bellOpen=false,cvSel='',cvNew=false,ppj='',ptb='pj',fgt='lan';
 const escRe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-S.fixas={t:'despesa fixa',g:'Nova',f:[['desc','Descrição','text'],['valor','Valor mensal (R$)','number'],['dia','Dia do vencimento (1 a 31)','number'],['ini','Começa em (data)','date'],['cat','Categoria','ocat'],['forma','Forma de pagamento','text'],['pausada','Pausada (não cria novos lançamentos)','chk']]};
+S.fixas={t:'despesa fixa',g:'Nova',f:[['desc','Descrição','text'],['valor','Valor mensal (R$)','number'],['dia','Dia do vencimento (1 a 31)','number'],['ini','Começa em (data)','date'],['cat','Categoria','ocat'],['forma','Forma de pagamento','text'],['conta','Conta do escritório','ectas'],['pausada','Pausada (não cria novos lançamentos)','chk']]};
 S.apr={t:'ação do cliente',g:'Nova',f:[['pid','Projeto','project'],['tipo','Tipo','sel',['Aprovação','Tarefa do cliente','Formulário']],['titulo','Título (ex.: 3D R00 finalizado)','text'],['desc','Detalhe para o cliente','area'],['prazoDias','Prazo do cliente (dias úteis)','number'],['prazo','Prazo do cliente (data, opcional)','date'],['status','Situação','sel',['Aguardando','Aprovado','Ajustes solicitados','Reprovado','Concluída','Respondido']],['resposta','Resposta do cliente','area']]};
 /* ---- notificações ---- */
 const nfTipo=(t,l)=>(l||'').startsWith('conv:')?'conversa':(l||'').startsWith('acli:')?'cliente':/te mencionou/.test(t)?'mencao':/passou o bastão/.test(t)?'bastao':'outro';
-function notify(para,txt,pid,link){if(!para)return;if(((db.look||{}).nfOff||[]).includes(nfTipo(txt,link)))return;db.notifs.push({id:uid(),para,txt,pid:pid||'',link:link||'',ts:Date.now(),lida:false});if(db.notifs.length>400)db.notifs=db.notifs.filter((n,i)=>!n.lida||i>db.notifs.length-300)}
-const nfMine=n=>n.para===ME()||(n.para==='@owner'&&OW());
+function notify(para,txt,pid,link){if(!para)return;const tipo=nfTipo(txt,link);
+const pref=typeof nfPrefDe==='function'?nfPrefDe(para,tipo):{sino:!((db.look||{}).nfOff||[]).includes(tipo),email:false};
+if(!pref.sino&&!pref.email)return;
+const n={id:uid(),para,txt,pid:pid||'',link:link||'',ts:Date.now(),lida:false,tipo,sino:pref.sino};
+db.notifs.push(n);
+if(pref.email&&typeof emailFilaDaNotif==='function')emailFilaDaNotif(n); /* fila pronta; envio é no Supabase */
+if(db.notifs.length>400)db.notifs=db.notifs.filter((x,i)=>!x.lida||i>db.notifs.length-300)}
+const nfMine=n=>(n.para===ME()||(n.para==='@owner'&&OW()))&&n.sino!==false;
 function nfList(){const ow=OW();let l;
 if(view==='agenda'&&isPe()&&ap){const ps=new Set(db.tasks.filter(t=>t.resp===ap).map(t=>t.pid).filter(Boolean));l=db.notifs.filter(n=>(ow||nfMine(n))&&(n.para===ap||(n.pid&&ps.has(n.pid))||(ap===ME()&&nfMine(n))))}
 else{l=db.notifs.filter(nfMine);if(view==='project')l=l.filter(n=>n.pid===cur)}
@@ -74,7 +80,7 @@ const cvUnread=id=>{const c=db.convs.find(x=>x.id===id),n=db.notifs.filter(x=>!x
 const cvSort=l=>l.slice().sort((a,b)=>(cvUnread(b.id)>0)-(cvUnread(a.id)>0)||(b.ts||0)-(a.ts||0));
 const myConvs=()=>{const me=ME();return cvSort(db.convs.filter(c=>(c.membros||[]).includes(me)))};
 const cvLast=id=>db.cmsg.filter(m=>m.cid===id).slice(-1)[0];
-const cvMatch=(c,q)=>{q=nrm(q).trim();if(!q)return true;const last=cvLast(c.id),t=nrm([c.nome,pn(c.pid),(c.membros||[]).join(' '),last?last.txt+' '+last.de:''].join(' '));return q.split(/\s+/).every(w=>t.includes(w))};
+const cvMatch=(c,q)=>{q=nrm(q).trim();if(!q)return true;const last=cvLast(c.id),t=nrm([c.nome,c.assunto||'',pn(c.pid),(c.membros||[]).join(' '),last?last.txt+' '+last.de:''].join(' '));return q.split(/\s+/).every(w=>t.includes(w))};
 const cvMsgMatch=(m,q)=>{q=nrm(q).trim();if(!q)return true;const t=nrm((m.txt||'')+' '+(m.de||''));return q.split(/\s+/).every(w=>t.includes(w))};
 function cvMarkRead(id){let ch=false;db.notifs.forEach(n=>{if(!n.lida&&nfMine(n)&&n.link==='conv:'+id){n.lida=true;ch=true}});const c=db.convs.find(x=>x.id===id);if(c&&(c.naoLida||[]).includes(ME())){c.naoLida=c.naoLida.filter(n=>n!==ME());ch=true}return ch}
 function cvOpen(id){cvSel=id;cvNew=false;if(cvMarkRead(id))save();render()}
@@ -87,9 +93,13 @@ function cvPush(id,txt,img){const c=db.convs.find(x=>x.id===id),me=ME();if(!c||!
 async function cvSendImg(id,file){if(!file)return;if(!/^image\//.test(file.type||'')){toast('Esse arquivo não é uma imagem.');return}const e=document.getElementById('cvt'),txt=((e&&e.value)||'').trim();toast('Enviando imagem…');let url='';try{url=typeof imgUp==='function'?await imgUp(file):await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(file)})}catch(x){toast('Não foi possível ler essa imagem.');return}if(cvPush(id,txt,url))render()}
 function cvPaste(ev,id){const items=(ev.clipboardData&&ev.clipboardData.items)||[],files=[...items].filter(i=>/^image\//.test(i.type||'')).map(i=>i.getAsFile()).filter(Boolean);if(!files.length)return;ev.preventDefault();files.forEach(f=>cvSendImg(id,f))}
 function cvFile(id,inp){[...(inp.files||[])].forEach(f=>cvSendImg(id,f));inp.value=''}
-function cvCreate(){const me=ME(),g=i=>((document.getElementById(i)||{}).value||'').trim(),pid=g('cvp'),sel=[...document.querySelectorAll('.cvm:checked')].map(x=>x.value);
-const nome=g('cvn')||(pid?pn(pid):sel.length?'Grupo '+sel.map(n=>n.split(' ')[0]).join(', '):'Minhas anotações'),id=uid();
-db.convs.push({id,nome,pid,membros:[me,...sel],ts:Date.now(),de:me});sel.forEach(n=>notify(n,me+' adicionou você à conversa “'+nome+'”',pid,'conv:'+id));cvSel=id;cvNew=false;save();render()}
+/* análise etapa 1: conversa separada por projeto e assunto (campos no
+   próprio doc, prontos para compartilhar depois sem migrar nada) */
+let cvFProj='',cvFAss=''; /* ''=todos, '-'=sem projeto/assunto, senão o valor */
+function cvSet(id,f,v){const c=db.convs.find(x=>x.id===id);if(!c)return;c[f]=String(v||'').trim();save();render()}
+function cvCreate(){const me=ME(),g=i=>((document.getElementById(i)||{}).value||'').trim(),pid=g('cvp'),assunto=g('cva'),sel=[...document.querySelectorAll('.cvm:checked')].map(x=>x.value);
+const nome=g('cvn')||assunto||(pid?pn(pid):sel.length?'Grupo '+sel.map(n=>n.split(' ')[0]).join(', '):'Minhas anotações'),id=uid();
+db.convs.push({id,nome,pid,assunto,membros:[me,...sel],ts:Date.now(),de:me});sel.forEach(n=>notify(n,me+' adicionou você à conversa “'+nome+'”',pid,'conv:'+id));cvSel=id;cvNew=false;save();render()}
 var cvEd='';
 function cvEdSave(id){const m=db.cmsg.find(x=>x.id===id),e=document.getElementById('cvet'),t=((e&&e.value)||'').trim();if(!m)return;if(!t&&!m.img){toast('A mensagem não pode ficar vazia. Use × para apagá-la.');return}if(t!==m.txt){m.txt=t;m.ed=true;save()}cvEd='';render()}
 function cvMDel(id,btn){if(!sure(btn,'cm'+id,'Apagar?'))return;db.cmsg=db.cmsg.filter(x=>x.id!==id);save();render()}
@@ -100,15 +110,29 @@ function cvAdd(id,n){const c=db.convs.find(x=>x.id===id);if(!c||!n)return;c.memb
 function cvSend(id){const e=document.getElementById('cvt'),tx=((e&&e.value)||'').trim();if(!tx)return;if(cvPush(id,tx,'')){render();setTimeout(()=>{const x=document.getElementById('cvt');if(x)x.focus()},0)}}
 /* ---- portal do cliente ---- */
 function aprCard(a,hoje){const late=a.prazo&&a.prazo<hoje&&a.status==='Aguardando',cl={'Aguardando':'#a38a3c','Aprovado':'#6f8f83','Concluída':'#6f8f83','Respondido':'#6f8f83','Ajustes solicitados':'#c0805a','Reprovado':'#a35f60'}[a.status]||'#949aa6',pend=a.status==='Aguardando';let act='';
-if(pend){const cm=`<textarea id="ar_${a.id}" class="ci tcs" style="min-height:60px;margin-top:8px" placeholder="${a.tipo==='Formulário'?'Sua resposta…':'Comentário (obrigatório para pedir ajustes ou reprovar)'}"></textarea>`;
-if(a.tipo==='Aprovação')act=cm+`<div class="tcb"><button class="btn" onclick="aprAct('${a.id}','Aprovado')">Aprovar</button><button class="btn ghost" onclick="aprAct('${a.id}','Ajustes solicitados')">Pedir ajustes</button><button class="btn ghost" onclick="aprAct('${a.id}','Reprovado')">Reprovar</button></div>`;
+const projA=db.projects.find(x=>x.id===a.pid),nomeCli=projA?cn(projA.cid):'';
+const registro=!pend&&(a.respNome||a.rts)?`<p style="margin:8px 0 0" class="more">${esc(a.status==='Aprovado'?'Aprovado':a.status==='Ajustes solicitados'?'Solicitado ajustes':a.status)}${a.rts?' em '+esc(typeof aprQuandoTxt==='function'?aprQuandoTxt(a):fd(iso(new Date(a.rts)))):''}${a.respNome?' por '+esc(a.respNome):''}</p>`:'';
+if(pend){const cm=`<label style="margin-top:10px">Seu nome</label><input id="an_${a.id}" class="ci" style="width:100%" value="${esc(a.respNome||nomeCli)}" placeholder="Quem está respondendo" autocomplete="name"><textarea id="ar_${a.id}" class="ci tcs" style="min-height:60px;margin-top:8px" placeholder="${a.tipo==='Formulário'?'Sua resposta…':'Comentário (obrigatório para solicitar ajustes)'}"></textarea>`;
+if(a.tipo==='Aprovação')act=cm+`<div class="tcb"><button class="btn" onclick="aprAct('${a.id}','Aprovado')">Aprovar</button><button class="btn ghost" onclick="aprAct('${a.id}','Ajustes solicitados')">Solicitar ajustes</button>${a.entId?'':`<button class="btn ghost" onclick="aprAct('${a.id}','Reprovado')">Reprovar</button>`}</div>`;
 else if(a.tipo==='Formulário')act=cm+`<div class="tcb"><button class="btn" onclick="aprAct('${a.id}','Respondido')">Enviar resposta</button></div>`;
 else act=`<div class="tcb"><button class="btn" onclick="aprAct('${a.id}','Concluída')">Marcar como feita</button></div>`}
-return `<div class="tcard" style="border-left:4px solid ${cl}"><div class="tctop" style="justify-content:space-between;margin:0"><b>${esc(a.titulo)}</b><span><span class="pill" style="background:${cl}26;color:${cl}">${esc(a.status)}</span>${a.prazo?`<span class="dchip${late?' late':''}">${pend?'Prazo ':''}${fd(a.prazo)}</span>`:''}</span></div>${a.desc?`<p style="margin:6px 0 0;color:var(--muted)">${esc(a.desc)}</p>`:''}${a.resposta&&!pend?`<p style="margin:8px 0 0;padding:8px 10px;background:var(--chip);border-radius:8px">${esc(a.resposta)}</p>`:''}${act}</div>`}
+return `<div class="tcard" style="border-left:4px solid ${cl}"><div class="tctop" style="justify-content:space-between;margin:0"><b>${esc(a.titulo)}</b><span><span class="pill" style="background:${cl}26;color:${cl}">${esc(a.status)}</span>${a.prazo?`<span class="dchip${late?' late':''}">${pend?'Prazo ':''}${fd(a.prazo)}</span>`:''}</span></div>${a.desc?`<p style="margin:6px 0 0;color:var(--muted)">${esc(a.desc)}</p>`:''}${a.resposta&&!pend?`<p style="margin:8px 0 0;padding:8px 10px;background:var(--chip);border-radius:8px">${esc(a.resposta)}</p>`:''}${registro}${act}</div>`}
 function aprAct(id,st){const a=db.apr.find(x=>x.id===id);if(!a)return;const e=document.getElementById('ar_'+id),tx=e?e.value.trim():'';
+const en=document.getElementById('an_'+id),nome=en?en.value.trim():'';
+if(a.tipo==='Aprovação'&&!nome){toast('Escreva seu nome para registrar quem aprovou ou solicitou ajustes.');if(en)en.focus();return}
 if(a.tipo==='Aprovação'&&st!=='Aprovado'&&!tx){toast('Escreva um comentário para o escritório entender o que ajustar.');return}
-a.status=st;a.resposta=tx;a.rts=Date.now();
-if(typeof marcoFecharRef==='function')marcoFecharRef(a.pid,a.id);const p=db.projects.find(x=>x.id===a.pid)||{},m=(cn(p.cid)||'O cliente')+' respondeu “'+a.titulo+'”: '+st+(tx?' — '+tx.slice(0,80):'');
+const p0=db.projects.find(x=>x.id===a.pid);
+if(a.entId&&typeof entSet==='function'&&(st==='Aprovado'||st==='Ajustes solicitados')){
+  /* fecha o ciclo como internamente: entrega R00/R01, marco e etapa;
+     entSet fecha o marco ligado, sem criar outro */
+  a.status=st;a.resposta=tx;a.respNome=nome;a.rts=Date.now();
+  entSet(a.pid,a.entId,'status',st==='Aprovado'?'aprovado':'ajustes');
+  if(typeof aprRegistro==='function')aprRegistro(p0,a,st,nome,tx);
+}else{
+  a.status=st;a.resposta=tx;a.rts=Date.now();a.respNome=nome;
+  if(typeof marcoFecharRef==='function')marcoFecharRef(a.pid,a.id);
+  if(typeof aprRegistro==='function')aprRegistro(p0,a,st,nome,tx);
+}const p=db.projects.find(x=>x.id===a.pid)||{},m=(cn(p.cid)||'O cliente')+' respondeu “'+a.titulo+'”: '+st+(tx?' — '+tx.slice(0,80):'');
 notify('@owner',m,a.pid,'acli:'+a.pid);[...new Set(db.tasks.filter(t=>t.pid===a.pid&&t.resp&&!dn(t)).map(t=>t.resp))].filter(n=>!db.people.some(x=>x.nome===n&&x.papel==='Proprietária')).forEach(n=>notify(n,m,a.pid,'acli:'+a.pid));save();render();toast('Resposta enviada ao escritório.')}
 function acliHtml(p){
 /* Unificação: não existe mais tela de criar ação do cliente. O marco na
@@ -122,6 +146,7 @@ const c=db.clients.find(x=>x.id===pc),ps=db.projects.filter(p=>p.cid===pc);if(!p
 const head=`<div class="top"><div><h1>Portal do cliente</h1><p class="lead" style="text-transform:none">Pré-visualização do que o cliente vê. Os botões funcionam de verdade, então testar uma resposta gera notificação. Para o cliente acessar com login próprio, falta a fase do banco de dados.</p></div><div class="tools"><select class="ci" aria-label="Cliente" onchange="pc=this.value;ppj='';render()">${db.clients.map(x=>`<option value="${x.id}"${x.id===pc?' selected':''}>${esc(x.nome)}</option>`).join('')}</select><select class="ci" aria-label="Projeto" onchange="ppj=this.value;render()">${ps.map(x=>`<option value="${x.id}"${x.id===ppj?' selected':''}>${esc(x.nome)}</option>`).join('')}</select>${p?`<button class="btn ghost" onclick="nav('project','${p.id}')">Voltar ao projeto</button>`:''}</div></div>`;
 if(!c||!p)return head+'<p class="empty">Cadastre um cliente e um projeto para visualizar o portal.</p>';
 if(typeof marcosMigra==='function')marcosMigra(p);
+if(typeof entAprSync==='function'&&entAprSync(p))save(); /* entrega aguardando aparece pra aprovar */
 const SG=stgOf(p),ix=etOf(p).indexOf(p.etapa),en=Math.min(ix+1,SG.length),A=db.apr.filter(a=>a.pid===p.id),pend=A.filter(a=>a.status==='Aguardando'),cnt=t=>A.filter(a=>a.tipo===t&&a.status==='Aguardando').length;
 const tabs=[['pj','Projeto',0],['tk','Tarefas',cnt('Tarefa do cliente')],['ap','Aprovações',cnt('Aprovação')],['es','Escopo de obra',0],['fm','Formulários',cnt('Formulário')+(typeof frmPendCount==='function'?frmPendCount(p):0)],['pg','Pagamentos',fpL(p.id).filter(c=>c.vis!==false).reduce((a,c)=>a+c.parc.filter(x=>!x.pago).length,0)],['do','Diário de obra',0],['ar','Arquivos',0]];
 const tipo={tk:'Tarefa do cliente',ap:'Aprovação',fm:'Formulário'};
@@ -130,7 +155,7 @@ if(ptb==='pj')body=`<h2>Acompanhe o avanço do seu projeto</h2><p class="more" s
 else if(ptb==='es')body=typeof escopoPortalHtml==='function'?escopoPortalHtml(p):'<p class="empty">Nenhum escopo disponível.</p>';
 else if(ptb==='pg')body=fpgPortal(p);
 else if(ptb==='do')body=typeof diarioPortalHtml==='function'?diarioPortalHtml(p):'<p class="empty">Nenhum registro de obra ainda.</p>';
-else if(ptb==='ar')body=`<h2>Arquivos</h2>${dHtml(p,false)||'<p class="empty">Nenhum arquivo disponível ainda.</p>'}<h3 class="qh">Orçamentos de fornecedores</h3>${qHtml(p,false)||'<p class="empty">Nenhum orçamento disponível ainda.</p>'}`;
+else if(ptb==='ar')body=`<h2>Arquivos</h2><p class="more" style="margin-bottom:12px">Versão atual de cada arquivo, com as anteriores guardadas. Toque em Abrir ou Baixar.</p>${dHtml(p,false)||'<p class="empty">Nenhum arquivo disponível ainda.</p>'}<h3 class="qh">Orçamentos de fornecedores</h3>${qHtml(p,false)||'<p class="empty">Nenhum orçamento disponível ainda.</p>'}`;
 else if(ptb==='tk'){const l=A.filter(a=>a.tipo===tipo.tk);body=`<h2>Suas tarefas</h2><p class="more" style="margin-bottom:14px">Aqui ficam as tarefas que dependem de você para o projeto avançar.</p>${l.length?l.map(a=>aprCard(a,hoje)).join(''):`<div class="pt-vazia"><span class="pt-check">✓</span><b>Nenhuma tarefa para você agora</b><p>Quando precisarmos de alguma informação ou decisão sua, ela aparece aqui.</p></div>`}`}
 else if(ptb==='fm'){const l=A.filter(a=>a.tipo==='Formulário');body=(typeof frmPortalHtml==='function'?frmPortalHtml(p):'')+(l.length?'<h3 class="qh" style="margin-top:24px">Outros formulários</h3>'+l.map(a=>aprCard(a,hoje)).join(''):'')}
 else{const l=A.filter(a=>a.tipo===tipo[ptb]);body=`<h2>${tabs.find(t=>t[0]===ptb)[1]}</h2>${l.map(a=>aprCard(a,hoje)).join('')||'<p class="empty">Nada por aqui no momento.</p>'}`}

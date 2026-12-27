@@ -136,7 +136,7 @@ function marcoDel(pid,id,btn){
 function marcoStatusTxt(m){
   const hoje=iso(new Date());
   if(!marcoAberto(m)){const d=marcoDiferenca(m);
-    return 'Resolvido em '+fd(m.resolvidoEm)+(d>0?' · '+d+' dia'+(d>1?'s':'')+' útil'+(d>1?'eis':'')+' de atraso do cliente':d<0?' · '+(-d)+' dia'+(d<-1?'s':'')+' útil'+(d<-1?'eis':'')+' antes do prazo':' · no prazo')}
+    return (m.resultado?m.resultado+' em ':'Resolvido em ')+fd(m.resolvidoEm)+(m.resolvidoPor?' por '+m.resolvidoPor:'')+(m.resolvidoTs?' às '+new Date(m.resolvidoTs).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'')+(d>0?' · '+d+' dia'+(d>1?'s':'')+' útil'+(d>1?'eis':'')+' de atraso do cliente':d<0?' · '+(-d)+' dia'+(d<-1?'s':'')+' útil'+(d<-1?'eis':'')+' antes do prazo':' · no prazo')}
   if(m.prazo&&m.prazo<hoje){const N=marcoAtraso(m,hoje);
     return 'Vencido em '+fd(m.prazo)+' · '+N+' dia'+(N>1?'s':'')+' útil'+(N>1?'eis':'')+' de atraso do cliente até hoje'}
   return 'Cliente responde até '+fd(m.prazo)+' ('+(m.prazoDias||5)+' dias úteis)';
@@ -210,6 +210,7 @@ function marcosMigra(p){
       prazoDias:Number(f.prazoDias)||5,prazo:f.prazo||'',origem:'briefing',refId:f.id});
     if(m){f.prazo=m.prazo;f.marcoId=m.id;mudou=true}
   });
+  if(typeof entAprSync==='function'&&entAprSync(p))mudou=true; /* análise etapa 3: entrega aguardando responde no portal */
   if(mudou&&typeof save==='function')save();
   return mudou;
 }
@@ -223,7 +224,7 @@ function homePendencias(){
     .sort((a,b)=>a.data.localeCompare(b.data)).forEach(f=>{
       const venc=f.data<hoje;
       push(venc?0:3,'💸',(venc?'Parcela vencida: ':'Parcela vencendo: ')+(f.desc||'Parcela'),
-        [pn(f.pid),cn(f.cid),brl(f.valor),(venc?'venceu em ':'vence em ')+fd(f.data)].filter(Boolean).join(' · '),
+        [pn(f.pid),cn(f.cid),brl(f.valor),(venc?'venceu em ':'vence em ')+fd(f.data),'cobrar no Pix pelo Financeiro'].filter(Boolean).join(' · '),
         `fm='${f.data.slice(0,7)}';nav('fin')`);
     });
   /* marcos do cliente vencidos (aprovação, briefing e demais tipos) */
@@ -264,7 +265,7 @@ function homeAgendaList(){
   const toE=x=>decoFn({id:x.id,k:'e',data:x.data,hora:x.hora,fim:x.fim,titulo:x.titulo,ok:x.ok,resp:x.resp,cat:catOf(x),pid:x.pid,sub:pn(x.pid)||cn(x.cid)});
   const toT=x=>decoFn({id:x.id,k:'t',data:tkDate(x),hora:x.bi,fim:x.bf,titulo:x.txt,ok:dn(x),resp:x.resp,cat:x.tipo||'Tarefa',pid:x.pid,sub:pn(x.pid)});
   return db.events.filter(x=>x.cat!=='Pessoal'&&x.off!==false).map(toE)
-    .concat(db.tasks.filter(x=>x.resp&&tkDate(x)&&x.bi).map(toT));
+    .concat(db.tasks.filter(x=>x.resp&&tkDate(x)).map(toT)); /* análise etapa 1: prazo sem horário entra no topo do dia */
 }
 function homeAgendaMes(){
   const [y,m]=cm.split('-').map(Number),first=new Date(y,m-1,1),
@@ -354,7 +355,7 @@ function vHome(){
   ${pendHtml}
   <h2 style="margin-top:30px">Agenda e cronograma</h2>
   <div style="margin-bottom:34px">${homeAgendaHtml()}</div>
-  <p class="mu" style="font-size:12px;text-align:right">versão 27/12/2026 · inicial 2 · projeto 3 · compras 3 · checks 1 · fornecedores 1 · busca orçamentos 1</p>`;
+  <p class="mu" style="font-size:12px;text-align:right">versão 27/12/2026 · inicial 2 · projeto 3 · compras 3 · checks 1 · fornecedores 1 · busca orçamentos 1 · análise etapa 3 · modelos por tipo 1</p>`;
 }
 
 /* ================= feriados e cronograma (base existente) ================= */
