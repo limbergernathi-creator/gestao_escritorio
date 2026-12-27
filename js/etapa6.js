@@ -53,18 +53,61 @@ const PERM_GROUPS=[
 const PERM_KEYS=PERM_GROUPS.flatMap(g=>g[1].map(x=>x[0]));
 const PERM_LEGACY={finVer:'fin',finLancar:'fin',comOportunidades:'orc',equipeVer:'team',agendaVer:'agenda',horasVer:'hours',clientesVer:'clients',conversasVer:'conv',padroesVer:'pad',fornecedoresVer:'forn',obraVer:'obq',areaCliente:'proj:ac'};
 const ROLE_DEF=[
+ {id:'proprietario',nome:'Proprietário',perms:{projAtua:1,projEtapasAtua:1,projArquivos:1,projCriar:1,projVerTodos:1,projEditarTodos:1,projComentar:1,projExcluirTarefas:1,projExcluir:1,comOportunidades:1,finVer:1,finLancar:1,finSalarios:1,finProjVer:1,finProjLancar:1,finProjLucro:1,agendaVer:1,tarefasEditar:1,horasVer:1,clientesVer:1,conversasVer:1,padroesVer:1,fornecedoresVer:1,obraVer:1,areaCliente:1,equipeVer:1}},
  {id:'arquiteto',nome:'Arquiteto',perms:{projAtua:1,projEtapasAtua:0,projArquivos:1,projCriar:1,projVerTodos:1,projEditarTodos:1,projComentar:1,projExcluirTarefas:1,projExcluir:0,comOportunidades:1,finVer:0,finLancar:0,finSalarios:0,finProjVer:1,finProjLancar:1,finProjLucro:0,agendaVer:1,tarefasEditar:1,horasVer:1,clientesVer:1,conversasVer:1,padroesVer:1,fornecedoresVer:1,obraVer:1,areaCliente:1,equipeVer:1}},
  {id:'estagiario',nome:'Estagiário',perms:{projAtua:1,projEtapasAtua:1,projArquivos:1,projCriar:0,projVerTodos:0,projEditarTodos:0,projComentar:1,projExcluirTarefas:0,projExcluir:0,comOportunidades:0,finVer:0,finLancar:0,finSalarios:0,finProjVer:0,finProjLancar:0,finProjLucro:0,agendaVer:1,tarefasEditar:1,horasVer:1,clientesVer:0,conversasVer:1,padroesVer:1,fornecedoresVer:0,obraVer:0,areaCliente:0,equipeVer:1}},
  {id:'colaborador',nome:'Colaborador',perms:{projAtua:1,projEtapasAtua:0,projArquivos:1,projCriar:0,projVerTodos:1,projEditarTodos:0,projComentar:1,projExcluirTarefas:0,projExcluir:0,comOportunidades:0,finVer:0,finLancar:0,finSalarios:0,finProjVer:0,finProjLancar:0,finProjLucro:0,agendaVer:1,tarefasEditar:1,horasVer:1,clientesVer:1,conversasVer:1,padroesVer:1,fornecedoresVer:0,obraVer:0,areaCliente:0,equipeVer:1}},
 ];
 function rolesList(){
   const r=db.look&&db.look.roles;
-  if(Array.isArray(r)&&r.length&&r.every(x=>x&&x.id&&x.nome))return r;
-  return ROLE_DEF.map(x=>({id:x.id,nome:x.nome,perms:Object.assign({},x.perms)}));
+  const saved=Array.isArray(r)&&r.length&&r.every(x=>x&&x.id&&x.nome)
+    ? r.map(x=>({id:x.id,nome:x.nome,perms:Object.assign({},x.perms||{})}))
+    : ROLE_DEF.map(x=>({id:x.id,nome:x.nome,perms:Object.assign({},x.perms)}));
+  /* Proprietário sempre existe, sempre com todas as permissões, mesmo em
+     cadastro antigo salvo sem esse papel ou com interruptor desligado. */
+  const dono=ROLE_DEF[0];
+  const resto=saved.filter(x=>x.id!=='proprietario');
+  return [{id:dono.id,nome:dono.nome,perms:Object.assign({},dono.perms)},...resto];
+}
+function isProprietario(m){
+  return !!(m&&(m.roleId==='proprietario'||m.papel==='Proprietária'||
+    String(m.funcao||'').trim().toLowerCase()==='proprietário'));
+}
+/* Deixa a dona do sistema como Proprietário: quem está logada como
+   proprietária na nuvem (ficha vinculada pelo uid ou, sem vínculo ainda,
+   pelo e-mail único do login) ou, sem nuvem, quem já está marcada como
+   Proprietária. Não adivinha por nome. Idempotente. */
+function ensureProprietario(){
+  if(!db||!Array.isArray(db.people))return false;
+  let m=null;
+  if(typeof CL!=='undefined'&&CL.on&&CL.owner){
+    if(typeof mem==='function')m=mem();
+    if(!m){
+      const email=String((typeof NL_USER_EMAIL!=='undefined'&&NL_USER_EMAIL)||CL.email||'').trim().toLowerCase();
+      const achou=email?db.people.filter(p=>String(p.email||'').trim().toLowerCase()===email):[];
+      if(achou.length===1)m=achou[0];
+    }
+  }else if(!(typeof CL!=='undefined'&&CL.on)){
+    m=db.people.find(p=>p.papel==='Proprietária')||null;
+  }
+  if(!m)return false;
+  let changed=false;
+  if(m.roleId!=='proprietario'){m.roleId='proprietario';changed=true}
+  if(m.funcao!=='Proprietário'){m.funcao='Proprietário';changed=true}
+  if(m.papel!=='Proprietária'){m.papel='Proprietária';changed=true}
+  if(m.perms){delete m.perms;changed=true}
+  const saved=db.look&&db.look.roles;
+  if(Array.isArray(saved)&&saved.length){
+    const norm=rolesList();
+    if(JSON.stringify(saved)!==JSON.stringify(norm)){db.look.roles=norm;changed=true}
+  }
+  if(changed&&typeof save==='function')save();
+  return changed;
 }
 function rolesSave(list){db.look=db.look||{};db.look.roles=list;save()}
 function roleOf(m){
   const list=rolesList();
+  if(isProprietario(m))return list[0];
   return list.find(x=>x.id===(m&&m.roleId))||list.find(x=>m&&x.nome.toLowerCase()===String(m.funcao||'').toLowerCase())||list.find(x=>x.id==='colaborador')||list[0];
 }
 function permActor(){
@@ -81,7 +124,7 @@ function permActor(){
 function can(k){
   const a=permActor();
   if(a&&a.papel==='Convidado')return false;
-  if(!a||a.papel==='Proprietária')return true;
+  if(!a||isProprietario(a))return true;
   if(a.perms&&typeof a.perms[k]==='boolean')return a.perms[k];
   if(a.roleId){const r=roleOf(a);if(r&&r.perms&&typeof r.perms[k]==='boolean')return r.perms[k]}
   const leg=PERM_LEGACY[k],p=db.look&&db.look.perms&&db.look.perms.collab;
@@ -96,9 +139,11 @@ function projAtua(p){
 }
 function canView(v){
   if(typeof duMode==='function'&&duMode())return false;
-  if(v==='member')return !permActor(); /* cadastro completo: só proprietária */
+  const actor=permActor();
+  if(v==='member')return !actor||isProprietario(actor); /* cadastro completo: só proprietária */
   v=PERM_ALIAS[v]||v;
-  if(OW()&&!permActor())return true;
+  if(isProprietario(actor))return true;
+  if(OW()&&!actor)return true;
   const a=PERM_AREAS.find(x=>x[0]===v);
   if(a&&a[3]==='lock')return false;
   const map={fin:'finVer',orc:'comOportunidades',team:'equipeVer',agenda:'agendaVer',hours:'horasVer',clients:'clientesVer',conv:'conversasVer',pad:'padroesVer',forn:'fornecedoresVer',obq:'obraVer','proj:ac':'areaCliente'};
@@ -138,6 +183,7 @@ function permGroupsHtml(perms,onchange){
   }).join('');
 }
 function personPerms(m){
+  if(isProprietario(m)){const all={};PERM_KEYS.forEach(k=>all[k]=true);return all}
   const base=Object.assign({},(roleOf(m)||{}).perms||{});
   return Object.assign(base,m.perms||{});
 }
@@ -161,11 +207,12 @@ function personPermsHtml(m){
      (m.perms) não foi apagada e continua valendo em can(), até voltar ao papel. */
   const role=roleOf(m);
   const on=PERM_KEYS.filter(k=>personPerms(m)[k]).length;
+  const dono=isProprietario(m);
   return `<div class="tcard">
     <h3 style="margin-top:0">Permissões</h3>
-    <p class="more" style="margin:0 0 10px">Papel <b>${esc(role?role.nome:'Colaborador')}</b> · ${on}/${PERM_KEYS.length} permissões${m.perms?' · com personalização antiga desta pessoa, ainda valendo':''}. Os interruptores ficam no padrão de cada papel, em Configurações; aqui só se escolhe o papel (em Função).</p>
+    <p class="more" style="margin:0 0 10px">Papel <b>${esc(role?role.nome:'Colaborador')}</b> · ${on}/${PERM_KEYS.length} permissões${dono?', todas, sem trava':(m.perms?' · com personalização antiga desta pessoa, ainda valendo':'')}. ${dono?'Proprietário não fica travado fora de nada.':'Os interruptores ficam no padrão de cada papel, em Configurações; aqui só se escolhe o papel (em Função).'}</p>
     <button class="btn ghost" onclick="cfs='eq';cfO.rp=true;nav('cfg2')">Abrir papéis e permissões</button>
-    ${m.perms?`<button class="lnk" onclick="const m=db.people.find(x=>x.id==='${m.id}');if(m){delete m.perms;save();render()}">Voltar às permissões do papel</button>`:''}
+    ${m.perms&&!dono?`<button class="lnk" onclick="const m=db.people.find(x=>x.id==='${m.id}');if(m){delete m.perms;save();render()}">Voltar às permissões do papel</button>`:''}
   </div>`;
 }
 function roleCreate(){
@@ -177,16 +224,19 @@ function roleCreate(){
   rolesSave(list);render();toast('Papel criado a partir de '+(base?base.nome:'')+'.');
 }
 function roleRename(id,v){
+  if(id==='proprietario'){render();return}
   v=(v||'').trim();if(!v){render();return}
   rolesSave(rolesList().map(r=>r.id===id?Object.assign({},r,{nome:v}):r));render();
 }
 function roleDel(id,btn){
+  if(id==='proprietario'||id==='colaborador')return;
   if(!sure(btn,'role'+id))return;
   rolesSave(rolesList().filter(r=>r.id!==id));
   db.people.forEach(m=>{if(m.roleId===id)m.roleId='colaborador'});
   save();render();
 }
 function rolesHtml(){
+  ensureProprietario();
   const list=rolesList();
   return `<p class="more" style="margin:0 0 12px">O papel define o que cada pessoa vê e faz. Crie um a partir de um papel parecido e ajuste só o que muda. É aqui, no padrão de cada papel, que ficam os interruptores; na ficha de cada pessoa só se escolhe o papel.</p>
   <div class="tctop" style="margin:0 0 14px;flex-wrap:wrap">
@@ -198,17 +248,21 @@ function rolesHtml(){
   ${list.map(r=>{
     const editing=permDraft&&permDraft.kind==='role'&&permDraft.id===r.id;
     const perms=editing?permDraft.perms:Object.assign({},r.perms||{});
-    const n=db.people.filter(m=>(m.roleId||'colaborador')===r.id).length;
+    const n=db.people.filter(m=>roleOf(m)&&roleOf(m).id===r.id).length;
     const on=PERM_KEYS.filter(k=>perms[k]).length;
     return `<div class="tcard" style="margin-bottom:12px">
       <div class="tctop" style="justify-content:space-between;margin:0">
         <span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <input class="ti" style="font-weight:700;width:auto;min-width:150px" value="${esc(r.nome)}" onchange="roleRename('${r.id}',this.value)" aria-label="Nome do papel">
-          <span class="cnt">${n} pessoa${n===1?'':'s'} · ${on}/${PERM_KEYS.length} permissões</span></span>
-        <span class="tools">${editing
+          ${r.id==='proprietario'
+            ?`<b style="min-width:150px">${esc(r.nome)}</b>`
+            :`<input class="ti" style="font-weight:700;width:auto;min-width:150px" value="${esc(r.nome)}" onchange="roleRename('${r.id}',this.value)" aria-label="Nome do papel">`}
+          <span class="cnt">${n} pessoa${n===1?'':'s'} · ${on}/${PERM_KEYS.length} permissões${r.id==='proprietario'?' · todas, sem trava':''}</span></span>
+        <span class="tools">${r.id==='proprietario'
+          ?'<span class="chip">acesso total</span>'
+          :(editing
           ?`<button class="btn ghost" onclick="permDraftCancel()">Cancelar</button><button class="btn" onclick="permDraftSave()">Salvar</button>`
           :`<button class="btn ghost" onclick="permDraftStart('role','${r.id}',Object.assign({},(rolesList().find(x=>x.id==='${r.id}')||{}).perms||{}))">Ver papéis e permissões</button>
-            ${r.id!=='colaborador'?`<button class="btn ghost" onclick="roleDel('${r.id}',this)">Excluir papel</button>`:''}`}</span>
+            ${r.id!=='colaborador'?`<button class="btn ghost" onclick="roleDel('${r.id}',this)">Excluir papel</button>`:''}`)}</span>
       </div>
       ${editing?`<div style="margin-top:10px">${permGroupsHtml(perms,'permDraftSet')}</div>`:''}
     </div>`;
@@ -216,42 +270,85 @@ function rolesHtml(){
   <p class="more">Isso controla o que aparece na tela e as ações dentro do sistema. A proteção real no banco de dados continua sendo a do Supabase. Configurações, Meu espaço, Freelas e o cadastro completo da equipe são sempre só da proprietária.</p>`;
 }
 function permsHtml(){return rolesHtml()}
+/* ===== editar clicando na própria linha (pessoa e cliente) =====
+   Clicar na linha abre o campo ali mesmo, com Salvar e Cancelar.
+   Enter salva, Esc cancela e volta o valor anterior. */
+let inlEdit=null;
+const inlIs=(coll,id,field)=>!!(inlEdit&&inlEdit.coll===coll&&inlEdit.id===id&&inlEdit.field===field);
+function inlStart(coll,id,field){
+  inlEdit={coll,id,field};render();
+  setTimeout(()=>{const e=document.getElementById('inl-input');if(e){e.focus();if(e.select)e.select()}},0);
+}
+function inlCancel(){inlEdit=null;render()}
+function inlSave(){
+  if(!inlEdit)return;
+  const e=document.getElementById('inl-input');
+  if(!e){inlCancel();return}
+  const coll=inlEdit.coll,id=inlEdit.id,field=inlEdit.field,v=e.value;
+  const it=db[coll]&&db[coll].find(x=>x.id===id);
+  if(!it){inlEdit=null;render();return}
+  if(field==='nome'&&!String(v).trim()){toast('O nome não pode ficar vazio.');e.focus();return}
+  inlEdit=null;
+  if(coll==='people'&&field==='roleId'){
+    const r=rolesList().find(x=>x.id===v);
+    it.roleId=v;if(r)it.funcao=r.nome;
+    it.papel=v==='proprietario'?'Proprietária':(it.papel==='Proprietária'?'':it.papel);
+    if(v==='proprietario')delete it.perms;
+    save();render();return;
+  }
+  if(typeof ed==='function')ed(coll,id,field,v);
+  else{it[field]=v;save();render()}
+}
+function inlKey(ev){
+  if(ev.key==='Enter'&&ev.target.tagName!=='TEXTAREA'){ev.preventDefault();inlSave()}
+  else if(ev.key==='Escape'){ev.preventDefault();inlCancel()}
+}
+function inlRow(coll,id,label,field,display,value,type,options){
+  if(!inlIs(coll,id,field)){
+    return `<div class="row inl-row" role="button" tabindex="0" title="Clique para editar" onclick="inlStart('${coll}','${id}','${field}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();inlStart('${coll}','${id}','${field}')}"><span class="mu">${label}</span><b>${esc(display||'—')}</b></div>`;
+  }
+  let control;
+  if(options)control=`<select id="inl-input" class="ci" onkeydown="inlKey(event)" aria-label="${label}">${options}</select>`;
+  else if(type==='area')control=`<textarea id="inl-input" class="ci tcs" style="min-height:70px" onkeydown="inlKey(event)" aria-label="${label}">${esc(value||'')}</textarea>`;
+  else control=`<input id="inl-input" class="ci" type="${type||'text'}" value="${esc(value||'')}" onkeydown="inlKey(event)" aria-label="${label}">`;
+  return `<div class="row inl-row editing"><span class="mu">${label}</span><span class="inl-edit">${control}<button class="btn" onclick="inlSave()">Salvar</button><button class="btn ghost" onclick="inlCancel()">Cancelar</button></span></div>`;
+}
+function inlTitleKey(ev){
+  if(ev.key==='Enter'){ev.preventDefault();ev.target.blur()}
+  else if(ev.key==='Escape'){ev.preventDefault();ev.target.textContent=ev.target.dataset.orig||'';ev.target.blur()}
+}
+function inlTitleBlur(el,coll,id){
+  const v=el.textContent.trim();
+  if(!v){el.textContent=el.dataset.orig||'';return}
+  if(v!==(el.dataset.orig||''))ed(coll,id,'nome',v);
+}
 /* página da pessoa (só proprietária), como a ficha do cliente */
 function vMember(){
-  if(permActor()){view='team';return vTeam()}
+  ensureProprietario();
+  const actor=permActor();
+  if(actor&&!isProprietario(actor)){view='team';return vTeam()}
   const m=db.people.find(x=>x.id===cur);
   if(!m){view='team';return vTeam()}
   if(CL.on)loadNames();
-  const mk=iso(new Date()).slice(0,7);
-  const ab=db.tasks.filter(t=>t.resp===m.nome&&!dn(t));
-  const h2=sumH(db.hours.filter(h=>h.pessoa===m.nome&&(h.data||'').slice(0,7)===mk));
   const role=roleOf(m);
-  const info=[['Função',role?role.nome:m.funcao],['E-mail',m.email],['WhatsApp',m.tel],['Aniversário',m.aniv?fd(m.aniv):''],
-    ['Acesso ao sistema',CL.on?({active:'ativo e vinculado',sent:'convite enviado, aguardando',none:'sem convite'})[typeof inviteState==='function'?inviteState(m):(m.uid?'active':'none')]:'sem nuvem'],
-    ['Tarefas abertas',String(ab.length)],['Horas no mês',fh(h2)]];
+  const roleOpts=rolesList().map(r=>`<option value="${r.id}"${role&&r.id===role.id?' selected':''}>${esc(r.nome)}</option>`).join('');
   return `<div class="top" style="flex-direction:column;align-items:stretch">
     <div><button class="lnk" style="margin:0 0 10px" onclick="nav('team')">← Equipe</button></div>
-    <div class="ttl-wrap"><h1 class="page-title" style="--len:${Math.max(1,(m.nome||'').length)}">${esc(m.nome)}</h1></div>
+    <div class="ttl-wrap"><h1 class="page-title" contenteditable="true" spellcheck="false" title="Clique para editar o nome" style="--len:${Math.max(1,(m.nome||'').length)}" onfocus="this.dataset.orig=this.textContent.trim()" onblur="inlTitleBlur(this,'people','${m.id}')" onkeydown="inlTitleKey(event)" aria-label="Nome da pessoa">${esc(m.nome)}</h1></div>
     <div class="tools">
-      <button class="btn" onclick="openF('people','${m.id}')">Editar cadastro</button>
       <button class="btn ghost" onclick="db.preview='${m.id}';save();nav('home')">Ver como ${esc(m.nome.split(' ')[0])}</button>
     </div></div>
+  <p class="more" style="margin:0 0 14px">Clique numa linha para ajustar o dado ali mesmo.</p>
   <div class="vgr" style="align-items:start">
     <div class="tcard"><h3 style="margin-top:0">Informações</h3>
-      ${info.map(([l,v])=>`<div class="row"><span class="mu">${l}</span><b>${esc(v||'—')}</b></div>`).join('')}
+      ${inlRow('people',m.id,'Função','roleId',role?role.nome:m.funcao,role?role.id:'',null,roleOpts)}
+      ${inlRow('people',m.id,'E-mail','email',m.email,m.email,'email')}
+      ${inlRow('people',m.id,'WhatsApp','tel',m.tel,m.tel,'text')}
+      ${inlRow('people',m.id,'Aniversário','aniv',m.aniv?fd(m.aniv):'',m.aniv,'date')}
       <h3>Salário / retirada e horas por mês</h3>${rhCell(m)}
-      <h3>Função</h3>
-      <select class="ci" onchange="const m=db.people.find(x=>x.id==='${m.id}');if(m){m.roleId=this.value;const r=rolesList().find(x=>x.id===this.value);if(r)m.funcao=r.nome;save();render()}" aria-label="Função da pessoa">
-        ${rolesList().map(r=>`<option value="${r.id}"${role&&r.id===role.id?' selected':''}>${esc(r.nome)}</option>`).join('')}
-      </select>
-      <p class="more" style="margin-top:8px">Trocar a função muda o papel e, com ele, as permissões definidas em Configurações.</p>
       ${CL.on&&typeof inviteCardHtml==='function'?inviteCardHtml(m):''}
     </div>
-    <div>${personPermsHtml(m)}
-      <div class="tcard"><h3 style="margin-top:0">Tarefas abertas <span class="cnt">${ab.length}</span></h3>
-      ${ab.slice(0,12).map(t=>`<div class="row"><span>${esc(t.txt)}<small>${esc(pn(t.pid))}${t.prazo?' · até '+fd(t.prazo):''}</small></span><span class="chip">${esc(t.status)}</span></div>`).join('')||'<p class="empty" style="padding:6px 0">Nenhuma tarefa aberta.</p>'}
-      </div>
-    </div>
+    <div>${personPermsHtml(m)}</div>
   </div>`;
 }
 

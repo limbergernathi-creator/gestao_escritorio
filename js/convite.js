@@ -55,14 +55,14 @@ function inviteHtml(m,compact){
 function inviteCardHtml(m){
   const st=inviteState(m);
   const txt=st==='active'
-    ?'Esta pessoa já entra no sistema com o próprio e-mail e senha, vinculada a esta ficha e às permissões definidas aqui.'
+    ?'<b>Entra com e-mail e senha próprios.</b> O login dela já está ligado a esta ficha.'
     :st==='sent'
-      ?`O link foi enviado para <b>${esc(m.email)}</b>${inviteWhen(m)}. Quando a pessoa abrir o link, ela cria a própria senha e o acesso fica vinculado automaticamente a esta ficha.`
-      :'Envie um link para o e-mail desta pessoa. Ela abre, cria a própria senha e já entra vinculada a esta ficha, com a função e as permissões definidas aqui. Você não precisa entrar no Supabase.';
+      ?`<b>Convite enviado</b> para <b>${esc(m.email)}</b>${inviteWhen(m)}. Falta ela abrir o link do e-mail e criar a senha dela.`
+      :'<b>Ainda não tem acesso.</b> Convide pelo botão abaixo: ela recebe um link, cria a senha dela e entra com o papel desta ficha.';
   return `<div class="tcard"><h3 style="margin-top:0">Acesso ao sistema</h3>
     <p class="more" style="margin:0 0 10px">${txt}</p>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${inviteHtml(m)}</div>
-    ${inviteCan()&&st!=='active'?'<p class="more" style="margin:10px 0 0">Se o e-mail não chegar, confira o spam antes de reenviar.</p>':''}
+    ${inviteCan()&&st==='sent'?'<p class="more" style="margin:10px 0 0">Se o e-mail não chegar, confira o spam antes de reenviar.</p>':''}
   </div>`;
 }
 function inviteFormHtml(id){

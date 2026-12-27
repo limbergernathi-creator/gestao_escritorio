@@ -163,8 +163,27 @@ function oStatusSync(o,v){
   }
 }
 
+/* Funil e alertas: edição só em Configurações > Comercial.
+   Na tela do CRM fica só o funil trabalhando. */
+function crmFunilCfgHtml(){
+  const etapas=crmEtapas();
+  return `<div class="tctop" style="margin:0 0 14px"><span>Alertar oportunidade parada sem movimento há</span>
+      <input type="number" min="1" step="1" class="ci" style="width:80px" value="${crmParadaDias()}" onchange="crmParadaSet(this.value)" aria-label="Dias sem movimento para alertar"><span>dias</span>
+      <small class="mu">Movimento é mudar de etapa, editar a oportunidade, registrar contato ou enviar a proposta.</small></div>
+    <h3 style="margin:0 0 8px">Etapas do funil</h3>
+    ${etapas.map((e,i)=>`<div class="tctop" style="margin:0 0 8px">
+      <input class="ci" style="width:240px" value="${esc(e.nome)}" onchange="crmEtapaRenomear('${e.id}',this.value)" aria-label="Nome da etapa">
+      ${e.kind?`<small class="mu">${CRM_KIND_LBL[e.kind]||''}</small>`:'<small class="mu">etapa sua</small>'}
+      <button class="btn ghost" ${i===0?'disabled':''} onclick="crmEtapaMover('${e.id}',-1)" aria-label="Mover etapa para a esquerda">←</button>
+      <button class="btn ghost" ${i===etapas.length-1?'disabled':''} onclick="crmEtapaMover('${e.id}',1)" aria-label="Mover etapa para a direita">→</button>
+      ${e.kind?'':`<button class="x" onclick="crmEtapaDel('${e.id}',this)" aria-label="Excluir etapa">×</button>`}
+    </div>`).join('')}
+    <div class="tctop" style="margin:10px 0 0"><input id="crm-etapa-nova" class="ci" style="width:240px" placeholder="Nome da nova etapa" onkeydown="if(event.key==='Enter')crmEtapaAdd()"><button class="btn ghost" onclick="crmEtapaAdd()">Adicionar etapa</button></div>
+  </div>`;
+}
+
 /* ================= tela do funil ================= */
-let crmCfgOpen=false,crmEtOpen=false;
+let crmEtOpen=false;
 function vOpp(){
   propRespApply();
   const etapas=crmEtapas(),hj=iso(new Date());
@@ -190,25 +209,9 @@ function vOpp(){
         ${o.pid?`<button class="btn ghost" onclick="nav('project','${o.pid}')">Projeto</button>`:''}
       </div></div>`;
   };
-  const cfgBloco=`<div class="cfb" style="margin-bottom:14px"><div class="cfh"><button class="cfq" onclick="crmCfgOpen=!crmCfgOpen;render()"><span class="chv${crmCfgOpen?' o':''}">›</span><span><b>Funil e alertas</b><small>etapas editáveis e prazo de oportunidade parada</small></span></button></div>
-  ${crmCfgOpen?`<div class="cfx">
-    <div class="tctop" style="margin:0 0 14px"><span>Alertar oportunidade parada sem movimento há</span>
-      <input type="number" min="1" step="1" class="ci" style="width:80px" value="${crmParadaDias()}" onchange="crmParadaSet(this.value)" aria-label="Dias sem movimento para alertar"><span>dias</span>
-      <small class="mu">Movimento é mudar de etapa, editar a oportunidade, registrar contato ou enviar a proposta.</small></div>
-    <h3 style="margin:0 0 8px">Etapas do funil</h3>
-    ${etapas.map((e,i)=>`<div class="tctop" style="margin:0 0 8px">
-      <input class="ci" style="width:240px" value="${esc(e.nome)}" onchange="crmEtapaRenomear('${e.id}',this.value)" aria-label="Nome da etapa">
-      ${e.kind?`<small class="mu">${CRM_KIND_LBL[e.kind]||''}</small>`:'<small class="mu">etapa sua</small>'}
-      <button class="btn ghost" ${i===0?'disabled':''} onclick="crmEtapaMover('${e.id}',-1)" aria-label="Mover etapa para a esquerda">←</button>
-      <button class="btn ghost" ${i===etapas.length-1?'disabled':''} onclick="crmEtapaMover('${e.id}',1)" aria-label="Mover etapa para a direita">→</button>
-      ${e.kind?'':`<button class="x" onclick="crmEtapaDel('${e.id}',this)" aria-label="Excluir etapa">×</button>`}
-    </div>`).join('')}
-    <div class="tctop" style="margin:10px 0 0"><input id="crm-etapa-nova" class="ci" style="width:240px" placeholder="Nome da nova etapa" onkeydown="if(event.key==='Enter')crmEtapaAdd()"><button class="btn ghost" onclick="crmEtapaAdd()">Adicionar etapa</button></div>
-  </div>`:''}</div>`;
   return `<div class="tools" style="margin-bottom:14px"><button class="btn" onclick="openF('opp')">+ Nova oportunidade</button>${sbar('op','Buscar oportunidade…')}</div>
   <p class="more" style="margin-bottom:12px">Contato novo fica só aqui no CRM e não entra no cadastro de clientes. Ele vira cliente quando a proposta é aceita. Arraste o cartão entre as colunas; em “Aprovado” abre o fechamento para criar o projeto.</p>
   ${paradas.length?`<p class="bn" style="margin-bottom:14px">${paradas.length} oportunidade${paradas.length===1?'':'s'} parada${paradas.length===1?'':'s'} há ${crmParadaDias()} dias ou mais: ${paradas.map(x=>esc(oppNome(x[0]))+' ('+x[1]+'d)').join(', ')}.</p>`:''}
-  ${cfgBloco}
   <div class="kb" style="grid-template-columns:repeat(${etapas.length},minmax(230px,1fr))">${etapas.map(e=>{
     const l=db.opp.filter(o=>crmEtapaDe(o).id===e.id&&qm('op',oppNome(o),o.nome,o.tipo,o.origem,o.prox));
     return `<div class="kc" ondragover="event.preventDefault()" ondragenter="this.classList.add('ov')" ondragleave="this.classList.remove('ov')" ondrop="this.classList.remove('ov');dropO(event,'${e.id}')"><h3 class="kh">${esc(e.nome.toUpperCase())}<span>${l.length}</span></h3>${l.map(card).join('')||'<small class="more">Nenhuma oportunidade</small>'}</div>`;

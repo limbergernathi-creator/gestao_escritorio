@@ -399,12 +399,22 @@ function vHome(){
     marcosDe(p).filter(m=>marcoAberto(m)&&m.prazo).forEach(m=>prz.push({d:m.prazo,rot:'◆ Cliente: '+m.titulo+' · '+p.nome,cli:true,pid:p.id}));
   });
   tks.filter(t=>t.prazo).forEach(t=>prz.push({d:t.prazo,rot:t.txt+(pn(t.pid)?' · '+pn(t.pid):''),cli:false,pid:t.pid||''}));
-  const przOrd=prz.filter(x=>x.d<hoje||x.d>=hoje).sort((a,b)=>a.d.localeCompare(b.d)).slice(0,5);
-  const prazosHtml=`<div class="hm-prazos"><h3>Próximos prazos</h3>
-    ${przOrd.length?przOrd.map(x=>`<button class="hm-prazo${x.d<hoje?' venc':''}${x.cli?' cli':''}" ${x.pid?`onclick="nav('project','${x.pid}')"`:'disabled'}>
+  const przOrd=prz.slice().sort((a,b)=>a.d.localeCompare(b.d));
+  const prazoRow=x=>`<button class="hm-prazo${x.d<hoje?' venc':''}${x.cli?' cli':''}" ${x.pid?`onclick="nav('project','${x.pid}')"`:'disabled'}>
       <span class="hm-pdata"><b>${x.d.slice(8,10)}</b><small>${parse(x.d).toLocaleDateString('pt-BR',{month:'short'}).replace('.','')}</small></span>
       <span class="hm-prot">${esc(x.rot)}<small>${x.d<hoje?'venceu em '+fd(x.d):x.d===hoje?'hoje':fd(x.d)}</small></span>
-    </button>`).join(''):'<p class="empty" style="padding:6px 0">Defina o cronograma dos projetos para ver os prazos aqui.</p>'}
+    </button>`;
+  /* Hoje: card marrom destacado, só aparece se tiver prazo hoje.
+     Próximos prazos: card branco embaixo, sem repetir os de hoje;
+     vencidos continuam aqui pra não sumirem. */
+  const przHoje=przOrd.filter(x=>x.d===hoje);
+  const przProx=przOrd.filter(x=>x.d!==hoje).slice(0,5);
+  const hojeHtml=przHoje.length?`<div class="hm-hoje"><h3>Hoje</h3>
+    ${przHoje.slice(0,6).map(prazoRow).join('')}
+    ${przHoje.length>6?`<small class="hm-mais">+ ${przHoje.length-6} prazo${przHoje.length-6===1?'':'s'} hoje</small>`:''}
+  </div>`:'';
+  const prazosHtml=`${hojeHtml}<div class="hm-prazos"><h3>Próximos prazos</h3>
+    ${przProx.length?przProx.map(prazoRow).join(''):'<p class="empty" style="padding:6px 0">Nenhum prazo depois de hoje. Defina o cronograma dos projetos para ver os prazos aqui.</p>'}
   </div>`;
   /* projetos em lista simples: andamento, etapa e status */
   const projHtml=`<div class="tcard" style="margin:0"><h3>Projetos <button class="lnk" onclick="nav('projects')">Ver todos</button></h3>
@@ -438,7 +448,7 @@ function vHome(){
   ${pendHtml}
   <h2 style="margin-top:30px">Agenda e cronograma</h2>
   <div style="margin-bottom:34px">${homeAgendaHtml()}</div>
-  <p class="mu" style="font-size:12px;text-align:right">versão 27/12/2026 · inicial 2 · projeto 3 · compras 3 · checks 1 · fornecedores 1 · busca orçamentos 1 · análise etapa 3 · modelos por tipo 1 · fluxo compras 1 · sem backup 1 · sem email 1 · capa inicial 1 · google agenda 1 · checklist 2 · proposta documento 1 · contrato documento 1 · modelos configurações 1 · excluir proposta contrato 1 · capa inicial 2 · capa inicial 3</p>`;
+  <p class="mu" style="font-size:12px;text-align:right">versão 27/12/2026 · limpeza equipe 1</p>`;
 }
 
 /* ================= feriados e cronograma (base existente) ================= */
