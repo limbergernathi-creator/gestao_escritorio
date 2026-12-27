@@ -785,9 +785,12 @@ body.sbc aside:hover .tmr .btn{display:inline-block}
 .etl-ent.ed{justify-content:flex-start}
 .etl-nome{font-weight:600}
 .etl-pill{border:0;font-family:inherit;border-radius:999px;padding:4px 12px;font-size:12.5px;background:var(--chip);color:var(--muted);white-space:nowrap}
-button.etl-pill{cursor:pointer}button.etl-pill:hover{filter:brightness(.96)}
+button.etl-pill,select.etl-pill{cursor:pointer}button.etl-pill:hover,select.etl-pill:hover{filter:brightness(.96)}
+select.etl-pill{max-width:100%}
 .etl-pill.aprovado{background:color-mix(in srgb,var(--ok) 22%,transparent);color:var(--ok);font-weight:600}
 .etl-pill.aguardando{background:color-mix(in srgb,#a38a3c 22%,transparent);color:#8a7226;font-weight:600}
+.etl-pill.ajustes{background:color-mix(in srgb,#c0805a 24%,transparent);color:#9c5f3d;font-weight:600}
+.etl-fluxo{margin:2px 0 6px;color:var(--muted);font-size:13px}
 .etl-vazia{margin:2px 0;color:var(--muted);font-size:13px}
 .pt-vazia{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:44px 24px;text-align:center;box-shadow:0 2px 12px rgba(59,48,40,.06)}
 .pt-check{display:flex;align-items:center;justify-content:center;width:56px;height:56px;margin:0 auto 16px;border-radius:50%;background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok);font-size:26px;font-weight:700}
@@ -978,7 +981,7 @@ main>.tabs2:not(.sub) button{padding:10px 14px 11px;font-size:13.5px}
 <input type="file" id="fileU" accept="image/*" hidden>
 <div id="toast" class="toast" hidden></div>
 <dialog id="dlg"><form id="frm"></form></dialog>
-<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="color:#3b3028;background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">O link do convite expirou ou já foi usado. Alguns aplicativos de e-mail abrem o link sozinhos antes de você. Digite seu e-mail acima e toque em <b>Receber novo link</b> para criar sua senha.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Cheguei pelo convite, criar minha senha</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · convite 4 · inicial 2 · projeto 2</p></form></div>
+<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="color:#3b3028;background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">O link do convite expirou ou já foi usado. Alguns aplicativos de e-mail abrem o link sozinhos antes de você. Digite seu e-mail acima e toque em <b>Receber novo link</b> para criar sua senha.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Cheguei pelo convite, criar minha senha</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · convite 4 · inicial 2 · projeto 3</p></form></div>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="obra.js"></script>
@@ -1030,7 +1033,7 @@ function escHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){r
 function showPassword(sess){
  if(pwShown||started)return;pwShown=true;
  var email=(sess&&sess.user&&sess.user.email)||'';
- L.innerHTML='<form class="lbx" id="pwf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>'+(authType==='recovery'?'Criar nova senha':'Criar sua senha')+'</h2><p>'+(email?'Acesso para <b>'+escHtml(email)+'</b>. ':'')+'Escolha a senha que você vai usar para entrar no sistema.</p><label for="pwn">Nova senha</label><input id="pwn" type="password" autocomplete="new-password" minlength="8" required><label for="pwc">Repita a senha</label><input id="pwc" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Salvar senha e entrar</button><button type="button" id="pwskip" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px">Entrar sem criar senha agora</button><div class="err" id="pwx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · convite 4 · inicial 2 · projeto 2</p></form>';
+ L.innerHTML='<form class="lbx" id="pwf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>'+(authType==='recovery'?'Criar nova senha':'Criar sua senha')+'</h2><p>'+(email?'Acesso para <b>'+escHtml(email)+'</b>. ':'')+'Escolha a senha que você vai usar para entrar no sistema.</p><label for="pwn">Nova senha</label><input id="pwn" type="password" autocomplete="new-password" minlength="8" required><label for="pwc">Repita a senha</label><input id="pwc" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Salvar senha e entrar</button><button type="button" id="pwskip" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px">Entrar sem criar senha agora</button><div class="err" id="pwx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · convite 4 · inicial 2 · projeto 3</p></form>';
  L.style.display='flex';
  document.getElementById('pwskip').addEventListener('click',function(){try{history.replaceState(null,'',location.pathname)}catch(err){}start(sess)});
  document.getElementById('pwf').addEventListener('submit',async function(e){
@@ -1070,7 +1073,7 @@ function showAccessPanel(kind,notice){
  +'<label for="ace">E-mail</label><input id="ace" type="email" autocomplete="email" required value="'+escHtml(em)+'">'
  +'<button type="submit" id="acsend">Receber novo link</button>'
  +'<div id="acmsg" aria-live="polite" style="display:'+(notice?'block':'none')+';color:#3b3028;background:#f6e3d8;border:1px solid #d8c9ae;border-radius:12px;padding:12px;margin-top:14px;font-size:14px;line-height:1.5">'+(notice||'')+'</div>'
- +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · convite 4 · inicial 2 · projeto 2</p>'
+ +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · convite 4 · inicial 2 · projeto 3</p>'
  +'<button type="button" id="acback" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px;width:100%">Voltar pra tela de login</button></form>';
  L.style.display='flex';
  var inp=document.getElementById('ace');inp.focus();

@@ -123,15 +123,36 @@ if(escopoProj(p)!=='Arquitetônico + interiores')return [['',l]];
 const out=[['Etapas arquitetônico',l.filter(x=>x[3]==='arq')],['Etapas interiores',l.filter(x=>x[3]==='int')]];
 const resto=l.filter(x=>x[3]!=='arq'&&x[3]!=='int');if(resto.length)out.push(['Outras etapas',resto]);
 return out.filter(s=>s[1].length)}
-/* entregas por etapa: p.entregas=[{id,etapaK,nome,status,data,diasRev,revAplicado}]
-   status: desenvolvimento|aguardando|aprovado. Sem subetapas na tela:
-   o prazo cadastrado da etapa vale até a primeira entrega (R00); depois
-   entra o tempo de aprovação do cliente (marco ligado). Se tiver R01,
-   os dias de revisão reajustam a entrega da etapa e empurram as seguintes,
-   porque o prazo inicial não considera ajustes. */
-const ENT_ST=[['desenvolvimento','Em desenvolvimento'],['aguardando','Aguardando aprovação'],['aprovado','Aprovado']];
+/* entregas por etapa: p.entregas=[{id,etapaK,nome,status,data,dataAjustes,dataAprov,diasRev,revAplicado}]
+   status: '' (nasce vazia)|desenvolvimento|aguardando|ajustes|aprovado.
+   Sem subetapas na tela: o prazo cadastrado da etapa vale até a primeira
+   entrega (R00), com a data real preenchida por ela ao entregar; depois
+   entra o tempo de aprovação do cliente (marco ligado, 5 dias úteis
+   editáveis). Solicitado ajustes fecha o ciclo do cliente e sugere a
+   revisão R01, cujos dias reajustam a entrega da etapa e empurram as
+   seguintes, porque o prazo inicial não considera ajustes. Aprovado
+   fecha o marco e a etapa, e a próxima conta do dia útil seguinte. */
+const ENT_ST=[['desenvolvimento','Em desenvolvimento'],['aguardando','Entregue · aguardando aprovação'],['ajustes','Solicitado ajustes'],['aprovado','Aprovado']];
 const fdAA=d=>d&&d.length>=10?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4):'';
-const entStatusTxt=e=>e.status==='aprovado'?('Aprovado'+(e.data?' em '+fdAA(e.data):'')):e.status==='aguardando'?((e.data?'Entregue em '+fdAA(e.data)+' · ':'')+'Aguardando aprovação'):'Em desenvolvimento';
+const entStatusTxt=e=>e.status==='aprovado'?('Aprovado'+((e.dataAprov||e.data)?' em '+fdAA(e.dataAprov||e.data):''))
+  :e.status==='ajustes'?('Solicitado ajustes'+(e.dataAjustes?' em '+fdAA(e.dataAjustes):''))
+  :e.status==='aguardando'?((e.data?'Entregue em '+fdAA(e.data)+' · ':'Entregue · ')+'aguardando aprovação')
+  :e.status==='desenvolvimento'?'Em desenvolvimento':'A entregar';
+/* ponto do fluxo em uma linha curta, na etapa expandida */
+function entFluxo(p,x,ents,fo){
+  const e=ents[ents.length-1];
+  if(!e)return fo?'Prazo da etapa até a R00 · entrega prevista '+fd(fo):'';
+  const mcs=typeof marcosDe==='function'?marcosDe(p,x.k):[];
+  const aberto=mcs.find(m=>m.refId==='ent:'+e.id&&marcoAberto(m));
+  const fechado=mcs.filter(m=>m.refId==='ent:'+e.id&&!marcoAberto(m)).pop();
+  const acum=ents.slice(1).reduce((a,y)=>a+(Number(y.revAplicado)||0),0);
+  const prazoRev=ents.length>1&&fo?shiftBiz(fo,acum):'';
+  if(e.status==='aguardando')return '◆ Aguardando cliente'+(aberto&&aberto.prazo?' até '+fd(aberto.prazo)+(aberto.prazo<iso(new Date())?' · vencido':''):'');
+  if(e.status==='ajustes')return 'Ajustes solicitados'+(e.dataAjustes?' em '+fd(e.dataAjustes):'')+' · criar a revisão R'+String(ents.length).padStart(2,'0');
+  if(e.status==='aprovado')return e.nome+' aprovada'+((e.dataAprov||(fechado&&fechado.resolvidoEm))?' em '+fd(e.dataAprov||fechado.resolvidoEm):'')+' · etapa fechada';
+  if(ents.length>1)return 'Revisão '+e.nome+' em andamento'+(prazoRev?' · prazo '+fd(prazoRev):'');
+  return e.nome+(e.status==='desenvolvimento'?' em desenvolvimento':' a entregar')+(fo?' · prazo da etapa '+fd(fo):'');
+}
 const entregasDe=(p,k)=>(p.entregas||[]).filter(e=>e.etapaK===k);
 /* entrega original (R00) e reajustada (com revisão) da etapa */
 const fimOrig=(p,k)=>{const c=(p.cr||{})[k]||{};return fim(c.ini,baseDias(c))};
@@ -178,17 +199,36 @@ function entAdd(pid,k){
   etapasMigra(p);
   p.entregas=p.entregas||[];
   const n=entregasDe(p,k).length;
-  const e={id:uid(),etapaK:k,nome:'R'+String(n).padStart(2,'0'),status:'desenvolvimento',data:'',diasRev:n?3:0,revAplicado:0};
+  /* nasce vazia: sem data e sem status forçado; ela preenche a data
+     real ao entregar e escolhe o status na lista */
+  const e={id:uid(),etapaK:k,nome:'R'+String(n).padStart(2,'0'),status:'',data:'',dataAjustes:'',dataAprov:'',diasRev:n?3:0,revAplicado:0};
   p.entregas.push(e);
   etOpen[pid+k]=true;
   if(n){const d=revAplica(p,e);save();render();
     toast(e.nome+' criada com '+d+' dias úteis de revisão: entrega da etapa e etapas seguintes reajustadas. Ajuste os dias na linha da entrega se precisar.');return}
   save();render();
 }
-function entCycle(pid,id){
-  const p=db.projects.find(x=>x.id===pid),e=p&&(p.entregas||[]).find(x=>x.id===id);if(!e)return;
-  const ordem=ENT_ST.map(x=>x[0]),prox=ordem[(ordem.indexOf(e.status)+1)%ordem.length];
-  entSet(pid,id,'status',prox);
+/* aprovado: fecha a etapa e a próxima conta do dia útil seguinte à
+   aprovação. O que vem depois da próxima anda só a diferença que o
+   fechamento do marco ainda não empurrou (tempo do cliente, sem dobrar). */
+function entFechaEtapa(p,e,aprovEm,jaEmpurrado,origIni){
+  const L=stgL(p),ix=L.findIndex(x=>x.k===e.etapaK);if(ix<0)return;
+  const curIx=L.findIndex(x=>x.n===p.etapa);
+  const prox=L[ix+1];
+  if(curIx<=ix)p.etapa=prox?prox.n:'Entregue';
+  if(!prox||!aprovEm)return;
+  p.cr=p.cr||{};const c=p.cr[prox.k]=p.cr[prox.k]||{};
+  const alvo=nextBiz(aprovEm),antes=c.ini||'',origem=origIni||antes;
+  if(origem&&origem!==alvo&&typeof bizCount==='function'){
+    const delta=alvo>origem?bizCount(origem,alvo):-bizCount(alvo,origem);
+    const resto=delta-(Number(jaEmpurrado)||0);
+    if(resto){
+      L.forEach((x,j)=>{if(j<=ix+1)return;const cc=p.cr[x.k];if(cc&&cc.ini&&cc.ini>antes)cc.ini=shiftBiz(cc.ini,resto)});
+      (db.tasks||[]).forEach(t=>{if(t.pid===p.id&&!dn(t)&&t.prazo&&t.prazo>antes){t.prazo=shiftBiz(t.prazo,resto);if(t.bd)t.bd=t.prazo}});
+      (db.obra||[]).forEach(o=>{if(o.pid===p.id&&o.ini&&o.ini>antes&&o.status!=='Concluído')o.ini=shiftBiz(o.ini,resto)});
+    }
+  }
+  c.ini=alvo;
 }
 function entSet(pid,id,f,v){
   const p=db.projects.find(x=>x.id===pid),e=p&&(p.entregas||[]).find(x=>x.id===id);if(!e)return;
@@ -196,16 +236,57 @@ function entSet(pid,id,f,v){
     save();render();
     if(d)toast('Revisão '+e.nome+': prazos '+(d>0?'empurrados em +'+d:'voltados em '+d)+' dia(s) útil(eis).');
     return}
-  e[f]=v;if(f==='status'&&v!=='desenvolvimento'&&!e.data)e.data=iso(new Date());
-  /* enviar pra aprovação cria marco do cliente (5 dias úteis, editável na
-     visão geral); aprovar fecha. Aprovação sem ajuste não empurra nada além
-     do tempo do cliente já registrado no marco (atraso dele, se houver). */
-  if(f==='status'&&typeof marcoCriar==='function'){
-    if(v==='aguardando')marcoCriar(p,{tipo:'Aprovação de etapa',titulo:'Aprovar entrega '+e.nome,etapaK:e.etapaK,prazoDias:5,origem:'aprovacao',refId:'ent:'+e.id});
-    else if(v==='aprovado'&&typeof marcoFecharRef==='function')marcoFecharRef(pid,'ent:'+e.id);
-    else if(v==='desenvolvimento'&&typeof marcosDe==='function'){p.marcosCli=marcosDe(p).filter(m=>!(m.refId==='ent:'+e.id&&marcoAberto(m)));if(p.aguard&&!marcosDe(p).some(m=>m.id===p.aguard.marcoId)){delete p.aguard;if(typeof marcoPromoveAguard==='function')marcoPromoveAguard(p)}}
+  if(f!=='status'){e[f]=v;save();render();return}
+  /* status escolhido na lista, nunca girando sozinho. Data da entrega é
+     a real, preenchida por ela: nada é preenchido automático aqui. */
+  if(v==='aguardando'&&!e.data){toast('Preenche a data real da entrega '+e.nome+' antes de marcar aguardando aprovação.');render();return}
+  const antes=e.status,hoje=iso(new Date());
+  e.status=v;
+  if(v==='aguardando'&&typeof marcoCriar==='function'){
+    /* guarda o início/dias planejados da próxima etapa na primeira ida
+       pra aprovação, pra aprovação final não empurrar além do tempo do
+       cliente mais a revisão */
+    const L0=stgL(p),ix0=L0.findIndex(x=>x.k===e.etapaK),prox0=L0[ix0+1];
+    p.cr=p.cr||{};const c0=p.cr[e.etapaK]=p.cr[e.etapaK]||{};
+    if(prox0&&c0.proxIniOrig===undefined&&p.cr[prox0.k]){c0.proxIniOrig=p.cr[prox0.k].ini||'';c0.proxDiasOrig=p.cr[prox0.k].dias}
+    /* marco do cliente: 5 dias úteis a partir da entrega, editável nos
+       Prazos do cliente da visão geral */
+    marcoCriar(p,{tipo:'Aprovação de etapa',titulo:'Aprovar entrega '+e.nome,etapaK:e.etapaK,criado:e.data||hoje,prazoDias:5,origem:'aprovacao',refId:'ent:'+e.id});
+  }else if(v==='ajustes'){
+    e.dataAjustes=hoje;
+    /* fecha o ciclo do cliente (atraso dele empurra e fica registrado);
+       a revisão R01 é sugerida na etapa, com dias editáveis ao criar */
+    if(typeof marcoFecharRef==='function')marcoFecharRef(pid,'ent:'+e.id);
+  }else if(v==='aprovado'){
+    e.dataAprov=hoje;
+    const mAberto=typeof marcosDe==='function'?marcosDe(p).find(m=>m.refId==='ent:'+e.id&&marcoAberto(m)):null;
+    const diasAntes=mAberto?Number(mAberto.diasAjustados)||0:0;
+    const L=stgL(p),ix=L.findIndex(x=>x.k===e.etapaK),prox=L[ix+1];
+    const proxAntes=prox&&p.cr&&p.cr[prox.k]?{ini:p.cr[prox.k].ini||'',dias:p.cr[prox.k].dias}:null;
+    if(typeof marcoFecharRef==='function')marcoFecharRef(pid,'ent:'+e.id);
+    const cEt=(p.cr||{})[e.etapaK]||{},origIni=cEt.proxIniOrig||'';
+    /* já empurrado nas etapas seguintes: revisão aplicada mais atrasos
+       do cliente registrados nos marcos das entregas desta etapa */
+    const jaEmpurrado=origIni
+      ?entregasDe(p,e.etapaK).reduce((a,y)=>a+(Number(y.revAplicado)||0),0)
+        +(typeof marcosDe==='function'?marcosDe(p,e.etapaK).filter(m=>String(m.refId||'').startsWith('ent:')).reduce((a,m)=>a+(Number(m.diasAjustados)||0),0):0)
+      :(mAberto?(Number(mAberto.diasAjustados)||0)-diasAntes:0);
+    /* se o marco esticou os dias da próxima etapa em vez de mover o
+       início dela, desfaz a esticada: o início novo já conta esse tempo */
+    if(prox&&p.cr&&p.cr[prox.k]){
+      if(cEt.proxDiasOrig!==undefined)p.cr[prox.k].dias=cEt.proxDiasOrig;
+      else if(proxAntes&&p.cr[prox.k].ini===proxAntes.ini&&proxAntes.dias!==undefined)p.cr[prox.k].dias=proxAntes.dias;
+    }
+    entFechaEtapa(p,e,hoje,jaEmpurrado,origIni);
+    delete cEt.proxIniOrig;delete cEt.proxDiasOrig;
+  }else if((v==='desenvolvimento'||v==='')&&antes==='aguardando'&&typeof marcosDe==='function'){
+    /* voltou atrás antes da resposta: marco aberto da entrega sai */
+    p.marcosCli=marcosDe(p).filter(m=>!(m.refId==='ent:'+e.id&&marcoAberto(m)));
+    if(p.aguard&&!marcosDe(p).some(m=>m.id===p.aguard.marcoId)){delete p.aguard;if(typeof marcoPromoveAguard==='function')marcoPromoveAguard(p)}
   }
   save();render();
+  if(v==='ajustes'&&antes!=='ajustes')toast('Ajustes solicitados na '+e.nome+'. Cria a revisão na etapa pra reajustar os prazos.');
+  if(v==='aprovado'&&antes!=='aprovado')toast(e.nome+' aprovada: etapa fechada e a próxima conta do dia útil seguinte.');
 }
 function entDel(pid,id){
   const p=db.projects.find(x=>x.id===pid);if(!p)return;
@@ -217,7 +298,8 @@ function entDel(pid,id){
 }
 /* linha do tempo solta na página, sem quadro em volta: etapa fechada é
    linha limpa (nome, início, dias úteis, entrega), clicar expande e
-   mostra só as entregas, com status em selo colorido clicável. */
+   mostra o ponto do fluxo e só as entregas, com status em selo colorido
+   que abre a lista pra selecionar. */
 let vgView='etapas';const etOpen={};
 function etToggle(pid,k){const p=db.projects.find(x=>x.id===pid),cur=p&&stgL(p).find(x=>x.k===k);
   const aberto=etOpen[pid+k]!==undefined?etOpen[pid+k]:(cur&&cur.n===p.etapa);
@@ -248,14 +330,17 @@ if(aberto){
     if(!edit)return `<div class="etl-ent"><span class="etl-nome">${esc(e.nome)}</span><span class="etl-pill ${e.status}">${esc(entStatusTxt(e))}</span>${i>0&&acum?`<small class="mu">revisão · prazo ${fd(prazoRev)}</small>`:''}</div>`;
     return `<div class="etl-ent ed">
       <input class="ci" style="width:84px" value="${esc(e.nome)}" onchange="entSet('${p.id}','${e.id}','nome',this.value)" aria-label="Nome da entrega">
-      <button type="button" class="etl-pill ${e.status}" title="Clique para trocar o status" onclick="entCycle('${p.id}','${e.id}')">${esc(entStatusTxt(e))}</button>
-      <input type="date" class="ci" value="${e.data||''}" onchange="entSet('${p.id}','${e.id}','data',this.value)" aria-label="Data da entrega ou aprovação" title="Data da entrega ou aprovação">
+      <select class="etl-pill ${e.status||''}" title="Clique para selecionar o status" onchange="entSet('${p.id}','${e.id}','status',this.value)" aria-label="Status da entrega ${esc(e.nome)}"><option value=""${e.status?'':' selected'}>Selecionar status</option>${ENT_ST.map(([v,t])=>`<option value="${v}"${e.status===v?' selected':''}>${t}</option>`).join('')}</select>
+      <input type="date" class="ci" value="${e.data||''}" onchange="entSet('${p.id}','${e.id}','data',this.value)" aria-label="Data real da entrega ${esc(e.nome)}" title="Data real da entrega">
       ${i>0?`<label class="hm-mdias"><input type="number" min="0" class="ci" style="width:62px" value="${e.diasRev||0}" onchange="entSet('${p.id}','${e.id}','diasRev',this.value)" aria-label="Dias úteis de revisão da ${esc(e.nome)}"> dias de revisão${prazoRev?' · prazo '+fd(prazoRev):''}</label>`:''}
       <button class="x" onclick="entDel('${p.id}','${e.id}')" aria-label="Remover entrega">×</button>
     </div>`}).join('');
   const guardadas=(c.subsAntigas||[]).length?`<p class="etl-vazia" title="${esc((c.subsAntigas||[]).map(s=>s.n+' ('+(s.dias||0)+' dias)').join(' · '))}">Subetapas antigas guardadas, sem mostrar (${c.subsAntigas.length}). O prazo da etapa não mudou.</p>`:'';
-  det=`<div class="etl-det">${prazos}${mcs.map(m=>marcoRowHtml(p,m,false)).join('')}${entsHtml}
-    ${edit?`${ents.length?'':'<p class="etl-vazia">Nenhuma entrega nesta etapa ainda.</p>'}<button class="lnk" style="margin:6px 0 0" onclick="entAdd('${p.id}','${x.k}')">+ Entrega ${ents.length?'(revisão R'+String(ents.length).padStart(2,'0')+')':'(R00)'}</button>`:''}${guardadas}</div>`;
+  const fluxo=entFluxo(p,x,ents,fo),ultima=ents[ents.length-1];
+  const sugereRev=edit&&ultima&&ultima.status==='ajustes';
+  const fluxoHtml=fluxo?`<p class="etl-fluxo">${esc(fluxo)}${sugereRev?` <button class="lnk" onclick="entAdd('${p.id}','${x.k}')">+ Criar revisão R${String(ents.length).padStart(2,'0')}</button>`:''}</p>`:'';
+  det=`<div class="etl-det">${prazos}${fluxoHtml}${mcs.map(m=>marcoRowHtml(p,m,false)).join('')}${entsHtml}
+    ${edit&&!sugereRev?`${ents.length?'':'<p class="etl-vazia">Nenhuma entrega nesta etapa ainda.</p>'}<button class="lnk" style="margin:6px 0 0" onclick="entAdd('${p.id}','${x.k}')">+ Entrega ${ents.length?'(revisão R'+String(ents.length).padStart(2,'0')+')':'(R00)'}</button>`:''}${guardadas}</div>`;
 }
 return cab+`<div class="etl-i${done?' done':cur?' cur':''}${aberto?' op':''}"><span class="etl-dot">${done?'✓':''}</span><div class="etl-b">
   <div class="etl-h" onclick="etToggle('${p.id}','${x.k}')" title="${aberto?'Clique para fechar':'Clique para ver as entregas'}">${nome}${cur?'<span class="etl-atual">etapa atual</span>':''}${meta?`<small>${esc(meta)}</small>`:''}${reaj}<span class="etl-chev">${aberto?'▾':'▸'}</span></div>
