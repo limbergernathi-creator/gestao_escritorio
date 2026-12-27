@@ -38,6 +38,7 @@ const d=Object.fromEntries(new FormData($('#frm')));if(k==='projects'){const _tg
 sc.f.forEach(([f,,t])=>{if(t==='chk')d[f]=$('#frm').elements[f].checked});if(k==='people'){const r=(typeof rolesList==='function'?rolesList():[]).find(x=>x.id===d.roleId);if(r)d.funcao=r.nome}
 if(k==='fin'&&d.pid&&!d.cid){const pj=db.projects.find(x=>x.id===d.pid);if(pj)d.cid=pj.cid||''}
 if(id){const escAnt=k==='projects'?escopoProj(it):'',stAnt=it.status;Object.assign(it,d);if(k==='quotes'&&it.status==='Aprovado'&&stAnt!=='Aprovado'&&typeof quoteFechamento==='function')quoteFechamento(it);if(k==='projects'&&escopoProj(it)!==escAnt&&!db.tasks.some(t=>t.pid===it.id))applyEtapasTipo(it)} /* trocar tipo sem tarefas reaplica etapas padrão; com tarefas, não mexe no planejamento */else{const nw=Object.assign({id:'i'+Date.now()},d);db[k].push(nw);afterNew(k,nw);if(k==='quotes'&&nw.status==='Aprovado'&&typeof quoteFechamento==='function')quoteFechamento(nw)}
+if(k==='forn')fcat=d.cat||'Outros'; /* salvar fornecedor ja abre na categoria dele */
 save();$('#dlg').close();render()};
 $('#dlg').className=k==='projects'?'drw':'';$('#dlg').showModal();
 }

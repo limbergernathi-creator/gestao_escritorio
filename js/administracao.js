@@ -366,9 +366,22 @@ let cpf='*',bcf='*';
 const cpImgHtml=x=>x.img?`<img class="cpth big" src="${esc(x.img)}" alt="Foto do item"> <button type="button" class="btn ghost" onclick="cpRmImg('${x.id}')">Remover</button>`:'<small class="mu">Sem foto</small>';
 function imgResize(file,max,q){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const sc=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*sc));c.height=Math.max(1,Math.round(im.height*sc));const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?res({blob:b,url:c.toDataURL('image/jpeg',q)}):rej(new Error('img')),'image/jpeg',q)};im.onerror=()=>rej(new Error('img'));im.src=r.result};r.onerror=()=>rej(new Error('read'));r.readAsDataURL(file)})}
 async function imgUp(f){const r=await imgResize(f,900,.75);if(window.NL_UPLOAD){try{return await window.NL_UPLOAD(r.blob)}catch(e){toast('O envio ao armazenamento falhou; a foto ficou guardada dentro do próprio item.')}}return r.url}
-async function cpPhoto(id,inp){const x=db.compras.find(y=>y.id===id),f=inp.files&&inp.files[0];if(!x||!f)return;toast('Enviando foto…');try{x.img=await imgUp(f);save();const w=document.getElementById('cpimgw');if(w)w.innerHTML=cpImgHtml(x);render();toast('Foto adicionada.')}catch(e){toast('Não foi possível ler essa imagem.')}inp.value=''}
+/* Foto colada da area de transferencia (27/12/2026): Ctrl+V com o item
+   ou o campo de foto focado, e botao Colar foto onde o navegador deixa
+   ler a area de transferencia. Entra pelo mesmo imgUp do upload, entao
+   redimensiona igual (900px, jpeg) e guarda no mesmo lugar. No celular,
+   onde colar nao funciona, o upload normal continua. */
+async function cpPhotoFile(id,f){const x=db.compras.find(y=>y.id===id);if(!x||!f)return;if(!/^image\//.test(f.type||'')){toast('Isso que tu colou não é uma imagem.');return}toast('Enviando foto…');try{x.img=await imgUp(f);save();const w=document.getElementById('cpimgw');if(w)w.innerHTML=cpImgHtml(x);render();toast('Foto adicionada.')}catch(e){toast('Não foi possível ler essa imagem.')}}
+async function cpPhoto(id,inp){const f=inp.files&&inp.files[0];await cpPhotoFile(id,f);inp.value=''}
 function cpRmImg(id){const x=db.compras.find(y=>y.id===id);if(!x)return;x.img='';save();const w=document.getElementById('cpimgw');if(w)w.innerHTML=cpImgHtml(x);render()}
-async function bsPhoto(id,inp){const b=db.base.find(y=>y.id===id),f=inp.files&&inp.files[0];if(!b||!f)return;toast('Enviando foto…');try{b.img=await imgUp(f);save();render();toast('Foto adicionada.')}catch(e){toast('Não foi possível ler essa imagem.')}inp.value=''}
+async function bsPhotoFile(id,f){const b=db.base.find(y=>y.id===id);if(!b||!f)return;if(!/^image\//.test(f.type||'')){toast('Isso que tu colou não é uma imagem.');return}toast('Enviando foto…');try{b.img=await imgUp(f);save();render();toast('Foto adicionada.')}catch(e){toast('Não foi possível ler essa imagem.')}}
+async function bsPhoto(id,inp){const f=inp.files&&inp.files[0];await bsPhotoFile(id,f);inp.value=''}
+const pasteImgFile=ev=>{const items=(ev.clipboardData&&ev.clipboardData.items)||[],it=[...items].find(i=>/^image\//.test(i.type||''));return it?it.getAsFile():null};
+function cpPaste(ev,id){const f=pasteImgFile(ev);if(!f)return;ev.preventDefault();ev.stopPropagation();cpPhotoFile(id,f)}
+function bsPaste(ev,id){const f=pasteImgFile(ev);if(!f)return;ev.preventDefault();ev.stopPropagation();bsPhotoFile(id,f)}
+async function clipImgFile(){if(!navigator.clipboard||!navigator.clipboard.read)throw new Error('sem leitura');const items=await navigator.clipboard.read();for(const it of items){const t=(it.types||[]).find(t=>/^image\//.test(t));if(t)return await it.getType(t)}return null}
+async function cpPasteBtn(id){try{const f=await clipImgFile();if(!f){toast('Não tem imagem copiada. Copia a foto e tenta de novo, ou aperta Ctrl+V com o item aberto.');return}cpPhotoFile(id,f)}catch(e){toast('Teu navegador não deixou ler a área de transferência. Clica na foto do item e aperta Ctrl+V.')}}
+async function bsPasteBtn(id){try{const f=await clipImgFile();if(!f){toast('Não tem imagem copiada. Copia a foto e tenta de novo, ou aperta Ctrl+V na linha do item.');return}bsPhotoFile(id,f)}catch(e){toast('Teu navegador não deixou ler a área de transferência. Clica na foto do item e aperta Ctrl+V.')}}
 
 
 /* ===== layout: menu lateral manchado e página em card ===== */
