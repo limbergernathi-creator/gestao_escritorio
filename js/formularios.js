@@ -16,7 +16,7 @@ if(k==='tasks'&&id&&!db.tasks.some(x=>x.id===id)&&db.pessoal.some(x=>x.id===id&&
 const sc=S[k],it=id?db[k].find(x=>x.id===id):(pre&&typeof pre==='object'?pre:{cid:pre||''});
 const fields=sc.f.filter(f=>!(id&&['parcelas','venc1','cn','tel'].includes(f[0]))).map(([f,l,t,o])=>{
 const v=it[f]==null?'':it[f];let inp;
-if(t==='sel'){const oo=(k==='projects'&&f==='etapa')?etOf(it):(k==='tasks'&&f==='gp')?gpOf(it):o;inp=`<select name="${f}">${opts(oo,v||oo[0])}</select>`}
+if(t==='sel'){const oo=(k==='projects'&&f==='etapa')?etOf(it):(k==='tasks'&&f==='gp')?gpOf(it):(k==='forn'&&f==='cat'&&typeof fornCats==='function')?fornCats():o;inp=`<select name="${f}">${opts(oo,v||oo[0])}</select>`}
 else if(t==='client')inp=`<select name="${f}"><option value="">Sem cliente</option>${db.clients.map(c=>`<option value="${c.id}"${c.id===v?' selected':''}>${esc(c.nome)}</option>`).join('')}</select>`;
 else if(t==='role'){const rl=typeof rolesList==='function'?rolesList():[],cur=it.roleId||((rl.find(r=>r.nome.toLowerCase()===String(v||'').toLowerCase())||{}).id)||'colaborador';inp=`<select name="roleId">${rl.map(r=>`<option value="${r.id}"${r.id===cur?' selected':''}>${esc(r.nome)}</option>`).join('')}</select><p class="more" style="margin:4px 0 0">A função define as permissões, configuradas em Configurações, Equipe, Papéis e permissões.</p>`}
 else if(t==='cor')inp=`<select name="${f}"><option value="">Automática</option>${CORES.map(([n,c])=>`<option value="${c}"${c===v?' selected':''}>${n}</option>`).join('')}</select>`;
