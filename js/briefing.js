@@ -50,7 +50,11 @@
 .bf-edit .frm-op .cir.sq{border-radius:5px}
 .bf-edit .frm-op .ci{flex:1;min-width:150px}
 .bf-edit .frm-op img{border-radius:12px}
-.bf-ed-add{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:24px 0 28px}
+.bf-ed-add{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:14px 0 18px;border-bottom:1px solid var(--line,#e7ded2)}
+.bf-ed-steps{margin-top:6px}
+.bf-ed-steps .bf-step{flex:1 0 92px}
+.bf-ed-nav{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:20px 0 4px}
+.bf-ed-empty{padding:28px 0;color:var(--muted)}
 @media(max-width:640px){.bf-ed-sec-t{font-size:32px;min-width:150px}.bf-edit .frm-op{margin-left:0}.bf-edit .frm-ed .hd .btn.ghost{padding:3px 8px}}
 /* briefing como o cliente vê */
 .bf-wrap{background:#fffdf8;border:1px solid var(--line,#e7ded2);border-radius:20px;padding:34px 40px 0;overflow:hidden;color:var(--ink)}
@@ -265,7 +269,7 @@ if(db.cfg){db.cfg.frmSeeded=1;db.cfg.frmSeedV=2}
 save()}
 
 /* ---------- Configurações: modelos (lista) e editor em página própria ---------- */
-let frmEdit='',frmPrev=false,frmPrevStep=0,frmOpen='',frmRespOpen='';
+let frmEdit='',frmEditStep=0,frmPrev=false,frmPrevStep=0,frmOpen='',frmRespOpen='';
 let frmPubTpl={},frmPubAmb={};
 function frmCfgHtml(){
 const l=db.ftpl||[];
@@ -275,8 +279,9 @@ ${l.map(t=>`<div class="frm-row"><b>${esc(t.nome)}${t.desc?`<small style="displa
 <button class="btn ghost" onclick="frmEditOpen('${t.id}')">Editar</button>
 <button class="btn ghost" onclick="frmDup('${t.id}')">Duplicar</button>
 <button class="btn ghost" onclick="frmDel('${t.id}',this)">Excluir</button></div>`).join('')||'<p class="empty">Nenhum modelo ainda.</p>'}`}
-function frmEditOpen(id){frmEdit=id;frmPrev=false;frmPrevStep=0;nav('frmedit')}
-function frmEditBack(){frmEdit='';frmPrev=false;cfs='prj';cfO.frm=true;nav('cfg2')}
+function frmEditOpen(id){frmEdit=id;frmEditStep=0;frmPrev=false;frmPrevStep=0;nav('frmedit')}
+function frmEditBack(){frmEdit='';frmEditStep=0;frmPrev=false;cfs='prj';cfO.frm=true;nav('cfg2')}
+function frmEditGo(i){const t=frmTpl(frmEdit);if(!t||!t.secs.length)return;frmEditStep=Math.max(0,Math.min(i,t.secs.length-1));render();setTimeout(()=>{const box=document.querySelector('.bf-ed-steps'),cur=box&&box.querySelector('.bf-step.cur');if(box&&cur)box.scrollLeft=Math.max(0,cur.offsetLeft-(box.clientWidth-cur.clientWidth)/2);const el=box||document.querySelector('.bf-wrap');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},30)}
 function vFrmEdit(){
 const t=frmTpl(frmEdit);
 if(!t)return `<div class="bf-page"><p class="empty">Modelo não encontrado.</p><button class="btn ghost" onclick="frmEditBack()">← Modelos de formulário</button></div>`;
@@ -287,6 +292,16 @@ if(frmPrev){
  return `<div class="bf-page">${head}<p class="more">Pré-visualização com os ambientes padrão (${FRM_AMB_PADRAO.map(frmAmbNome).join(', ')}). Ao enviar para um projeto, você escolhe os ambientes dele.</p>
  ${frmFormHtml({nome:t.nome,sub:t.sub,desc:t.desc,secs,resp:frmPrevResp,ambientes:t.ambSel?FRM_AMB_PADRAO:[]},true,{})}</div>`}
 const subEd=t.sub||String(t.nome||'').replace(/^Briefing\s+(de\s+)?/i,'').toLowerCase();
+frmEditStep=t.secs.length?Math.max(0,Math.min(frmEditStep,t.secs.length-1)):0;
+const si=frmEditStep,s=t.secs[si];
+const edTimeline=t.secs.length?`<div class="bf-steps bf-ed-steps" role="navigation" aria-label="Etapas do modelo">${t.secs.map((x,i)=>`
+<button type="button" class="bf-step${i===si?' cur':''}" onclick="frmEditGo(${i})" aria-current="${i===si?'step':'false'}" title="${esc(x.titulo)}">
+<span class="bf-dot">${i+1}</span><small>${esc(x.curto||x.titulo)}</small></button>`).join('')}</div>
+<p class="bf-prog">Editando a etapa ${si+1} de ${t.secs.length} · ${s?s.qs.filter(q=>q.tipo!=='info').length:0} perguntas nesta etapa</p>`:'';
+const edNav=t.secs.length?`<div class="bf-ed-nav">
+${si>0?`<button type="button" class="btn ghost" onclick="frmEditGo(${si-1})">← Etapa anterior</button>`:'<span></span>'}
+${si<t.secs.length-1?`<button type="button" class="btn" onclick="frmEditGo(${si+1})">Próxima etapa →</button>`:'<span></span>'}
+</div>`:'';
 return `<div class="bf-page">${head}
 <div class="bf-wrap bf-edit">
 <div class="bf-head"><div><h2 class="bf-title">BRIEFING</h2><p class="bf-sub">${esc(subEd)}</p></div>
@@ -300,12 +315,18 @@ return `<div class="bf-page">${head}
 <span><b>Selecionar ambientes ao enviar</b><br><small style="color:var(--muted)">Etapas marcadas como ambiente só aparecem no briefing se você selecionar aquele ambiente para o projeto. As etapas gerais sempre aparecem.</small></span></label>
 <p class="bf-ed-meta">${frmCount(t)} perguntas em ${t.secs.length} etapas · alterações valem para os próximos envios; formulários já publicados no portal mantêm as perguntas originais.</p>
 </div>
-${t.secs.map((s,si)=>`<section class="bf-ed-sec">
+${edTimeline}
+<div class="bf-ed-add">
+<button class="btn" onclick="frmSecAdd('${t.id}')">+ Adicionar etapa</button>
+<select class="ci" id="frm-amb-add" aria-label="Ambiente para adicionar">${FRM_AMB.filter(a=>!t.secs.some(s=>s.amb===a[0])).map(a=>`<option value="${a[0]}">${a[1]}</option>`).join('')}</select>
+<button class="btn ghost" onclick="frmSecAmbAdd('${t.id}')">+ Adicionar etapa de ambiente pronta</button>
+</div>
+${s?`<section class="bf-ed-sec">
 <p class="bf-etapa">Etapa ${si+1}${s.amb?' · Ambiente: '+esc(frmAmbNome(s.amb)):''}</p>
 <div class="hd">
 <input class="ci bf-ed-sec-t" value="${esc(s.titulo)}" onchange="frmSecSet('${t.id}','${s.id}','titulo',this.value)" aria-label="Título da etapa">
-<button class="btn ghost" onclick="frmMove(frmTpl('${t.id}').secs,${si},-1)" aria-label="Subir etapa">↑</button>
-<button class="btn ghost" onclick="frmMove(frmTpl('${t.id}').secs,${si},1)" aria-label="Descer etapa">↓</button>
+<button class="btn ghost" onclick="frmSecMove('${t.id}',${si},-1)" aria-label="Subir etapa">↑</button>
+<button class="btn ghost" onclick="frmSecMove('${t.id}',${si},1)" aria-label="Descer etapa">↓</button>
 <button class="btn ghost" onclick="frmSecDup('${t.id}','${s.id}')">Duplicar</button>
 <button class="btn ghost" onclick="frmSecDel('${t.id}','${s.id}',this)">Excluir etapa</button></div>
 <div class="frm-grid" style="margin-bottom:4px">
@@ -315,26 +336,22 @@ ${t.secs.map((s,si)=>`<section class="bf-ed-sec">
 ${FRM_AMB.map(a=>`<option value="${a[0]}"${s.amb===a[0]?' selected':''}>Ambiente: ${a[1]}</option>`).join('')}</select></div>
 <div style="grid-column:1/-1"><label>Descrição da etapa (opcional)</label><input class="ci" style="width:100%" placeholder="Descrição da etapa (opcional)" value="${esc(s.desc||'')}" onchange="frmSecSet('${t.id}','${s.id}','desc',this.value)"></div></div>
 ${s.qs.map((q,qi)=>frmQEdHtml(t,s,q,qi)).join('')}
-<button class="lnk" style="margin:14px 0 0" onclick="frmQAdd('${t.id}','${s.id}')">+ Adicionar pergunta nesta etapa</button></section>`).join('')}
-<div class="bf-ed-add">
-<button class="btn" onclick="frmSecAdd('${t.id}')">+ Adicionar etapa</button>
-<select class="ci" id="frm-amb-add" aria-label="Ambiente para adicionar">${FRM_AMB.filter(a=>!t.secs.some(s=>s.amb===a[0])).map(a=>`<option value="${a[0]}">${a[1]}</option>`).join('')}</select>
-<button class="btn ghost" onclick="frmSecAmbAdd('${t.id}')">+ Adicionar etapa de ambiente pronta</button>
-</div>
+<button class="lnk" style="margin:14px 0 0" onclick="frmQAdd('${t.id}','${s.id}')">+ Adicionar pergunta nesta etapa</button></section>${edNav}`:'<p class="bf-ed-empty">Nenhuma etapa ainda. Adicione uma etapa abaixo.</p>'}
 <div class="bf-foot">@arqnathalialimberger</div>
 </div></div>`}
 let frmPrevResp={};
 function frmAdd(){const t={id:uid(),nome:'Novo formulário',sub:'',desc:'',ambSel:false,secs:[frmSec('Dados e moradores',[frmQ('longa','Sua primeira pergunta')],{curto:'Dados'})]};db.ftpl.push(t);save();frmEditOpen(t.id)}
 function frmDup(id){const t=frmTpl(id);if(!t)return;const c=clone(t);c.id=uid();c.nome=t.nome+' (cópia)';delete c.chave;c.secs.forEach(s=>{s.id=uid();s.qs.forEach(q=>{q.id=uid();q.ops.forEach(o=>o.id=uid())})});db.ftpl.push(c);save();render();toast('Modelo duplicado.')}
-function frmDel(id,btn){if(!sure(btn,'frmd'+id))return;db.ftpl=db.ftpl.filter(t=>t.id!==id);if(frmEdit===id)frmEdit='';save();render()}
+function frmDel(id,btn){if(!sure(btn,'frmd'+id))return;db.ftpl=db.ftpl.filter(t=>t.id!==id);if(frmEdit===id){frmEdit='';frmEditStep=0}save();render()}
 function frmSet(id,f,v){const t=frmTpl(id);if(t){t[f]=v;save();render()}}
-function frmSecSet(tid,sid,f,v){const s=frmTpl(tid).secs.find(x=>x.id===sid);if(s){s[f]=v;save()}}
+function frmSecSet(tid,sid,f,v){const s=frmTpl(tid).secs.find(x=>x.id===sid);if(s){s[f]=v;save();if(['curto','titulo','amb'].includes(f))render()}}
 function frmMove(arr,i,d){const j=i+d;if(j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]];save();render()}
-function frmSecAdd(tid){frmTpl(tid).secs.push(frmSec('Nova etapa',[],{curto:'Nova etapa'}));save();render()}
+function frmSecAdd(tid){const t=frmTpl(tid);t.secs.push(frmSec('Nova etapa',[],{curto:'Nova etapa'}));save();frmEditGo(t.secs.length-1)}
 function frmSecAmbAdd(tid){const sel=document.getElementById('frm-amb-add');if(!sel||!sel.value){toast('Todos os ambientes já estão neste modelo.');return}
-const s=frmAmbSec(sel.value);if(s){frmTpl(tid).secs.push(s);save();render();toast('Etapa de '+frmAmbNome(sel.value)+' adicionada com as perguntas prontas.')}}
-function frmSecDup(tid,sid){const t=frmTpl(tid),i=t.secs.findIndex(s=>s.id===sid),c=clone(t.secs[i]);c.id=uid();c.titulo+=' (cópia)';c.qs.forEach(q=>{q.id=uid();q.ops.forEach(o=>o.id=uid())});t.secs.splice(i+1,0,c);save();render()}
-function frmSecDel(tid,sid,btn){if(!sure(btn,'frms'+sid))return;const t=frmTpl(tid);t.secs=t.secs.filter(s=>s.id!==sid);save();render()}
+const s=frmAmbSec(sel.value);if(s){const t=frmTpl(tid);t.secs.push(s);save();frmEditGo(t.secs.length-1);toast('Etapa de '+frmAmbNome(sel.value)+' adicionada com as perguntas prontas.')}}
+function frmSecDup(tid,sid){const t=frmTpl(tid),i=t.secs.findIndex(s=>s.id===sid),c=clone(t.secs[i]);c.id=uid();c.titulo+=' (cópia)';c.qs.forEach(q=>{q.id=uid();q.ops.forEach(o=>o.id=uid())});t.secs.splice(i+1,0,c);save();frmEditGo(i+1)}
+function frmSecDel(tid,sid,btn){if(!sure(btn,'frms'+sid))return;const t=frmTpl(tid);t.secs=t.secs.filter(s=>s.id!==sid);frmEditStep=t.secs.length?Math.min(frmEditStep,t.secs.length-1):0;save();render()}
+function frmSecMove(tid,i,d){const t=frmTpl(tid),j=i+d;if(!t||j<0||j>=t.secs.length)return;[t.secs[i],t.secs[j]]=[t.secs[j],t.secs[i]];save();frmEditGo(j)}
 function frmQAdd(tid,sid){frmTpl(tid).secs.find(s=>s.id===sid).qs.push(frmQ('longa','Nova pergunta'));save();render()}
 function frmQFind(tid,sid,qid){return frmTpl(tid).secs.find(s=>s.id===sid).qs.find(q=>q.id===qid)}
 function frmQSet(tid,sid,qid,f,v){const q=frmQFind(tid,sid,qid);if(!q)return;q[f]=v;if(['unica','multi','imagem','imagens'].includes(q.tipo)&&!q.ops.length)q.ops=[{id:uid(),txt:'Opção 1',img:''},{id:uid(),txt:'Opção 2',img:''}];save();render()}

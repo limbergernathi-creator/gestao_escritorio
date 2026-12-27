@@ -897,7 +897,7 @@ main>.tabs2:not(.sub) button{padding:10px 14px 11px;font-size:13.5px}
 <input type="file" id="fileU" accept="image/*" hidden>
 <div id="toast" class="toast" hidden></div>
 <dialog id="dlg"><form id="frm"></form></dialog>
-<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="color:#3b3028;background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">O link do convite expirou ou já foi usado. Alguns aplicativos de e-mail abrem o link sozinhos antes de você. Digite seu e-mail acima e toque em <b>Receber novo link</b> para criar sua senha.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Cheguei pelo convite, criar minha senha</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 26/12/2026 · convite 3</p></form></div>
+<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="color:#3b3028;background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">O link do convite expirou ou já foi usado. Alguns aplicativos de e-mail abrem o link sozinhos antes de você. Digite seu e-mail acima e toque em <b>Receber novo link</b> para criar sua senha.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Cheguei pelo convite, criar minha senha</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · convite 4</p></form></div>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="obra.js"></script>
@@ -908,13 +908,20 @@ function box(h){L.innerHTML='<div class="lbx"><h2>Configuração pendente</h2><p
 if(!C.url||!C.key||/COLE_AQUI/.test(C.url+C.key)){box('Edite o arquivo <b>config.js</b> com a URL e a chave pública do seu projeto Supabase.');return}
 window.addEventListener('error',function(e){if(!window.__nlStarted)box('Erro ao iniciar o sistema: '+(e.message||e))});
 if(!window.supabase||!window.supabase.createClient){box('A biblioteca do Supabase não carregou. Confira se a pasta <b>vendor</b> (com o arquivo <b>supabase.js</b>) foi enviada ao GitHub e se o Netlify publicou de novo.');return}
-var authHash=new URLSearchParams((location.hash||'').replace(/^#/,''));var authQuery=new URLSearchParams(location.search||'');var authType=authHash.get('type')||authQuery.get('type')||'';var authErr=authHash.get('error_description')||authHash.get('error')||authQuery.get('error_description')||authQuery.get('error')||'';var authCode=authQuery.get('code')||'';
-/* Chegada por link de e-mail: marcador do convite, type conhecido, token no
-   hash ou código PKCE na query. Capturar tudo ANTES de criar o cliente, porque
-   o Supabase consome e limpa o hash ao processar a sessão. Retorno PKCE não
-   traz type, e era assim que a pessoa caía no login sem criar senha. */
-var needPassword=authQuery.get('nl_convite')==='1'||['invite','magiclink','signup','recovery'].indexOf(authType)>=0||!!authHash.get('access_token')||!!authCode;var started=false,pwShown=false;
-var sb=window.supabase.createClient(C.url,C.key,{auth:{persistSession:true,autoRefreshToken:true,lock:function(n,t,f){return f()}}});window.NL_SB=sb;
+var authHash=new URLSearchParams((location.hash||'').replace(/^#/,''));var authQuery=new URLSearchParams(location.search||'');
+function authParam(n){return authHash.get(n)||authQuery.get(n)||''}
+var authType=authParam('type');var authErr=authParam('error_description')||authParam('error');var authErrCode=authParam('error_code');var authCode=authQuery.get('code')||'';
+var authAccess=authHash.get('access_token')||'';var authRefresh=authHash.get('refresh_token')||'';var authTokenHash=authQuery.get('token_hash')||authHash.get('token_hash')||'';
+/* Chegada por link de e-mail: capturar token, código PKCE, token_hash e erro
+   ANTES de criar o cliente e de qualquer limpeza da URL. O marcador
+   nl_convite pode se perder se o Supabase cair na Site URL (redirect fora da
+   lista permitida), por isso token/erro sozinhos também contam como convite.
+   A detecção automática da biblioteca fica DESLIGADA: quem processa o retorno
+   é o código abaixo, na ordem, com mensagem visível se não vier sessão.
+   Antes, retorno com erro ou sem sessão caía na tela de login comum. */
+var needPassword=authQuery.get('nl_convite')==='1'||['invite','magiclink','signup','recovery','email'].indexOf(authType)>=0||!!authAccess||!!authCode||!!authTokenHash||!!authErr||!!authErrCode;var started=false,pwShown=false;
+var sb=window.supabase.createClient(C.url,C.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'implicit',lock:function(n,t,f){return f()}}});window.NL_SB=sb;
+function cleanAuthUrl(){try{history.replaceState(null,'',location.pathname)}catch(e){}}
 var uid='',role='collab',H={docs:{},priv:[]},ch=null;
 function sp(p){var a=p.split('/');if(a[0]==='data'&&a[1]==='users')return {priv:true,id:a.slice(3).join('/')};return {priv:false,coll:a[0],id:a.slice(1).join('/')}}
 function ensureCh(){if(ch)return;ch=sb.channel('nl-sync').on('postgres_changes',{event:'*',schema:'public',table:'docs'},function(p){var r=p.eventType==='DELETE'?p.old:p.new;if(!r)return;(H.docs[r.coll]||[]).forEach(function(f){f(p)})}).on('postgres_changes',{event:'*',schema:'public',table:'private_docs'},function(p){var r=p.eventType==='DELETE'?p.old:p.new;if(!r||(r.owner&&r.owner!==uid))return;H.priv.forEach(function(f){f(p)})}).subscribe()}
@@ -942,7 +949,7 @@ function escHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){r
 function showPassword(sess){
  if(pwShown||started)return;pwShown=true;
  var email=(sess&&sess.user&&sess.user.email)||'';
- L.innerHTML='<form class="lbx" id="pwf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>'+(authType==='recovery'?'Criar nova senha':'Criar sua senha')+'</h2><p>'+(email?'Acesso para <b>'+escHtml(email)+'</b>. ':'')+'Escolha a senha que você vai usar para entrar no sistema.</p><label for="pwn">Nova senha</label><input id="pwn" type="password" autocomplete="new-password" minlength="8" required><label for="pwc">Repita a senha</label><input id="pwc" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Salvar senha e entrar</button><button type="button" id="pwskip" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px">Entrar sem criar senha agora</button><div class="err" id="pwx"></div></form>';
+ L.innerHTML='<form class="lbx" id="pwf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>'+(authType==='recovery'?'Criar nova senha':'Criar sua senha')+'</h2><p>'+(email?'Acesso para <b>'+escHtml(email)+'</b>. ':'')+'Escolha a senha que você vai usar para entrar no sistema.</p><label for="pwn">Nova senha</label><input id="pwn" type="password" autocomplete="new-password" minlength="8" required><label for="pwc">Repita a senha</label><input id="pwc" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Salvar senha e entrar</button><button type="button" id="pwskip" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px">Entrar sem criar senha agora</button><div class="err" id="pwx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · convite 4</p></form>';
  L.style.display='flex';
  document.getElementById('pwskip').addEventListener('click',function(){try{history.replaceState(null,'',location.pathname)}catch(err){}start(sess)});
  document.getElementById('pwf').addEventListener('submit',async function(e){
@@ -971,17 +978,18 @@ function inviteRedirect(){return location.origin+location.pathname+'?nl_convite=
    que nada tinha acontecido. Agora o clique SEMPRE troca a tela: com sessão
    vai pra criar senha; sem sessão, abre este painel com campo de e-mail,
    botão grande e confirmação visível do envio. */
-function showAccessPanel(kind){
+function showAccessPanel(kind,notice){
  var prev=document.getElementById('lge');
  var em=prev?prev.value.trim():'';
+ if(!em){try{em=localStorage.getItem('nl-convite-email')||''}catch(e){}}
  var invite=kind!=='recovery';
  L.innerHTML='<form class="lbx" id="acf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div>'
  +'<h2>'+(invite?'Criar minha senha':'Esqueci minha senha')+'</h2>'
  +'<p>'+(invite?'O link do convite vale uma vez só e pode ter sido aberto pelo aplicativo de e-mail antes de você. Sem problema: digite o e-mail que recebeu o convite e a gente envia um link novo, que abre direto na tela de criar a senha.':'Digite seu e-mail e a gente envia um link pra criar uma senha nova.')+'</p>'
  +'<label for="ace">E-mail</label><input id="ace" type="email" autocomplete="email" required value="'+escHtml(em)+'">'
  +'<button type="submit" id="acsend">Receber novo link</button>'
- +'<div id="acmsg" aria-live="polite" style="display:none;color:#3b3028;background:#f3ead9;border:1px solid #d8c9ae;border-radius:12px;padding:12px;margin-top:14px;font-size:14px;line-height:1.5"></div>'
- +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 26/12/2026 · convite 3</p>'
+ +'<div id="acmsg" aria-live="polite" style="display:'+(notice?'block':'none')+';color:#3b3028;background:#f6e3d8;border:1px solid #d8c9ae;border-radius:12px;padding:12px;margin-top:14px;font-size:14px;line-height:1.5">'+(notice||'')+'</div>'
+ +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · convite 4</p>'
  +'<button type="button" id="acback" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px;width:100%">Voltar pra tela de login</button></form>';
  L.style.display='flex';
  var inp=document.getElementById('ace');inp.focus();
@@ -989,6 +997,7 @@ function showAccessPanel(kind){
  document.getElementById('acf').addEventListener('submit',async function(e){
   e.preventDefault();
   var msg=document.getElementById('acmsg'),btn=document.getElementById('acsend'),email=inp.value.trim().toLowerCase();inp.value=email;
+  try{localStorage.setItem('nl-convite-email',email)}catch(e){}
   msg.style.display='block';msg.style.background='#f3ead9';
   if(!email){msg.textContent='Digite seu e-mail no campo acima.';inp.focus();return}
   btn.disabled=true;btn.textContent='Enviando…';msg.textContent='Enviando link para '+email+'…';
@@ -1030,18 +1039,48 @@ document.getElementById('lginv').addEventListener('click',async function(){
  showAccessPanel('invite');
 });
 document.getElementById('lgforgot').addEventListener('click',function(){showAccessPanel('recovery')});
-sb.auth.getSession().then(async function(r){
- var sess=r.data&&r.data.session;
- if(!sess&&authCode&&sb.auth.exchangeCodeForSession){
-  /* Retorno PKCE sem verificador neste navegador: a biblioteca não troca o
-     código sozinha, então tenta aqui antes de desistir pro login. */
-  try{var ex=await sb.auth.exchangeCodeForSession(authCode);if(ex.data&&ex.data.session)sess=ex.data.session}catch(e){}
+function authFailNotice(title,detail){
+ return '<b>'+escHtml(title)+'</b><br>O link do e-mail vale uma vez só: ele pode ter expirado, já ter sido aberto pelo aplicativo de e-mail, ou ter sido substituído por um link mais novo. Confira o e-mail abaixo e toque em <b>Receber novo link</b> uma vez só, neste mesmo aparelho e navegador. Depois abra somente o e-mail mais recente.'
+  +(detail?'<br><small>Detalhe do retorno: '+escHtml(detail)+'</small>':'')
+  +'<br><small>Não clique várias vezes seguidas: o envio tem limite de 2 e-mails por hora. Se esta tela repetir, mande uma captura com o detalhe acima.</small>';
+}
+(async function handleAuthReturn(){
+ var sess=null,retErr='';
+ try{
+  if(authAccess&&authRefresh&&sb.auth.setSession){
+   /* Retorno implicit: sessão no fragmento. setSession valida e grava. */
+   var sr=await sb.auth.setSession({access_token:authAccess,refresh_token:authRefresh});
+   if(sr&&sr.error)retErr=sr.error.message||String(sr.error);
+   else if(sr&&sr.data&&sr.data.session)sess=sr.data.session;
+  }else if(authCode&&sb.auth.exchangeCodeForSession){
+   /* Retorno PKCE: código na query. Só troca no navegador que pediu o link
+      (verificador guardado nele); em outro aparelho o erro aparece abaixo. */
+   var ex=await sb.auth.exchangeCodeForSession(authCode);
+   if(ex&&ex.error)retErr=ex.error.message||String(ex.error);
+   else if(ex&&ex.data&&ex.data.session)sess=ex.data.session;
+  }else if(authTokenHash&&sb.auth.verifyOtp){
+   var vr=await sb.auth.verifyOtp({token_hash:authTokenHash,type:authType||'email'});
+   if(vr&&vr.error)retErr=vr.error.message||String(vr.error);
+   else if(vr&&vr.data&&vr.data.session)sess=vr.data.session;
+  }
+ }catch(e){retErr=String((e&&e.message)||e||'')}
+ if(!sess){
+  try{var r=await sb.auth.getSession();sess=r.data&&r.data.session}catch(e){}
  }
- if(sess&&needPassword){showPassword(sess);return}
+ if(sess&&needPassword){cleanAuthUrl();showPassword(sess);return}
  if(sess){start(sess);return}
+ if(authErr||authErrCode||retErr||needPassword){
+  /* Nunca cair no login comum sem explicação: painel de criar senha com o
+     motivo legível e o botão de novo link. URL limpa só depois de ler tudo,
+     pra recarregar a página não reprocessar token nem repetir o erro. */
+  var det=[authErrCode,authErr,retErr].filter(Boolean).join(' · ');
+  if(!det)det='o link chegou sem token de sessão (expirado, já usado ou retorno cortado no redirecionamento)';
+  cleanAuthUrl();
+  showAccessPanel(authType==='recovery'?'recovery':'invite',authFailNotice('Este link não abriu a criação de senha.',det));
+  return;
+ }
  L.style.display='flex';
- if(authErr||needPassword){var iv=document.getElementById('lginvite');if(iv)iv.hidden=false;var b=document.getElementById('lginv');if(b)b.textContent='Receber novo link para criar minha senha'}
-});
+})();
 })();
 </script>
 <script>
