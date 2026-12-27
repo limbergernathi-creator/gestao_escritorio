@@ -484,7 +484,7 @@ else if(ptab==='nt')body=ntHtml(p,'notas','Bloco de notas');
 else if(ptab==='diario')body=typeof diarioHtml==='function'?diarioHtml(p):ntHtml(p,'diario','Diário de obra');
 else if(ptab==='doc')body=`<h2>Arquivos do projeto</h2>${dHtml(p,true)||'<p class="empty">Nenhum arquivo ainda. Envie apresentações, cadernos e listas aqui.</p>'}`;
 else if(ptab==='orc')body=`<h2>Orçamentos <button class="lnk" onclick="openF('quotes','',{pid:'${p.id}'})">+ Orçamento</button></h2><p class="more" style="margin-bottom:12px">Orçamento aprovado e item aprovado na lista de compras entram sozinhos no fluxo abaixo, em pagamentos a fornecedores: o que o cliente fechou e paga direto ao fornecedor, mês a mês, sem cadastrar de novo. Não é o financeiro do escritório.</p>${qHtml(p,true)||'<p class="empty">Nenhum orçamento ainda.</p>'}<div style="margin-top:28px">${fpgHtml(p)}</div>`;
-else if(ptab==='compras')body=`<h2>Lista de compras</h2>${comprasHtml(p)}`;
+else if(ptab==='compras')body=comprasHtml(p);
 else if(ptab==='portal')body=portalCfg(p);
 else if(ptab==='escopo')body=typeof escopoHtml==='function'?escopoHtml(p):'<p class="empty">Escopo de obra indisponível.</p>';
 else if(ptab==='ckl')body=ckPage(p);
