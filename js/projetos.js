@@ -123,42 +123,144 @@ if(escopoProj(p)!=='Arquitetônico + interiores')return [['',l]];
 const out=[['Etapas arquitetônico',l.filter(x=>x[3]==='arq')],['Etapas interiores',l.filter(x=>x[3]==='int')]];
 const resto=l.filter(x=>x[3]!=='arq'&&x[3]!=='int');if(resto.length)out.push(['Outras etapas',resto]);
 return out.filter(s=>s[1].length)}
-/* entregas por etapa: p.entregas=[{id,etapaK,nome,status,data}] status: desenvolvimento|aguardando|aprovado */
+/* entregas por etapa: p.entregas=[{id,etapaK,nome,status,data,diasRev,revAplicado}]
+   status: desenvolvimento|aguardando|aprovado. Sem subetapas na tela:
+   o prazo cadastrado da etapa vale até a primeira entrega (R00); depois
+   entra o tempo de aprovação do cliente (marco ligado). Se tiver R01,
+   os dias de revisão reajustam a entrega da etapa e empurram as seguintes,
+   porque o prazo inicial não considera ajustes. */
 const ENT_ST=[['desenvolvimento','Em desenvolvimento'],['aguardando','Aguardando aprovação'],['aprovado','Aprovado']];
 const fdAA=d=>d&&d.length>=10?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4):'';
 const entStatusTxt=e=>e.status==='aprovado'?('Aprovado'+(e.data?' em '+fdAA(e.data):'')):e.status==='aguardando'?((e.data?'Entregue em '+fdAA(e.data)+' · ':'')+'Aguardando aprovação'):'Em desenvolvimento';
 const entregasDe=(p,k)=>(p.entregas||[]).filter(e=>e.etapaK===k);
-function entAdd(pid,k){const p=db.projects.find(x=>x.id===pid);if(!p)return;p.entregas=p.entregas||[];const n=entregasDe(p,k).length;p.entregas.push({id:uid(),etapaK:k,nome:'R'+String(n).padStart(2,'0'),status:'desenvolvimento',data:''});save();render()}
-function entSet(pid,id,f,v){const p=db.projects.find(x=>x.id===pid),e=p&&(p.entregas||[]).find(x=>x.id===id);if(!e)return;e[f]=v;if(f==='status'&&v!=='desenvolvimento'&&!e.data)e.data=iso(new Date());
-/* enviar pra aprovação cria marco do cliente (5 dias úteis, editável na visão geral); aprovar fecha */
-if(f==='status'&&typeof marcoCriar==='function'){
-  if(v==='aguardando')marcoCriar(p,{tipo:'Aprovação de etapa',titulo:'Aprovar entrega '+e.nome,etapaK:e.etapaK,prazoDias:5,origem:'aprovacao',refId:'ent:'+e.id});
-  else if(v==='aprovado'&&typeof marcoFecharRef==='function')marcoFecharRef(pid,'ent:'+e.id);
-  else if(v==='desenvolvimento'&&typeof marcosDe==='function'){p.marcosCli=marcosDe(p).filter(m=>!(m.refId==='ent:'+e.id&&marcoAberto(m)));if(p.aguard&&!marcosDe(p).some(m=>m.id===p.aguard.marcoId)){delete p.aguard;if(typeof marcoPromoveAguard==='function')marcoPromoveAguard(p)}}
+/* entrega original (R00) e reajustada (com revisão) da etapa */
+const fimOrig=(p,k)=>{const c=(p.cr||{})[k]||{};return fim(c.ini,baseDias(c))};
+const fimReaj=(p,k)=>stFim(p,k);
+/* migração uma vez: subetapa antiga sai da tela sem apagar dado nem mudar
+   prazo (soma vira dias base da etapa, lista fica em c.subsAntigas);
+   entrega que já existia não reajusta nada sozinha (diasRev nasce 0). */
+function etapasMigra(p){
+  if(!p)return false;let mudou=false;
+  Object.values(p.cr||{}).forEach(c=>{
+    if(c&&Array.isArray(c.subs)&&c.subs.length){
+      c.dias=c.subs.reduce((a,x)=>a+(Number(x.dias)||0),0); /* era a soma que valia no prazo */
+      c.subsAntigas=[...(c.subsAntigas||[]),...c.subs];delete c.subs;mudou=true;
+    }
+  });
+  (p.entregas||[]).forEach(e=>{if(e.diasRev==null){e.diasRev=0;e.revAplicado=0;mudou=true}});
+  if(mudou&&typeof save==='function')save();
+  return mudou;
 }
-save();render()}
-function entDel(pid,id){const p=db.projects.find(x=>x.id===pid);if(p){p.entregas=(p.entregas||[]).filter(x=>x.id!==id);save();render()}}
-/* linha do tempo vertical das etapas (visao geral e portal, mesma estetica do exemplo, sem "mover pra ca") */
-let vgView='etapas';
+/* empurra (ou volta) etapas seguintes, tarefas e obra pelo delta da revisão.
+   Só mexe no que começa depois da entrega original: o que já estava
+   planejado antes dela não anda. */
+function revShift(p,k,delta){
+  if(!p||!delta)return;
+  const L=stgL(p),ix=L.findIndex(x=>x.k===k),lim=fimOrig(p,k);
+  const depois=d=>d&&(!lim||d>lim);
+  p.cr=p.cr||{};
+  L.forEach((x,j)=>{if(j<=ix)return;const c=p.cr[x.k];if(c&&depois(c.ini))c.ini=shiftBiz(c.ini,delta)});
+  (db.tasks||[]).forEach(t=>{if(t.pid===p.id&&!dn(t)&&depois(t.prazo)){t.prazo=shiftBiz(t.prazo,delta);if(t.bd)t.bd=t.prazo}});
+  (db.obra||[]).forEach(o=>{if(o.pid===p.id&&depois(o.ini)&&o.status!=='Concluído')o.ini=shiftBiz(o.ini,delta)});
+}
+/* aplica a diferença entre dias de revisão pedidos e já aplicados */
+function revAplica(p,e){
+  p.cr=p.cr||{};const c=p.cr[e.etapaK]=p.cr[e.etapaK]||{};
+  const alvo=Math.max(0,Math.floor(Number(e.diasRev)||0)),ja=Number(e.revAplicado)||0,delta=alvo-ja;
+  if(!delta)return 0;
+  c.revDias=Math.max(0,(Number(c.revDias)||0)+delta);
+  revShift(p,e.etapaK,delta);
+  e.revAplicado=alvo;
+  return delta;
+}
+function entAdd(pid,k){
+  const p=db.projects.find(x=>x.id===pid);if(!p)return;
+  etapasMigra(p);
+  p.entregas=p.entregas||[];
+  const n=entregasDe(p,k).length;
+  const e={id:uid(),etapaK:k,nome:'R'+String(n).padStart(2,'0'),status:'desenvolvimento',data:'',diasRev:n?3:0,revAplicado:0};
+  p.entregas.push(e);
+  etOpen[pid+k]=true;
+  if(n){const d=revAplica(p,e);save();render();
+    toast(e.nome+' criada com '+d+' dias úteis de revisão: entrega da etapa e etapas seguintes reajustadas. Ajuste os dias na linha da entrega se precisar.');return}
+  save();render();
+}
+function entCycle(pid,id){
+  const p=db.projects.find(x=>x.id===pid),e=p&&(p.entregas||[]).find(x=>x.id===id);if(!e)return;
+  const ordem=ENT_ST.map(x=>x[0]),prox=ordem[(ordem.indexOf(e.status)+1)%ordem.length];
+  entSet(pid,id,'status',prox);
+}
+function entSet(pid,id,f,v){
+  const p=db.projects.find(x=>x.id===pid),e=p&&(p.entregas||[]).find(x=>x.id===id);if(!e)return;
+  if(f==='diasRev'){e.diasRev=Math.max(0,Math.floor(Number(v)||0));const d=revAplica(p,e);
+    save();render();
+    if(d)toast('Revisão '+e.nome+': prazos '+(d>0?'empurrados em +'+d:'voltados em '+d)+' dia(s) útil(eis).');
+    return}
+  e[f]=v;if(f==='status'&&v!=='desenvolvimento'&&!e.data)e.data=iso(new Date());
+  /* enviar pra aprovação cria marco do cliente (5 dias úteis, editável na
+     visão geral); aprovar fecha. Aprovação sem ajuste não empurra nada além
+     do tempo do cliente já registrado no marco (atraso dele, se houver). */
+  if(f==='status'&&typeof marcoCriar==='function'){
+    if(v==='aguardando')marcoCriar(p,{tipo:'Aprovação de etapa',titulo:'Aprovar entrega '+e.nome,etapaK:e.etapaK,prazoDias:5,origem:'aprovacao',refId:'ent:'+e.id});
+    else if(v==='aprovado'&&typeof marcoFecharRef==='function')marcoFecharRef(pid,'ent:'+e.id);
+    else if(v==='desenvolvimento'&&typeof marcosDe==='function'){p.marcosCli=marcosDe(p).filter(m=>!(m.refId==='ent:'+e.id&&marcoAberto(m)));if(p.aguard&&!marcosDe(p).some(m=>m.id===p.aguard.marcoId)){delete p.aguard;if(typeof marcoPromoveAguard==='function')marcoPromoveAguard(p)}}
+  }
+  save();render();
+}
+function entDel(pid,id){
+  const p=db.projects.find(x=>x.id===pid);if(!p)return;
+  const e=(p.entregas||[]).find(x=>x.id===id);
+  if(e&&(Number(e.revAplicado)||0)){e.diasRev=0;revAplica(p,e)}
+  if(e&&typeof marcosDe==='function'){p.marcosCli=marcosDe(p).filter(m=>!(m.refId==='ent:'+id&&marcoAberto(m)));
+    if(p.aguard&&!marcosDe(p).some(m=>m.id===p.aguard.marcoId)){delete p.aguard;if(typeof marcoPromoveAguard==='function')marcoPromoveAguard(p)}}
+  p.entregas=(p.entregas||[]).filter(x=>x.id!==id);save();render();
+}
+/* linha do tempo solta na página, sem quadro em volta: etapa fechada é
+   linha limpa (nome, início, dias úteis, entrega), clicar expande e
+   mostra só as entregas, com status em selo colorido clicável. */
+let vgView='etapas';const etOpen={};
+function etToggle(pid,k){const p=db.projects.find(x=>x.id===pid),cur=p&&stgL(p).find(x=>x.k===k);
+  const aberto=etOpen[pid+k]!==undefined?etOpen[pid+k]:(cur&&cur.n===p.etapa);
+  etOpen[pid+k]=!aberto;render()}
 function timelineHtml(p,edit){
 const L=stgL(p),ix=etOf(p).indexOf(p.etapa),ambos=escopoProj(p)==='Arquitetônico + interiores';let gAnt='';
 const corpo=L.map((x,j)=>{
-const c=(p.cr||{})[x.k]||{},f=stFim(p,x.k),done=j<ix,cur=j===ix,ents=entregasDe(p,x.k);
+const c=(p.cr||{})[x.k]||{},f=fimReaj(p,x.k),fo=fimOrig(p,x.k),rev=revDias(c),done=j<ix,cur=j===ix,ents=entregasDe(p,x.k);
 const cab=ambos&&x.g&&x.g!==gAnt?(gAnt=x.g,`<div class="etl-g">${x.g==='arq'?'Arquitetônico':'Interiores'}</div>`):'';
+const aberto=etOpen[p.id+x.k]!==undefined?etOpen[p.id+x.k]:cur;
 const mcs=typeof marcosDe==='function'?marcosDe(p,x.k):[];
-const subs=typeof subCalc==='function'?subCalc(p,x.k):[];
-const prazos=edit?`<div class="etl-prazos">
-  <label>início <input type="date" class="ci" value="${c.ini||''}" onchange="setCr('${p.id}','${x.k}','ini',this.value)" aria-label="Início da etapa ${esc(x.n)}"></label>
-  <label>${subs.length?'dias úteis (soma)':'dias úteis'} <input type="number" min="0" class="ci" style="width:70px" value="${subs.length?cDias(c):(c.dias||'')}" ${subs.length?'disabled title="Soma das subetapas"':`onchange="setCr('${p.id}','${x.k}','dias',this.value)"`} aria-label="Dias úteis da etapa ${esc(x.n)}"></label>
-  <span class="mu">entrega ${fd(f)}</span>
-  <span class="etl-acts"><button class="x" onclick="etMove('${p.id}','${x.k}',-1)" title="Subir etapa"${j?'':' disabled'} aria-label="Subir etapa">↑</button><button class="x" onclick="etMove('${p.id}','${x.k}',1)" title="Descer etapa"${j<L.length-1?'':' disabled'} aria-label="Descer etapa">↓</button><button class="x" onclick="etDel('${p.id}','${x.k}',this)" title="Remover etapa. As tarefas dela também serão removidas." aria-label="Remover etapa">×</button></span>
-</div>${subs.length?`<div class="etl-subs">${subs.map(({x:sx,a,b})=>`<div class="etl-sub"><span class="mu">↳</span><input class="ci" style="flex:1;min-width:130px" value="${esc(sx.n)}" onchange="crSubSet('${p.id}','${x.k}','${sx.id}','n',this.value)" aria-label="Subetapa"><span class="mu">${a?fdS(a):'—'} a ${b?fdS(b):'—'}</span><label class="hm-mdias"><input type="number" min="0" class="ci" style="width:62px" value="${sx.dias||''}" onchange="crSubSet('${p.id}','${x.k}','${sx.id}','dias',this.value)" aria-label="Dias úteis da subetapa"> dias</label><label class="hm-mdias"><input type="checkbox" style="width:auto"${sx.cli?' checked':''} onchange="crSubSet('${p.id}','${x.k}','${sx.id}','cli',this.checked)"> aguarda cliente</label><button class="x" onclick="crSubDel('${p.id}','${x.k}','${sx.id}')" aria-label="Remover subetapa">×</button></div>`).join('')}</div>`:''}
-<div class="tcb" style="margin-top:6px"><button class="lnk" style="margin:0" onclick="crSubAdd('${p.id}','${x.k}','Nova subetapa',3,false)">+ Subetapa</button><button class="lnk" onclick="crSubAdd('${p.id}','${x.k}','Revisão',3,false)">+ Revisão</button></div>`:'';
-const card=(ents.length||mcs.length||edit)?`<div class="etl-card">${prazos}${mcs.map(m=>marcoRowHtml(p,m,false)).join('')}${ents.map(e=>edit?`<div class="etl-ent ed"><input class="ci" style="width:110px" value="${esc(e.nome)}" onchange="entSet('${p.id}','${e.id}','nome',this.value)" aria-label="Nome da entrega"><select class="ci" onchange="entSet('${p.id}','${e.id}','status',this.value)" aria-label="Status da entrega">${ENT_ST.map(([v,l])=>`<option value="${v}"${e.status===v?' selected':''}>${l}</option>`).join('')}</select><input type="date" class="ci" value="${e.data||''}" onchange="entSet('${p.id}','${e.id}','data',this.value)" aria-label="Data da entrega ou aprovação"><span class="etl-pill ${e.status}">${esc(entStatusTxt(e))}</span><button class="x" onclick="entDel('${p.id}','${e.id}')" aria-label="Remover entrega">×</button></div>`:`<div class="etl-ent"><span class="etl-nome">${esc(e.nome)}</span><span class="etl-pill ${e.status}">${esc(entStatusTxt(e))}</span></div>`).join('')}${edit?`${ents.length?'':'<p class="etl-vazia">Nenhuma entrega nesta etapa ainda.</p>'}<button class="lnk" style="margin:6px 0 0" onclick="entAdd('${p.id}','${x.k}')">+ Entrega (ex.: R00)</button>`:''}</div>`:'';
-const nome=edit?`<input class="ci etl-nome-in" value="${esc(x.n)}" onchange="etRename('${p.id}','${x.k}',this.value)" aria-label="Nome da etapa" title="Clique para renomear a etapa">`:`<b>${esc(x.n)}</b>`;
-return cab+`<div class="etl-i${done?' done':cur?' cur':''}"><span class="etl-dot">${done?'✓':''}</span><div class="etl-b"><div class="etl-h">${nome}${cur?'<span class="etl-atual">etapa atual</span>':''}${f?`<small>${done?'Prevista':'Previsão'} ${fd(f)}</small>`:''}</div>${card}</div></div>`}).join('');
-const rodape=edit?`<div class="etl-add"><input class="ci" style="flex:1;min-width:200px" placeholder="+ Nova etapa do projeto (Enter)" onkeydown="if(event.key==='Enter')etAdd('${p.id}',this.value,'')" aria-label="Nova etapa"><button class="btn ghost" onclick="etReset('${p.id}')">Restaurar etapas padrão</button></div>
-<p class="more" style="margin-top:8px">Cronograma do projeto: etapas de projeto (briefing, 3D, executivo…). Início e dias úteis editam aqui; a entrega desconta sábados, domingos e feriados. Renomear é direto no nome da etapa.</p>`:'';
+const meta=[c.ini?'início '+fdS(c.ini):'',cDias(c)?cDias(c)+' dias úteis':'',
+  f?'entrega '+fd(f):''].filter(Boolean).join(' · ');
+const reaj=rev>0&&fo&&f&&fo!==f?`<span class="etl-reaj" title="Prazo inicial até a R00: ${fd(fo)}. Reajustado pela revisão.">original ${fd(fo)} · reajustada por revisão (+${rev} dias úteis)</span>`:'';
+const nome=edit?`<input class="ci etl-nome-in" value="${esc(x.n)}" onclick="event.stopPropagation()" onchange="etRename('${p.id}','${x.k}',this.value)" aria-label="Nome da etapa" title="Clique para renomear a etapa">`:`<b>${esc(x.n)}</b>`;
+let det='';
+if(aberto){
+  const prazos=edit?`<div class="etl-prazos">
+    <label>início <input type="date" class="ci" value="${c.ini||''}" onchange="setCr('${p.id}','${x.k}','ini',this.value)" aria-label="Início da etapa ${esc(x.n)}"></label>
+    <label>${ents.length>1||rev?'dias úteis até a R00':'dias úteis'} <input type="number" min="0" class="ci" style="width:70px" value="${baseDias(c)||''}" onchange="setCr('${p.id}','${x.k}','dias',this.value)" aria-label="Dias úteis da etapa ${esc(x.n)}"></label>
+    <span class="mu">${rev>0&&fo?'entrega original '+fd(fo)+' · reajustada '+fd(f)+' (revisão +'+rev+' dias úteis)':'entrega '+fd(f)}</span>
+    <span class="etl-acts"><button class="x" onclick="etMove('${p.id}','${x.k}',-1)" title="Subir etapa"${j?'':' disabled'} aria-label="Subir etapa">↑</button><button class="x" onclick="etMove('${p.id}','${x.k}',1)" title="Descer etapa"${j<L.length-1?'':' disabled'} aria-label="Descer etapa">↓</button><button class="x" onclick="etDel('${p.id}','${x.k}',this)" title="Remover etapa. As tarefas dela também serão removidas." aria-label="Remover etapa">×</button></span>
+  </div>`:'';
+  let acum=0;
+  const entsHtml=ents.map((e,i)=>{
+    if(i>0)acum+=Number(e.revAplicado)||0;
+    const prazoRev=i>0&&fo?shiftBiz(fo,acum):'';
+    if(!edit)return `<div class="etl-ent"><span class="etl-nome">${esc(e.nome)}</span><span class="etl-pill ${e.status}">${esc(entStatusTxt(e))}</span>${i>0&&acum?`<small class="mu">revisão · prazo ${fd(prazoRev)}</small>`:''}</div>`;
+    return `<div class="etl-ent ed">
+      <input class="ci" style="width:84px" value="${esc(e.nome)}" onchange="entSet('${p.id}','${e.id}','nome',this.value)" aria-label="Nome da entrega">
+      <button type="button" class="etl-pill ${e.status}" title="Clique para trocar o status" onclick="entCycle('${p.id}','${e.id}')">${esc(entStatusTxt(e))}</button>
+      <input type="date" class="ci" value="${e.data||''}" onchange="entSet('${p.id}','${e.id}','data',this.value)" aria-label="Data da entrega ou aprovação" title="Data da entrega ou aprovação">
+      ${i>0?`<label class="hm-mdias"><input type="number" min="0" class="ci" style="width:62px" value="${e.diasRev||0}" onchange="entSet('${p.id}','${e.id}','diasRev',this.value)" aria-label="Dias úteis de revisão da ${esc(e.nome)}"> dias de revisão${prazoRev?' · prazo '+fd(prazoRev):''}</label>`:''}
+      <button class="x" onclick="entDel('${p.id}','${e.id}')" aria-label="Remover entrega">×</button>
+    </div>`}).join('');
+  const guardadas=(c.subsAntigas||[]).length?`<p class="etl-vazia" title="${esc((c.subsAntigas||[]).map(s=>s.n+' ('+(s.dias||0)+' dias)').join(' · '))}">Subetapas antigas guardadas, sem mostrar (${c.subsAntigas.length}). O prazo da etapa não mudou.</p>`:'';
+  det=`<div class="etl-det">${prazos}${mcs.map(m=>marcoRowHtml(p,m,false)).join('')}${entsHtml}
+    ${edit?`${ents.length?'':'<p class="etl-vazia">Nenhuma entrega nesta etapa ainda.</p>'}<button class="lnk" style="margin:6px 0 0" onclick="entAdd('${p.id}','${x.k}')">+ Entrega ${ents.length?'(revisão R'+String(ents.length).padStart(2,'0')+')':'(R00)'}</button>`:''}${guardadas}</div>`;
+}
+return cab+`<div class="etl-i${done?' done':cur?' cur':''}${aberto?' op':''}"><span class="etl-dot">${done?'✓':''}</span><div class="etl-b">
+  <div class="etl-h" onclick="etToggle('${p.id}','${x.k}')" title="${aberto?'Clique para fechar':'Clique para ver as entregas'}">${nome}${cur?'<span class="etl-atual">etapa atual</span>':''}${meta?`<small>${esc(meta)}</small>`:''}${reaj}<span class="etl-chev">${aberto?'▾':'▸'}</span></div>
+  ${det}</div></div>`}).join('');
+const rodape=edit?`<div class="etl-add"><input class="ci" style="flex:1;min-width:200px" placeholder="+ Nova etapa do projeto (Enter)" onkeydown="if(event.key==='Enter')etAdd('${p.id}',this.value,'')" aria-label="Nova etapa"><button class="btn ghost" onclick="etReset('${p.id}')">Restaurar etapas padrão</button></div>`:'';
 return `<div class="etl">${corpo}</div>${rodape}`}
 const ambRowHtml=p=>`<div class="amb"><span>Ambientes:</span>${(p.amb||[]).map(a=>`<span class="chip">${esc(a)} <button class="x" style="padding:0 2px;font-size:13px" onclick="delAmb('${p.id}','${esc(a)}')" aria-label="Remover">×</button></span>`).join('')}<input id="ambin" class="ci" style="width:230px" placeholder="+ ambiente (Enter; vírgula separa)" onkeydown="if(event.key==='Enter')addAmb('${p.id}',this.value)">${(p.amb||[]).length?'':'<span>Cadastre para criar as tarefas padrão por ambiente.</span>'}</div>`;
 const pgVisible=()=>PG.filter(g=>g[0]!=='ac'||(typeof canView==='function'?(canView('proj:ac')||(typeof can==='function'&&can('projArquivos'))):OW())); /* etapa 6 */ /* etapa 5: colaborador nao ve area do cliente */
@@ -181,14 +283,15 @@ if(typeof marcosDe==='function')marcosDe(p).forEach(m=>{if(m.criado&&(m.prazo||m
 
 function visaoGeral(p,tk,eq,ix,hoje){
 if(typeof marcosMigra==='function')marcosMigra(p);
+etapasMigra(p);
 const info=[['Cliente',cn(p.cid)],['Tipo',tiposTxt(p)],['Cidade',p.cidade],['Endereço da obra',p.endereco],['Metragem',p.metragem?p.metragem+' m²':''],['Contrato assinado',p.contrato?fd(p.contrato):'']];
 const pills=`<div class="hm-pills" role="tablist" aria-label="Etapas ou calendário do cronograma do projeto" style="margin:0">
   <button class="${vgView!=='cal'?'on':''}" onclick="vgView='etapas';render()">Linha do tempo das etapas</button>
   <button class="${vgView==='cal'?'on':''}" onclick="vgView='cal';render()">Calendário</button></div>`;
 return `<div class="vg-grid">
 <div class="vg-main">
-  <div class="tcard" style="margin:0">
-    <div class="top" style="margin-bottom:12px;align-items:center"><h3 style="margin:0">Cronograma do projeto</h3><div class="tools" style="align-items:center">${pills}${OW()?`<button class="lnk" onclick="chain('${p.id}')" title="Cada etapa começa no dia útil seguinte ao fim da anterior">Encadear etapas</button>`:''}</div></div>
+  <div>
+    <div class="top" style="margin-bottom:12px;align-items:center"><h3 style="margin:0">Cronograma do projeto <span class="mu" style="font-size:13px;cursor:help" title="Etapas de projeto (briefing, 3D, executivo…). O prazo da etapa vale até a R00; a aprovação do cliente entra pelo marco e a revisão R01 reajusta os prazos seguintes. A entrega desconta sábados, domingos e feriados.">ⓘ</span></h3><div class="tools" style="align-items:center">${pills}${OW()?`<button class="lnk" onclick="chain('${p.id}')" title="Cada etapa começa no dia útil seguinte ao fim da anterior">Encadear etapas</button>`:''}</div></div>
     ${vgView==='cal'?monthCal(p.id):timelineHtml(p,OW())}
   </div>
   ${typeof marcosHtml==='function'?marcosHtml(p):''}

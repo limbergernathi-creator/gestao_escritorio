@@ -13,14 +13,13 @@ const stgOf=p=>stgL(p).map(x=>[x.k,x.n]);
 const stgN=p=>stgL(p).map(x=>x.n);
 const etOf=p=>stgN(p).concat(['Entregue']);
 const gpOf=t=>{const p=db.projects.find(x=>x.id===t.pid),l=p?stgN(p):GN.slice();if(t.gp&&!l.includes(t.gp))l.push(t.gp);return l};
-const cDias=c=>c&&c.subs&&c.subs.length?c.subs.reduce((a,x)=>a+(Number(x.dias)||0),0):(c||{}).dias;
+/* dias da etapa: base até a R00 + dias de revisão (R01 em diante).
+   Subetapa antiga não migrada ainda soma na base, pra prazo não mudar. */
+const baseDias=c=>{c=c||{};return (c.subs||[]).length?c.subs.reduce((a,x)=>a+(Number(x.dias)||0),0):Number(c.dias)||0};
+const revDias=c=>Number((c||{}).revDias)||0;
+const cDias=c=>baseDias(c)+revDias(c);
 const abr=n=>({'Levantamento':'Levant.','Estudo preliminar':'Estudo','Projeto criativo':'Criativo','Projeto executivo':'Executivo','Orçamentos':'Orç.'})[n]||n;
 function subCalc(p,k){const c=(p.cr||{})[k]||{},out=[];let st=c.ini||'';(c.subs||[]).forEach(x=>{const d=Number(x.dias)||0,b=st&&d?fim(st,d):'';out.push({x,a:st,b});if(b)st=nextBiz(b)});return out}
-function crSubAdd(pid,k,n,d,cli){const p=db.projects.find(x=>x.id===pid);if(!p)return;p.cr=p.cr||{};const c=p.cr[k]=p.cr[k]||{};c.subs=c.subs||[];
-if(!c.subs.length&&Number(c.dias)>0){const st=stgOf(p).find(x=>x[0]===k);c.subs.push({id:uid(),n:st?st[1]:'Etapa',dias:Number(c.dias),cli:false})}
-c.subs.push({id:uid(),n,dias:d,cli:!!cli});save();render()}
-function crSubSet(pid,k,id,f,v){const p=db.projects.find(x=>x.id===pid),c=p&&(p.cr||{})[k],x=c&&(c.subs||[]).find(y=>y.id===id);if(x){x[f]=v;save();render()}}
-function crSubDel(pid,k,id){const p=db.projects.find(x=>x.id===pid),c=p&&(p.cr||{})[k];if(c){c.subs=(c.subs||[]).filter(y=>y.id!==id);save();render()}}
 function etInit(p){if(!Array.isArray(p.etp)||!p.etp.length)p.etp=STG.map(x=>({k:x[0],n:x[1]}));return p.etp}
 function etAdd(pid,txt,g){txt=(txt||'').trim();const p=db.projects.find(x=>x.id===pid);if(!p||!txt)return;const l=etInit(p);if(txt.toLowerCase()==='entregue'||l.some(x=>x.n.toLowerCase()===txt.toLowerCase())){toast('Já existe uma etapa com esse nome neste projeto.');return}const item={k:'x'+uid(),n:txt};if(g==='arq'||g==='int')item.g=g;let pos=l.length;if(item.g){for(let i=l.length-1;i>=0;i--)if(l[i].g===item.g){pos=i+1;break}}l.splice(pos,0,item);save();render()}
 function etRename(pid,k,v){v=(v||'').trim();const p=db.projects.find(x=>x.id===pid);if(!p||!v){render();return}const l=etInit(p),it=l.find(x=>x.k===k);if(!it||it.n===v)return;
@@ -115,7 +114,7 @@ const duN=n=>n+(n===1?' dia útil':' dias úteis');
 const agIni=a=>a.ate?iso(addD(parse(a.ate),1)):a.desde;
 function bizCount(a,b){let n=0,d=parse(a);const e=parse(b);for(let g=0;d<e&&g<3000;g++){if(isBiz(d))n++;d=addD(d,1)}return n}
 const agDias=p=>p&&p.aguard?bizCount(agIni(p.aguard),iso(new Date())):0;
-function shiftBiz(x,n){let d=parse(x);for(let i=0;i<n;i++){d=addD(d,1);for(let g=0;g<40&&!isBiz(d);g++)d=addD(d,1)}return iso(d)}
+function shiftBiz(x,n){let d=parse(x);const s=n<0?-1:1;for(let i=0;i<Math.abs(n);i++){d=addD(d,s);for(let g=0;g<40&&!isBiz(d);g++)d=addD(d,s)}return iso(d)}
 function agCard(p){const ow=OW(),a=p.aguard,hj=iso(new Date()),pz=p.pausas||[];let b='';
 if(a){const pi=agIni(a),N=agDias(p);b=`<div class="att"><b>Aguardando cliente</b><div style="margin:4px 0 8px">${a.motivo?esc(a.motivo)+'. ':''}Aguardando desde ${fd(a.desde)}${a.ate?' · resposta até '+fd(a.ate):''}.<br>${hj>=pi?`Prazos pausados desde ${fd(pi)}: ${duN(N)} de espera até agora.`:`Os prazos seguem normais até ${fd(a.ate)}; a pausa começa no dia seguinte.`}</div>${ow?`<div class="tcb"><button class="btn" onclick="agRetomar('${p.id}',this)">Cliente respondeu: retomar${N?' (+'+duN(N)+' nos prazos)':''}</button><button class="btn ghost" onclick="agOpen('${p.id}')">Editar</button><button class="btn ghost" onclick="agCancel('${p.id}',this)">Cancelar sem ajustar</button></div>`:''}</div>`}
 else if(ow)b=`<div class="tcard"><div class="tctop" style="justify-content:space-between;margin:0"><span><b>Cliente demorando para responder?</b><br><small class="mu">Marque como aguardando cliente: os prazos pausam depois da data limite e são reajustados quando ele responder.</small></span><button class="btn ghost" onclick="agOpen('${p.id}')">Marcar como aguardando cliente</button></div></div>`;
