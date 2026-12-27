@@ -897,7 +897,7 @@ main>.tabs2:not(.sub) button{padding:10px 14px 11px;font-size:13.5px}
 <input type="file" id="fileU" accept="image/*" hidden>
 <div id="toast" class="toast" hidden></div>
 <dialog id="dlg"><form id="frm"></form></dialog>
-<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">O link do convite expirou ou já foi usado. Alguns aplicativos de e-mail abrem o link sozinhos antes de você. Digite seu e-mail acima e toque em <b>Receber novo link</b> para criar sua senha.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Cheguei pelo convite, criar minha senha</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 26/12/2026 · convite 2</p></form></div>
+<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="color:#3b3028;background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">O link do convite expirou ou já foi usado. Alguns aplicativos de e-mail abrem o link sozinhos antes de você. Digite seu e-mail acima e toque em <b>Receber novo link</b> para criar sua senha.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Cheguei pelo convite, criar minha senha</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 26/12/2026 · convite 3</p></form></div>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="obra.js"></script>
@@ -980,14 +980,15 @@ function showAccessPanel(kind){
  +'<p>'+(invite?'O link do convite vale uma vez só e pode ter sido aberto pelo aplicativo de e-mail antes de você. Sem problema: digite o e-mail que recebeu o convite e a gente envia um link novo, que abre direto na tela de criar a senha.':'Digite seu e-mail e a gente envia um link pra criar uma senha nova.')+'</p>'
  +'<label for="ace">E-mail</label><input id="ace" type="email" autocomplete="email" required value="'+escHtml(em)+'">'
  +'<button type="submit" id="acsend">Receber novo link</button>'
- +'<div id="acmsg" style="display:none;background:#f3ead9;border-radius:12px;padding:12px;margin-top:14px;font-size:14px;line-height:1.5"></div>'
+ +'<div id="acmsg" aria-live="polite" style="display:none;color:#3b3028;background:#f3ead9;border:1px solid #d8c9ae;border-radius:12px;padding:12px;margin-top:14px;font-size:14px;line-height:1.5"></div>'
+ +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 26/12/2026 · convite 3</p>'
  +'<button type="button" id="acback" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px;width:100%">Voltar pra tela de login</button></form>';
  L.style.display='flex';
  var inp=document.getElementById('ace');inp.focus();
  document.getElementById('acback').addEventListener('click',function(){location.href=location.pathname});
  document.getElementById('acf').addEventListener('submit',async function(e){
   e.preventDefault();
-  var msg=document.getElementById('acmsg'),btn=document.getElementById('acsend'),email=inp.value.trim();
+  var msg=document.getElementById('acmsg'),btn=document.getElementById('acsend'),email=inp.value.trim().toLowerCase();inp.value=email;
   msg.style.display='block';msg.style.background='#f3ead9';
   if(!email){msg.textContent='Digite seu e-mail no campo acima.';inp.focus();return}
   btn.disabled=true;btn.textContent='Enviando…';msg.textContent='Enviando link para '+email+'…';
@@ -998,19 +999,25 @@ function showAccessPanel(kind){
    if(r&&r.error)throw r.error;
    btn.textContent='Link enviado';
    msg.style.background='#e7efdd';
-   msg.innerHTML='<b>Link enviado para '+escHtml(email)+'.</b><br>Abra o e-mail mais recente, confira também o spam, e toque no link uma vez só. Ele abre direto na tela de criar sua senha.';
+   msg.innerHTML='<b>Link enviado para '+escHtml(email)+'.</b><br>Pode levar alguns minutos. Abra o e-mail mais recente, confira também spam e promoções (procure por <b>supabase</b>), e toque no link uma vez só. Ele abre direto na tela de criar sua senha.<br>Se não chegar em 10 minutos, não clique de novo em seguida: o envio tem limite de 2 e-mails por hora. Espere 1 hora e tente uma vez só.';
   }catch(err){
    btn.disabled=false;btn.textContent='Receber novo link';
-   var m=String((err&&err.message)||err||'').toLowerCase();
-   if(/rate|limit|too many|only request|seconds/.test(m)){
-     msg.style.background='#f6e3d8';
-     msg.innerHTML='<b>O envio de e-mails está temporariamente limitado.</b><br>Isso acontece depois de vários envios seguidos. Espere uns 15 minutos sem tentar e toque em <b>Receber novo link</b> uma vez só.';
+   var raw=String((err&&err.message)||err||'');var m=raw.toLowerCase();
+   var det='<br><small>Detalhe do Supabase: '+escHtml(raw||'sem mensagem')+((err&&err.code)?' ('+escHtml(err.code)+')':'')+((err&&err.status)?' · código '+escHtml(err.status):'')+'</small>';
+   msg.style.background='#f6e3d8';
+   if(/rate|limit|too many|over_email|only request|seconds|security purposes/.test(m)){
+     var seg=(m.match(/(\d+)\s*seconds/)||[])[1];
+     msg.innerHTML='<b>O envio de e-mails está temporariamente limitado.</b><br>'+(seg?'Espere '+seg+' segundos e tente uma vez só.':'O serviço de e-mail padrão do Supabase só envia <b>2 e-mails por hora</b> no projeto inteiro, contando convites e recuperações de todo mundo. Depois de vários envios seguidos ele bloqueia. Espere <b>1 hora sem clicar</b> e toque em <b>Receber novo link</b> uma vez só.')+det;
+   }else if(/not authorized|email address not/.test(m)){
+     msg.innerHTML='<b>O Supabase recusou enviar pra esse e-mail.</b><br>O serviço de e-mail padrão só entrega pra endereços da equipe do projeto no Supabase. Pra convidar outras pessoas, a proprietária precisa ligar um e-mail próprio (SMTP) no Supabase, em Authentication, Emails, SMTP Settings. Não adianta clicar de novo antes disso.'+det;
    }else if(/signup|not allowed|not found|user/.test(m)){
-     msg.style.background='#f6e3d8';
-     msg.innerHTML='<b>Não encontramos convite pra esse e-mail.</b><br>Confira se digitou o mesmo e-mail que recebeu o convite. Se estiver certo, peça pra proprietária reenviar o convite pelo sistema.';
+     msg.innerHTML='<b>Não encontramos convite pra esse e-mail.</b><br>Confira se digitou o mesmo e-mail que recebeu o convite. Se estiver certo, peça pra proprietária reenviar o convite pelo sistema (é esse reenvio que cria o acesso). Se o reenvio também falhar, ela confere no Supabase em Authentication, Providers, Email, se novos usuários estão permitidos.'+det;
+   }else if(/redirect/.test(m)){
+     msg.innerHTML='<b>O endereço de retorno não está liberado no Supabase.</b><br>A proprietária confere em Authentication, URL Configuration: Site URL e Redirect URLs precisam incluir o endereço deste sistema.'+det;
+   }else if(/invalid|format/.test(m)){
+     msg.innerHTML='<b>Confira o e-mail digitado.</b><br>O Supabase recusou esse endereço.'+det;
    }else{
-     msg.style.background='#f6e3d8';
-     msg.innerHTML='<b>Não foi possível enviar agora.</b><br>Confira o e-mail digitado e tente de novo em alguns minutos.';
+     msg.innerHTML='<b>Não foi possível enviar agora.</b><br>Confira o e-mail digitado e a internet, e tente de novo em alguns minutos. Se repetir, mande uma captura desta tela pra proprietária, com o detalhe abaixo.'+det;
    }
   }
  });

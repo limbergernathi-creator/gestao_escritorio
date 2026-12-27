@@ -79,7 +79,8 @@ function inviteFormHtml(id){
 }
 function inviteErrorText(e){
   const msg=String((e&&e.message)||e||'').toLowerCase();
-  if(/rate limit|too many|security purposes/.test(msg))return 'O Supabase limitou os envios por alguns minutos. Espere um pouco e reenvie o convite.';
+  if(/rate limit|too many|security purposes|over_email/.test(msg))return 'Limite de e-mails do Supabase: o serviço padrão só envia 2 por hora no projeto inteiro. Espere 1 hora sem reenviar e tente uma vez só.';
+  if(/not authorized|email address not/.test(msg))return 'O serviço de e-mail padrão do Supabase só entrega pra equipe do projeto. Ligue um SMTP próprio em Authentication, Emails, SMTP Settings, e reenvie o convite.';
   if(/signups not allowed|signup.*disabled|not allowed.*sign/.test(msg))return 'O cadastro de novos usuários está desligado no Supabase. Ative Authentication, Providers, Email, Allow new users to sign up, e reenvie.';
   if(/invalid.*email|email.*invalid/.test(msg))return 'Confira o e-mail cadastrado: o Supabase recusou esse endereço.';
   if(/redirect/.test(msg))return 'O endereço de retorno não está liberado no Supabase. Confira Authentication, URL Configuration, Redirect URLs.';

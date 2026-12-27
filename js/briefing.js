@@ -21,10 +21,37 @@
 .frm-ambsel label{display:flex;gap:8px;align-items:center;border:1px solid var(--line,#e7ded2);border-radius:999px;padding:9px 14px;cursor:pointer;margin:0;color:var(--ink)}
 .frm-ambsel label.on{border-color:var(--brand);background:var(--chip);font-weight:600}
 .frm-ambsel input{width:auto}
-/* página do editor de modelo */
+/* página do editor de modelo: mesma estética do briefing do cliente */
 .bf-page{max-width:1020px;margin:0 auto}
-.bf-seccard{border:1px solid var(--line,#e7ded2);border-radius:18px;padding:18px;margin:0 0 18px;background:var(--surface,#fbf8f1)}
-.bf-seccard>.hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.bf-edit{margin-bottom:24px}
+.bf-edit label{height:auto;min-height:0;display:block;margin:0 0 2px;font-size:13px;color:var(--muted);overflow:visible}
+.bf-edit .ci{background:transparent;border:0;border-bottom:1px solid var(--line,#e7ded2);border-radius:0;padding:7px 2px;color:var(--ink);box-shadow:none}
+.bf-edit .ci:focus{outline:0;border-bottom-color:var(--brand)}
+.bf-edit select.ci{border:1px solid var(--line,#e7ded2);border-radius:999px;padding:6px 12px;background:var(--surface,#fbf8f1);width:auto;max-width:100%}
+.bf-edit .bf-box .ci{border-bottom-color:color-mix(in srgb,var(--ink) 22%,transparent)}
+.bf-edit .bf-box label{font-weight:600;color:var(--ink)}
+.bf-edit .bf-box label::before{content:'• '}
+.bf-ed-meta{color:var(--muted);font-size:13px;margin:12px 0 0}
+.bf-ed-check{display:flex!important;gap:10px;align-items:flex-start;margin:14px 0 0!important;color:var(--ink)!important;cursor:pointer}
+.bf-ed-check::before{content:none!important}
+.bf-ed-check input{flex:none;width:17px;height:17px;margin-top:2px;accent-color:var(--brand)}
+.bf-ed-sec{padding:10px 0 22px;border-bottom:1px solid var(--line,#e7ded2)}
+.bf-ed-sec>.hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.bf-ed-sec-t{flex:1;min-width:200px;font-family:Caveat,cursive;font-size:36px;line-height:1.1;font-weight:600}
+.bf-edit .frm-ed{border:0;border-bottom:1px solid var(--line,#e7ded2);border-radius:0;padding:18px 0 16px;margin:0;background:transparent}
+.bf-edit .frm-ed:last-of-type{border-bottom:0}
+.bf-edit .frm-ed .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.bf-edit .frm-ed .hd>b{font-size:16.5px}
+.bf-edit .frm-ed .hd label{display:flex;gap:7px;align-items:center;margin:0;color:var(--ink);font-size:14px;cursor:pointer}
+.bf-edit .frm-ed .hd input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--brand)}
+.bf-ed-q-t{font-weight:700;font-size:16.5px}
+.bf-edit .frm-op{gap:10px;margin:0 0 6px 14px}
+.bf-edit .frm-op .cir{flex:none;width:17px;height:17px;border:2px solid var(--ink);border-radius:999px}
+.bf-edit .frm-op .cir.sq{border-radius:5px}
+.bf-edit .frm-op .ci{flex:1;min-width:150px}
+.bf-edit .frm-op img{border-radius:12px}
+.bf-ed-add{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:24px 0 28px}
+@media(max-width:640px){.bf-ed-sec-t{font-size:32px;min-width:150px}.bf-edit .frm-op{margin-left:0}.bf-edit .frm-ed .hd .btn.ghost{padding:3px 8px}}
 /* briefing como o cliente vê */
 .bf-wrap{background:#fffdf8;border:1px solid var(--line,#e7ded2);border-radius:20px;padding:34px 40px 0;overflow:hidden;color:var(--ink)}
 @media(max-width:640px){.bf-wrap{padding:24px 18px 0}}
@@ -259,33 +286,42 @@ if(frmPrev){
  const secs=t.ambSel?t.secs.filter(s=>!s.amb||FRM_AMB_PADRAO.includes(s.amb)):t.secs;
  return `<div class="bf-page">${head}<p class="more">Pré-visualização com os ambientes padrão (${FRM_AMB_PADRAO.map(frmAmbNome).join(', ')}). Ao enviar para um projeto, você escolhe os ambientes dele.</p>
  ${frmFormHtml({nome:t.nome,sub:t.sub,desc:t.desc,secs,resp:frmPrevResp,ambientes:t.ambSel?FRM_AMB_PADRAO:[]},true,{})}</div>`}
+const subEd=t.sub||String(t.nome||'').replace(/^Briefing\s+(de\s+)?/i,'').toLowerCase();
 return `<div class="bf-page">${head}
-<h1 style="margin:0 0 4px">Editar modelo</h1>
-<p class="more" style="margin-bottom:16px">${frmCount(t)} perguntas em ${t.secs.length} etapas · alterações valem para os próximos envios; formulários já publicados no portal mantêm as perguntas originais.</p>
-<div class="frm-grid" style="margin-bottom:10px">
-<div><label>Nome do modelo</label><input class="ci" style="width:100%" value="${esc(t.nome)}" onchange="frmSet('${t.id}','nome',this.value)"></div>
+<div class="bf-wrap bf-edit">
+<div class="bf-head"><div><h2 class="bf-title">BRIEFING</h2><p class="bf-sub">${esc(subEd)}</p></div>
+<span class="bf-sign">@arqnathalialimberger</span></div>
+<div class="bf-box">
+<div class="frm-grid">
+<div><label>Nome do modelo</label><input class="ci" style="width:100%;font-weight:700" value="${esc(t.nome)}" onchange="frmSet('${t.id}','nome',this.value)"></div>
 <div><label>Subtítulo em script (ex.: interiores residencial)</label><input class="ci" style="width:100%" value="${esc(t.sub||'')}" onchange="frmSet('${t.id}','sub',this.value)"></div>
 <div style="grid-column:1/-1"><label>Descrição para o cliente</label><input class="ci" style="width:100%" value="${esc(t.desc||'')}" onchange="frmSet('${t.id}','desc',this.value)"></div></div>
-<label style="display:flex;gap:8px;align-items:flex-start;margin:0 0 20px;color:var(--ink)"><input type="checkbox" style="width:auto;margin-top:3px"${t.ambSel?' checked':''} onchange="frmSet('${t.id}','ambSel',this.checked)">
+<label class="bf-ed-check"><input type="checkbox"${t.ambSel?' checked':''} onchange="frmSet('${t.id}','ambSel',this.checked)">
 <span><b>Selecionar ambientes ao enviar</b><br><small style="color:var(--muted)">Etapas marcadas como ambiente só aparecem no briefing se você selecionar aquele ambiente para o projeto. As etapas gerais sempre aparecem.</small></span></label>
-${t.secs.map((s,si)=>`<div class="bf-seccard"><div class="hd">
-<b style="color:var(--brand)">Etapa ${si+1}</b>
-<input class="ci" style="flex:1;min-width:200px;font-weight:700" value="${esc(s.titulo)}" onchange="frmSecSet('${t.id}','${s.id}','titulo',this.value)" aria-label="Título da etapa">
-<input class="ci" style="width:170px" placeholder="Nome curto (linha do tempo)" value="${esc(s.curto||'')}" onchange="frmSecSet('${t.id}','${s.id}','curto',this.value)" aria-label="Nome curto da etapa">
-<select class="ci" onchange="frmSecSet('${t.id}','${s.id}','amb',this.value)" aria-label="Ambiente da etapa">
-<option value=""${!s.amb?' selected':''}>Etapa geral</option>
-${FRM_AMB.map(a=>`<option value="${a[0]}"${s.amb===a[0]?' selected':''}>Ambiente: ${a[1]}</option>`).join('')}</select>
+<p class="bf-ed-meta">${frmCount(t)} perguntas em ${t.secs.length} etapas · alterações valem para os próximos envios; formulários já publicados no portal mantêm as perguntas originais.</p>
+</div>
+${t.secs.map((s,si)=>`<section class="bf-ed-sec">
+<p class="bf-etapa">Etapa ${si+1}${s.amb?' · Ambiente: '+esc(frmAmbNome(s.amb)):''}</p>
+<div class="hd">
+<input class="ci bf-ed-sec-t" value="${esc(s.titulo)}" onchange="frmSecSet('${t.id}','${s.id}','titulo',this.value)" aria-label="Título da etapa">
 <button class="btn ghost" onclick="frmMove(frmTpl('${t.id}').secs,${si},-1)" aria-label="Subir etapa">↑</button>
 <button class="btn ghost" onclick="frmMove(frmTpl('${t.id}').secs,${si},1)" aria-label="Descer etapa">↓</button>
 <button class="btn ghost" onclick="frmSecDup('${t.id}','${s.id}')">Duplicar</button>
 <button class="btn ghost" onclick="frmSecDel('${t.id}','${s.id}',this)">Excluir etapa</button></div>
-<input class="ci" style="width:100%;margin-bottom:12px" placeholder="Descrição da etapa (opcional)" value="${esc(s.desc||'')}" onchange="frmSecSet('${t.id}','${s.id}','desc',this.value)">
+<div class="frm-grid" style="margin-bottom:4px">
+<div><label>Nome curto (linha do tempo)</label><input class="ci" style="width:100%" placeholder="Nome curto (linha do tempo)" value="${esc(s.curto||'')}" onchange="frmSecSet('${t.id}','${s.id}','curto',this.value)" aria-label="Nome curto da etapa"></div>
+<div><label>Tipo de etapa</label><select class="ci" style="width:100%" onchange="frmSecSet('${t.id}','${s.id}','amb',this.value)" aria-label="Ambiente da etapa">
+<option value=""${!s.amb?' selected':''}>Etapa geral</option>
+${FRM_AMB.map(a=>`<option value="${a[0]}"${s.amb===a[0]?' selected':''}>Ambiente: ${a[1]}</option>`).join('')}</select></div>
+<div style="grid-column:1/-1"><label>Descrição da etapa (opcional)</label><input class="ci" style="width:100%" placeholder="Descrição da etapa (opcional)" value="${esc(s.desc||'')}" onchange="frmSecSet('${t.id}','${s.id}','desc',this.value)"></div></div>
 ${s.qs.map((q,qi)=>frmQEdHtml(t,s,q,qi)).join('')}
-<button class="lnk" onclick="frmQAdd('${t.id}','${s.id}')">+ Adicionar pergunta nesta etapa</button></div>`).join('')}
-<div class="tools" style="flex-wrap:wrap">
+<button class="lnk" style="margin:14px 0 0" onclick="frmQAdd('${t.id}','${s.id}')">+ Adicionar pergunta nesta etapa</button></section>`).join('')}
+<div class="bf-ed-add">
 <button class="btn" onclick="frmSecAdd('${t.id}')">+ Adicionar etapa</button>
 <select class="ci" id="frm-amb-add" aria-label="Ambiente para adicionar">${FRM_AMB.filter(a=>!t.secs.some(s=>s.amb===a[0])).map(a=>`<option value="${a[0]}">${a[1]}</option>`).join('')}</select>
 <button class="btn ghost" onclick="frmSecAmbAdd('${t.id}')">+ Adicionar etapa de ambiente pronta</button>
+</div>
+<div class="bf-foot">@arqnathalialimberger</div>
 </div></div>`}
 let frmPrevResp={};
 function frmAdd(){const t={id:uid(),nome:'Novo formulário',sub:'',desc:'',ambSel:false,secs:[frmSec('Dados e moradores',[frmQ('longa','Sua primeira pergunta')],{curto:'Dados'})]};db.ftpl.push(t);save();frmEditOpen(t.id)}
@@ -312,7 +348,7 @@ function frmQImg(inp,tid,sid,qid){frmImg(inp,u=>{frmQFind(tid,sid,qid).img=u})}
 function frmOpImg(inp,tid,sid,qid,oid){frmImg(inp,u=>{frmQFind(tid,sid,qid).ops.find(o=>o.id===oid).img=u})}
 function frmQEdHtml(t,s,q,qi){
 const comOps=['unica','multi','imagem','imagens'].includes(q.tipo);
-return `<div class="frm-ed"><div class="hd"><b>${qi+1}.</b>
+return `<div class="frm-ed"><div class="hd"><b>• ${qi+1}.</b>
 <select class="ci" onchange="frmQSet('${t.id}','${s.id}','${q.id}','tipo',this.value)">${FRM_TIPOS.map(([v,l])=>`<option value="${v}"${v===q.tipo?' selected':''}>${l}</option>`).join('')}</select>
 <label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" style="width:auto"${q.obrig?' checked':''} onchange="frmQSet('${t.id}','${s.id}','${q.id}','obrig',this.checked)"> Obrigatória</label>
 ${comOps?`<label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" style="width:auto"${q.outro?' checked':''} onchange="frmQSet('${t.id}','${s.id}','${q.id}','outro',this.checked)"> Opção “Outro” com texto</label>`:''}
@@ -321,14 +357,14 @@ ${comOps?`<label style="display:flex;gap:6px;align-items:center;margin:0"><input
 <button class="btn ghost" onclick="frmMove(frmTpl('${t.id}').secs.find(x=>x.id==='${s.id}').qs,${qi},1)" aria-label="Descer">↓</button>
 <button class="btn ghost" onclick="frmQDup('${t.id}','${s.id}','${q.id}')">Duplicar</button>
 <button class="btn ghost" onclick="frmQDel('${t.id}','${s.id}','${q.id}',this)">Excluir</button></div>
-<div class="frm-grid"><div><label>Pergunta</label><input class="ci" style="width:100%" value="${esc(q.titulo)}" onchange="frmQSet('${t.id}','${s.id}','${q.id}','titulo',this.value)"></div>
+<div class="frm-grid"><div><label>Pergunta</label><input class="ci bf-ed-q-t" style="width:100%" value="${esc(q.titulo)}" onchange="frmQSet('${t.id}','${s.id}','${q.id}','titulo',this.value)"></div>
 <div><label>Ajuda / explicação (opcional)</label><input class="ci" style="width:100%" value="${esc(q.ajuda||'')}" onchange="frmQSet('${t.id}','${s.id}','${q.id}','ajuda',this.value)"></div></div>
 <div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">${q.img?`<img src="${esc(q.img)}" style="width:110px;height:76px;object-fit:cover;border-radius:10px" alt="">`:''}
 <label class="btn ghost" style="cursor:pointer">📷 ${q.img?'Trocar imagem da pergunta':'Adicionar imagem à pergunta'}<input type="file" accept="image/*" style="display:none" onchange="frmQImg(this,'${t.id}','${s.id}','${q.id}')"></label>
 ${q.img?`<button class="btn ghost" onclick="frmQSet('${t.id}','${s.id}','${q.id}','img','')">Remover imagem</button>`:''}</div>
 ${comOps?`<div style="margin-top:12px"><label>Opções${q.tipo.startsWith('imagem')?' (com imagem de referência em cada cartão, adicione as fotos)':''}</label>
-${q.ops.map(o=>`<div class="frm-op">${o.img?`<img src="${esc(o.img)}" alt="">`:''}
-<input class="ci" style="flex:1;min-width:160px" value="${esc(o.txt)}" onchange="frmOpSet('${t.id}','${s.id}','${q.id}','${o.id}',this.value)">
+${q.ops.map(o=>`<div class="frm-op"><span class="cir${q.tipo==='multi'||q.tipo==='imagens'?' sq':''}" aria-hidden="true"></span>${o.img?`<img src="${esc(o.img)}" alt="">`:''}
+<input class="ci" value="${esc(o.txt)}" onchange="frmOpSet('${t.id}','${s.id}','${q.id}','${o.id}',this.value)">
 <label class="btn ghost" style="cursor:pointer">📷 Imagem<input type="file" accept="image/*" style="display:none" onchange="frmOpImg(this,'${t.id}','${s.id}','${q.id}','${o.id}')"></label>
 <button class="x" onclick="frmOpDel('${t.id}','${s.id}','${q.id}','${o.id}')" aria-label="Excluir opção">×</button></div>`).join('')}
 <button class="lnk" onclick="frmOpAdd('${t.id}','${s.id}','${q.id}')">+ Adicionar opção</button></div>`:''}
