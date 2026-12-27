@@ -341,12 +341,39 @@ function homeCoverRemove(btn){
   if(db.look)delete db.look.homeCover;
   save();render();toast('Capa removida.');
 }
-function homeCoverActsHtml(comCapa){
-  if(!homeCoverPode())return '';
-  return `<div class="hm-cover-acts">
-    <label class="hm-cover-btn" title="Escolher imagem do computador">${comCapa?'📷 Trocar capa':'📷 Adicionar capa'}<input type="file" accept="image/*" style="display:none" onchange="homeCoverInput(this)"></label>
+/* Com capa, nenhum botão fica sobre a foto: clicar na capa abre o menu
+   discreto com trocar, colar e remover. Sem capa, só o Adicionar capa. */
+function homeCoverFora(ev){
+  const m=document.getElementById('hm-cover-menu');
+  if(!m||m.hidden)return;
+  if(ev.target&&ev.target.closest&&ev.target.closest('.hm-head.cover'))return;
+  m.hidden=true;
+}
+function homeCoverClique(ev){
+  if(!homeCoverPode()||!homeCoverDe())return;
+  const t=ev&&ev.target;
+  if(t&&t.closest&&t.closest('.hm-clima-wrap,.hm-cover-menu'))return;
+  const m=document.getElementById('hm-cover-menu');if(!m)return;
+  m.hidden=!m.hidden;
+  if(!m.hidden&&!window.__hmCoverFora){window.__hmCoverFora=1;document.addEventListener('click',homeCoverFora)}
+}
+function homeCoverTecla(ev){
+  const m=document.getElementById('hm-cover-menu');if(!m)return;
+  if(ev.key==='Escape'){m.hidden=true;return}
+  if((ev.key==='Enter'||ev.key===' ')&&ev.target===ev.currentTarget){ev.preventDefault();homeCoverClique(ev)}
+}
+function homeCoverMenuHtml(){
+  if(!homeCoverPode()||!homeCoverDe())return '';
+  return `<div class="hm-cover-menu" id="hm-cover-menu" hidden onclick="event.stopPropagation()">
+    <label class="hm-cover-btn" title="Escolher imagem do computador">📷 Trocar capa<input type="file" accept="image/*" style="display:none" onchange="homeCoverInput(this)"></label>
     <button type="button" class="hm-cover-btn" onclick="homeCoverPasteBtn()" title="Colar imagem copiada">📋 Colar</button>
-    ${comCapa?'<button type="button" class="hm-cover-btn" onclick="homeCoverRemove(this)">Remover</button>':''}
+    <button type="button" class="hm-cover-btn" onclick="homeCoverRemove(this)">Remover</button>
+  </div>`;
+}
+function homeCoverActsHtml(comCapa){
+  if(!homeCoverPode()||comCapa)return '';
+  return `<div class="hm-cover-acts">
+    <label class="hm-cover-btn" title="Escolher imagem do computador">📷 Adicionar capa<input type="file" accept="image/*" style="display:none" onchange="homeCoverInput(this)"></label>
   </div>`;
 }
 function vHome(){
@@ -397,10 +424,12 @@ function vHome(){
   </div>`:'';
   const clima=typeof climaTopoHtml==='function'?climaTopoHtml():'';
   const capa=homeCoverDe();
-  return `<div class="hm-head${capa?' cover':''}"${homeCoverPode()?' tabindex="0" onpaste="homeCoverPaste(event)" title="Clica aqui e aperta Ctrl+V pra colar uma capa"':''}>
+  const capaClicavel=!!capa&&homeCoverPode();
+  return `<div class="hm-head${capa?' cover':''}${capaClicavel?' clicavel':''}"${homeCoverPode()?` tabindex="0" onpaste="homeCoverPaste(event)"${capaClicavel?' onclick="homeCoverClique(event)" onkeydown="homeCoverTecla(event)"':''} title="${capa?'Clica na capa pra trocar, colar ou remover · Ctrl+V cola direto':'Clica aqui e aperta Ctrl+V pra colar uma capa'}"`:''}>
     ${capa?`<img class="hm-cover-img" src="${esc(capa)}" alt=""><div class="hm-cover-veil"></div>`:''}
     <div class="hm-head-txt"><h1>${g}, Nathália</h1><p class="lead" style="text-transform:none;margin-bottom:0">Um resumo do escritório hoje.</p></div>
     <div class="hm-head-side">${clima}${homeCoverActsHtml(!!capa)}</div>
+    ${homeCoverMenuHtml()}
   </div>
   <div class="hm-grid">
     <section class="hm-main"><h2>Tarefas por status <button class="lnk" onclick="nav('tasks')">Ver todas</button></h2>${boardHtml}</section>
@@ -409,7 +438,7 @@ function vHome(){
   ${pendHtml}
   <h2 style="margin-top:30px">Agenda e cronograma</h2>
   <div style="margin-bottom:34px">${homeAgendaHtml()}</div>
-  <p class="mu" style="font-size:12px;text-align:right">versão 27/12/2026 · inicial 2 · projeto 3 · compras 3 · checks 1 · fornecedores 1 · busca orçamentos 1 · análise etapa 3 · modelos por tipo 1 · fluxo compras 1 · sem backup 1 · sem email 1 · capa inicial 1 · google agenda 1 · checklist 2 · proposta documento 1 · contrato documento 1 · modelos configurações 1</p>`;
+  <p class="mu" style="font-size:12px;text-align:right">versão 27/12/2026 · inicial 2 · projeto 3 · compras 3 · checks 1 · fornecedores 1 · busca orçamentos 1 · análise etapa 3 · modelos por tipo 1 · fluxo compras 1 · sem backup 1 · sem email 1 · capa inicial 1 · google agenda 1 · checklist 2 · proposta documento 1 · contrato documento 1 · modelos configurações 1 · excluir proposta contrato 1 · capa inicial 2 · capa inicial 3</p>`;
 }
 
 /* ================= feriados e cronograma (base existente) ================= */

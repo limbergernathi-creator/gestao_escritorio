@@ -926,6 +926,32 @@ function contrPanel(p,contr){
 }
 
 /* ================= aba Propostas e ligações com as telas existentes ================= */
+/* Excluir da lista apaga só o documento: proposta aceita que já criou
+   cliente e projeto não apaga nenhum dos dois (nem o contrato), e
+   excluir contrato não apaga proposta nem projeto. O aviso vai no
+   próprio botão de confirmação (sure, dois toques). */
+function propDel(id,btn){
+  const p=propF(id);if(!p)return;
+  const ficam=[];
+  if(p.convertido||p.status==='Aceita')ficam.push('cliente e projeto ficam');
+  if(contrDeProp(id))ficam.push('o contrato fica');
+  const aviso='Excluir só a proposta?'+(ficam.length?' '+ficam.join(' e ')+'.':'');
+  if(btn&&typeof sure==='function'&&!sure(btn,'propdel'+id,aviso))return;
+  db.prop=(db.prop||[]).filter(x=>x.id!==id);
+  db.propResp=(db.propResp||[]).filter(r=>!r||r.propId!==id);
+  if(propOpenFor===p.orcId)propOpenFor='';
+  if(typeof contrOpenFor!=='undefined'&&contrOpenFor===id)contrOpenFor='';
+  save();render();
+  toast('Proposta excluída.'+(ficam.length?' Cliente, projeto e contrato não foram apagados.':''));
+}
+function contrDel(id,btn){
+  const c=contrF(id);if(!c)return;
+  if(btn&&typeof sure==='function'&&!sure(btn,'contrdel'+id,'Excluir só o contrato? Proposta e projeto ficam.'))return;
+  db.contr=(db.contr||[]).filter(x=>x.id!==id);
+  if(typeof contrOpenFor!=='undefined'&&contrOpenFor===c.propId)contrOpenFor='';
+  save();render();
+  toast('Contrato excluído. Proposta e projeto não foram apagados.');
+}
 function vPropList(){
   const lista=(db.prop||[]).slice().reverse();
   const contratos=(db.contr||[]).slice().reverse();
@@ -941,11 +967,12 @@ function vPropList(){
       ${p.status!=='Aceita'?`<button class="btn ghost" onclick="propCopiarLink('${p.id}')">Link de aceite</button>`:''}
       ${contr?`<button class="btn ghost" onclick="contrPdf('${contr.id}')">Contrato PDF</button>`:''}
       ${p.convertido?`<button class="btn ghost" onclick="nav('project','${p.convertido.pid}')">Projeto</button>`:''}
+      <button class="btn ghost" onclick="propDel('${p.id}',this)" title="Excluir proposta" aria-label="Excluir proposta">Excluir</button>
     </div></td></tr>`}).join('')}</table></div>`
   :'<p class="empty">Nenhuma proposta ainda. Abra um orçamento e use o bloco “Proposta para o cliente”, ou o botão Proposta no cartão da oportunidade.</p>')
   +(contratos.length?`<h2 style="margin-top:30px">Contratos</h2><div class="tw"><table style="min-width:640px"><tr><th>Contrato</th><th>Contratante</th><th>Valor</th><th>Status</th><th></th></tr>
   ${contratos.map(c=>`<tr><td>${esc(c.titulo)}<small>${fd(c.data)}</small></td><td>${esc(c.contratante)}</td><td><b>${brl(c.valor)}</b></td><td>${esc(c.status)}${c.assinadoEm?`<small>${fd(c.assinadoEm)}</small>`:''}</td>
-  <td><div class="tcb" style="margin:0"><button class="btn ghost" onclick="contrPdf('${c.id}')">PDF</button>${c.pid?`<button class="btn ghost" onclick="nav('project','${c.pid}')">Projeto</button>`:''}</div></td></tr>`).join('')}</table></div>
+  <td><div class="tcb" style="margin:0"><button class="btn ghost" onclick="contrPdf('${c.id}')">PDF</button>${c.pid?`<button class="btn ghost" onclick="nav('project','${c.pid}')">Projeto</button>`:''}<button class="btn ghost" onclick="contrDel('${c.id}',this)" title="Excluir contrato" aria-label="Excluir contrato">Excluir</button></div></td></tr>`).join('')}</table></div>
   <p class="more" style="margin-top:10px">Contratos gerados aqui são minutas editáveis e não substituem revisão jurídica.</p>`:'');
 }
 const vOrcBase=vOrc;
