@@ -121,10 +121,27 @@ prod:{n:'Pintura por rendimento da lata',nota:'Pintura reorganizada em interna, 
  in:[obqN('area','Área a pintar',0,'m²'),obqN('extra','Área extra (teto etc., somada à área)',0,'m²'),obqN('marg','Margem',5,'%'),obqN('rendLata','Rendimento da lata',100,'m²/lata')],
  out:[{k:'un',l:'Latas necessárias',u:'un'}],
  calc:i=>({un:obqD(obqMg(i.area+i.extra,i.marg),i.rendLata)})},
-areaq:{n:'Área com margem (piso e revestimentos)',nota:'Planilha: quantidade = (área - vãos) x (1 + margem). Margens dela: piso 10%, revestimento de banheiro 10%, pedra de fachada 10%, cozinha 5%.',
- in:[obqN('area','Área',0,'m²'),obqN('vaos','Desconto de vãos',0,'m²'),obqN('marg','Margem',10,'%')],
- out:[{k:'qtd',l:'Quantidade com margem',u:'m²'}],
- calc:i=>({qtd:obqMg(Math.max(0,i.area-i.vaos),i.marg)})},
+areaq:{n:'Área com margem (piso e revestimentos)',nota:'Planilha: quantidade = (área - vãos) x (1 + margem). Margens dela: piso 10%, revestimento de banheiro 10%, pedra de fachada 10%, cozinha 5%. Acabamentos não tem cadastro de dados: a área é digitada aqui no memorial. AC3, espaçadores e cunhas calculam sobre a área líquida (área - vãos), sem a margem do piso, cada um com a margem própria. AC3 (regra do vendedor dela): porcelanato 90x90 rende 2,2 m² por saco de 20 kg, 120x120 rende 1,8 m² por saco; sacos = área / rendimento, com a margem da AC3. Formato diferente: informa o rendimento no campo, sem tabela inventada. Espaçadores (lógica da calculadora Cortag): por lado da peça, teto(lado em cm / 40); por peça soma os dois lados; total = teto(área / área da peça x espaçadores por peça). 90x90: 3 por lado, 6 por peça, 7,41 por m². 120x120: 3 por lado, 6 por peça, 4,17 por m². A Cortag não soma margem, o campo margem dos espaçadores nasce em 0 pra somar perda só se quiser. Cunha é reutilizável: uma por espaçador em uso ao mesmo tempo, então compra pelo que assenta por dia, não pela área total (kits comuns trazem 300 cunhas pra 1000 espaçadores). Cunhas = espaçadores por m² x área assentada por dia, arredondado pra cima. A área por dia nasce em 20 m², chute ajustável: troca pelo ritmo real da equipe. Pacotes só calculam se informar as peças por pacote.',
+ in:[obqN('area','Área',0,'m²'),obqN('vaos','Desconto de vãos',0,'m²'),obqN('marg','Margem',10,'%'),
+  obqH('Peça e argamassa AC3'),{k:'formato',l:'Formato da peça',t:'sel',s:1,o:['90x90','120x120','Outro'],d:'90x90'},
+  obqN('pecaL','Largura da peça',90,'cm'),obqN('pecaC','Comprimento da peça',90,'cm'),
+  obqN('rendAc3','Rendimento AC3',2.2,'m²/saco'),obqN('margAc3','Margem AC3',0,'%'),
+  obqH('Espaçadores e cunhas'),obqN('margEsp','Margem espaçadores (Cortag não soma)',0,'%'),
+  obqN('espPacote','Espaçadores por pacote (0 = não calcular)',0,'un/pacote'),
+  obqN('areaDia','Área assentada por dia (cunha reutilizável)',20,'m²/dia'),
+  obqN('cunhaPacote','Cunhas por pacote (0 = não calcular)',0,'un/pacote')],
+ out:[{k:'qtd',l:'Quantidade com margem',u:'m²'},{k:'ac3',l:'Argamassa AC3 (sacos 20 kg)',u:'un'},
+  {k:'espM2',l:'Espaçadores por m²',u:'un/m²',info:1,dep:'esp'},{k:'esp',l:'Espaçadores',u:'un'},
+  {k:'espPac',l:'Espaçadores (pacotes)',u:'pacotes',info:1,dep:'esp'},
+  {k:'cunhas',l:'Cunhas (reutilizáveis)',u:'un'},{k:'cunhaPac',l:'Cunhas (pacotes)',u:'pacotes',info:1,dep:'cunhas'}],
+ calc:i=>{const liq=Math.max(0,i.area-i.vaos),peca=(i.pecaL/100)*(i.pecaC/100),
+  porPeca=(i.pecaL>0?Math.ceil(i.pecaL/40-1e-9):0)+(i.pecaC>0?Math.ceil(i.pecaC/40-1e-9):0),
+  espM2=peca>0?porPeca/peca:0,
+  esp=liq>0&&peca>0?obqUp(obqMg(liq/peca*porPeca,i.margEsp)):0,
+  cunhas=liq>0&&espM2>0&&i.areaDia>0?obqUp(espM2*i.areaDia):0;
+  return {qtd:obqMg(liq,i.marg),ac3:obqMg(obqD(liq,i.rendAc3),i.margAc3),espM2,esp,
+   espPac:i.espPacote>0?obqUp(esp/i.espPacote):0,cunhas,
+   cunhaPac:i.cunhaPacote>0?obqUp(cunhas/i.cunhaPacote):0}}},
 /* ---- modelos simples pra cálculo personalizado (etapa/subetapa que ela
    cria, específico do projeto: não entram nas etapas padrão) ---- */
 conc3d:{n:'Concreto (3 dimensões)',nota:'Volume = quantidade x comprimento x largura x altura, com a margem informada aqui. Exemplo: 1 x 2,00 x 0,50 x 0,40 m = 0,40 m³. O comprimento pode vir do cadastro de dados, trecho a trecho.',
@@ -161,7 +178,7 @@ const OBQ_OUT_COM_MARGEM={viga:['barras','estribos','formas','imp'],estaca:['con
  radier:['brita','espelho'],argamassa:['cim','cal','afina','amedia','agrossa'],
  reboco:['cim','cal','afina','amedia','agrossa','massa'],reboco_laje:['cim','cal','afina','amedia','agrossa','massa'],graute:['cim','amedia','brita0','barras'],
  alv_est:['cim','amedia','amarr'],pedra:['pedras'],aco_muro:['barras'],imp_muro:['un'],imp_fiadas:['un'],
- concreto:['conc'],telhado:['telha'],prod:['un'],areaq:['qtd'],
+ concreto:['conc'],telhado:['telha'],prod:['un'],areaq:['qtd','ac3','esp','cunhas'],
  conc3d:['conc'],malha:['paineis'],barra_aco:['barras'],trelica:['un'],agregado:['qtd'],formas_calc:['tabuas']};
 function obqPerdaDuplicada(b,it){const k=it&&it.bk&&b&&b.bl&&b.bl[it.bk];
  return !!(k&&(OBQ_OUT_COM_MARGEM[k.tp]||[]).includes(it.out))}
@@ -197,12 +214,12 @@ const OBQ_TPL=[
  it:[['Pintura externa','un','','Memorial revestimentos','pi_ext','un'],['Pintura velvet','un','','Memorial revestimentos','pi_vel','un']]},
 {et:'acab',id:'a612',n:'Pintura de teto',bl:[{id:'pi_teto',tp:'prod',n:'Pintura branca',i:{rendLata:100}}],
  it:[['Pintura de teto','un','','Memorial revestimentos','pi_teto','un']]},
-{et:'acab',id:'a62',n:'Pisos e revestimentos',bl:[{id:'rv_piso',tp:'areaq',n:'Piso',i:{marg:10}},{id:'rv_coz',tp:'areaq',n:'Revestimento cozinha',i:{marg:5}},{id:'rv_ban',tp:'areaq',n:'Revestimento banheiro',i:{marg:10}},{id:'rv_fac',tp:'areaq',n:'Revestimento fachada',i:{marg:10}}],it:[['Piso','m²','','Memorial revestimentos','rv_piso','qtd'],['Revestimento cozinha','m²','','Memorial revestimentos','rv_coz','qtd'],['Revestimento banheiro','m²','','Memorial revestimentos','rv_ban','qtd'],['Revestimento fachada','m²','','Memorial revestimentos','rv_fac','qtd'],['Mão de obra pedra fachada','un','','Orçamento fornecedor'],['Rodapés','m','','Memorial revestimentos'],['Argamassa AC3 e espaçadores','un','','Orçamento fornecedor']]},
+{et:'acab',id:'a62',n:'Pisos e revestimentos',bl:[{id:'rv_piso',tp:'areaq',n:'Piso',i:{marg:10,areaDia:20}},{id:'rv_coz',tp:'areaq',n:'Revestimento cozinha',i:{marg:5,areaDia:0}},{id:'rv_ban',tp:'areaq',n:'Revestimento banheiro',i:{marg:10,areaDia:0}},{id:'rv_fac',tp:'areaq',n:'Revestimento fachada',i:{marg:10,areaDia:0}}],it:[['Piso','m²','','Memorial revestimentos','rv_piso','qtd'],['Revestimento cozinha','m²','','Memorial revestimentos','rv_coz','qtd'],['Revestimento banheiro','m²','','Memorial revestimentos','rv_ban','qtd'],['Revestimento fachada','m²','','Memorial revestimentos','rv_fac','qtd'],['Mão de obra pedra fachada','un','','Orçamento fornecedor'],['Rodapés','m','','Memorial revestimentos'],['Argamassa AC3 (sacos 20 kg)','un','','Memorial revestimentos','rv_piso','ac3'],['Espaçadores','un','','Memorial revestimentos','rv_piso','esp'],['Cunhas','un','','Memorial revestimentos','rv_piso','cunhas']]},
 {et:'acab',id:'a63',n:'Esquadrias',it:[['Portas internas 80x210','un','','Projeto/Fornecedor'],['Porta interna 70x210','un','','Projeto/Fornecedor'],['Porta de entrada com janela lateral','un','','Projeto/Fornecedor'],['Esquadria living','un','','Projeto/Fornecedor'],['Janelas de correr 150x120','un','','Projeto/Fornecedor'],['Janela maxim-ar 80x60','un','','Projeto/Fornecedor'],['Pingadeiras e soleiras','un','','Projeto/Fornecedor'],['Alçapão','un',1,'Projeto/Fornecedor']]},
 {et:'out',id:'o71',n:'Mão de obra e outros custos',it:[['Mão de obra pedreiro','un',1,'Orçamento fornecedor'],['Mão de obra eletricista','un',1,'Orçamento fornecedor'],['Mão de obra hidráulica','un',1,'Orçamento fornecedor'],['Mão de obra pintor','un',1,'Orçamento fornecedor'],['Vistoria mensal (engenheiro da Caixa)','un/mês','','Projeto/Fornecedor'],['Projetos complementares / honorários','un',1,'Projeto/Fornecedor']]}
 ];
 /* ---- estado e helpers ---- */
-let obqSel='',obqTab='res',obqEt='',obqGp='',obqBy='et',obqMod='list',obqCol={},obqFoC={},obqSg={},obqNtT=null,obqCatSel={},obqCatVal=0,obqMemSel={},obqMemSub={},obqOpen={};
+let obqSel='',obqTab='res',obqEt='',obqGp='',obqBy='et',obqMod='list',obqCol={},obqFoC={},obqSg={},obqNtT=null,obqCatSel={},obqCatPill='',obqMemSel={},obqMemSub={},obqOpen={};
 const obqF=n=>Number(n||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 /* valor de campo editável: sempre 2 casas (13.20), sem vazar 13,20000000000000 do cadastro.
    Só a exibição arredonda, o valor guardado e os totais não mudam. Coeficiente pequeno
@@ -374,6 +391,23 @@ function obqPad(){db.cfg=db.cfg||{};const p=db.cfg.obqPadrao;
     gTeto.bl.push({id:'pi_teto',tp:'prod',n:'Pintura branca',i:{rendLata:100}});
     gTeto.it.push({tid:'a612:0',desc:'Pintura de teto',und:'un',qtd:'',
      fonte:'Memorial revestimentos',bk:'pi_teto',out:'un',obs:'',cat:''})}}}
+ /* AC3, espacadores e cunhas calculados no memorial do piso tambem
+    no padrao salvo: o item unico antigo vira tres itens ligados.
+    Se ela ja tinha tirado o item do padrao, nada volta sozinho. */
+ if(!P.ac3calc26){P.ac3calc26=1;
+  const g=P.grupos.find(x=>x.id==='a62');
+  if(g){g.bl=g.bl||[];g.it=g.it||[];
+   g.bl.forEach(k=>{if(k.tp!=='areaq')return;k.i=k.i||{};
+    if(k.i.areaDia==null)k.i.areaDia=k.id==='rv_piso'?20:0});
+   const piso=g.bl.find(k=>k.id==='rv_piso')||g.bl.find(k=>k.tp==='areaq');
+   const velho=g.it.find(x=>x.tid==='a62:6'||/ac3/.test(obqSlug(x.desc)));
+   if(piso&&velho&&!velho.bk){
+    velho.desc='Argamassa AC3 (sacos 20 kg)';velho.und='un';
+    velho.fonte='Memorial revestimentos';velho.bk=piso.id;velho.out='ac3';
+    [['a62:7','Espaçadores','esp'],['a62:8','Cunhas','cunhas']].forEach(x=>{
+     if(!g.it.some(z=>z.bk===piso.id&&z.out===x[2]))
+      g.it.push({tid:x[0],desc:x[1],und:'un',qtd:'',fonte:'Memorial revestimentos',
+       bk:piso.id,out:x[2],obs:'',cat:''})})}}}
  return db.cfg.obqPadrao}
 const obqPadEtNome=eid=>{const e=obqPad().etapas.find(x=>x.id===eid);return e?e.nome:(OBQ_ET.find(x=>x[0]===eid)||[0,'Etapa'])[1]};
 function obqTplIt(g,x,gid,map){return {id:uid(),tid:x.tid||'',gp:gid,desc:x.desc,und:x.und||'un',qtd:x.qtd===''||x.qtd==null?'':x.qtd,fonte:x.fonte||'',bk:x.bk?(map[x.bk]||''):'',out:x.out||'',preco:'',forn:'',obs:x.obs||'',perda:0}}
@@ -405,7 +439,7 @@ function obqEnsure(b){if(!Array.isArray(b.it)){const m=obqMk();b.gp=m.gp;b.bl=m.
  b.gp.forEach(g=>{const key='gp:'+g.id,html=b.nt[key];if(html==null)return;delete b.nt[key];
   if(!String(html).replace(/<[^>]*>/g,'').trim())return;
   b.nt[g.et]=(b.nt[g.et]||'')+'<p><b>'+esc(g.nome)+'</b></p>'+html});
- obqMigraEstacas(b);obqMigraMuro(b);obqMigraNovos(b);obqMigraContrapiso(b);obqMigraAlvenaria(b);obqImportaParedes(b);obqMigraFloreira(b);obqMigraImpFiadas(b);obqMigraImpSoAlvenaria(b);obqMigraTrelica(b);obqMigraRebocoLaje(b);obqMigraRebocoTeto(b);obqMigraTranspGraute(b);obqPreservaDerivadoNovo(b);obqMigraEscoraVao(b);obqMigraEscoraEucalipto(b);obqMigraPintura(b);obqMigraAcabSemCadastro(b)}
+ obqMigraEstacas(b);obqMigraMuro(b);obqMigraNovos(b);obqMigraContrapiso(b);obqMigraAlvenaria(b);obqImportaParedes(b);obqMigraFloreira(b);obqMigraImpFiadas(b);obqMigraImpSoAlvenaria(b);obqMigraTrelica(b);obqMigraRebocoLaje(b);obqMigraRebocoTeto(b);obqMigraTranspGraute(b);obqPreservaDerivadoNovo(b);obqMigraEscoraVao(b);obqMigraEscoraEucalipto(b);obqMigraPintura(b);obqMigraAcabSemCadastro(b);obqMigraAc3(b)}
 /* muro de contenção: pedra grês e aço longitudinal são memoriais separados.
    Orçamento antigo tinha os dois juntos no memorial da pedra, com o nº de
    barras digitado: aqui nasce o memorial do aço com os mesmos dados (barras
@@ -605,6 +639,41 @@ function obqMigraNovos(b){if(!b.bl||!Array.isArray(b.it)||!Array.isArray(b.gp))r
  /* AC3 e espaçadores dos revestimentos */
  const gRev=b.gp.find(g=>g.tid==='a62');
  if(gRev&&!M.ac3){M.ac3=1;item(gRev.id,'a62:6','Argamassa AC3 e espaçadores','un','','Orçamento fornecedor')}}
+
+/* AC3, espacadores e cunhas calculados no memorial de piso/revestimento
+   (pedido em 26/12/2026): o item unico antigo "Argamassa AC3 e
+   espacadores" da subetapa Pisos e revestimentos religa no resultado
+   ac3 do memorial do piso, renomeado, com preco, fornecedor e
+   quantidade editada na mao intactos. Espacadores e cunhas nascem
+   como itens proprios ligados, sem preco, entao o total nao muda
+   ate ela cotar. Item separado que ja exista religa em vez de
+   duplicar. Uma vez so: excluir depois e respeitado. Cunha nasce
+   so no piso (area por dia 20 m2, chute ajustavel); cozinha,
+   banheiro e fachada nascem com area por dia 0, sem cunha na tela
+   ate ela informar o ritmo. */
+function obqMigraAc3(b){if(!b||!b.bl||!Array.isArray(b.it)||!Array.isArray(b.gp))return;
+ b.mig26c=b.mig26c||{};if(b.mig26c.ac3calc26)return;
+ const gRev=b.gp.find(g=>g.tid==='a62')
+  ||b.gp.find(g=>Object.values(b.bl).some(k=>k.gp===g.id&&k.tid==='rv_piso'));
+ if(!gRev)return;b.mig26c.ac3calc26=1;
+ const blks=Object.values(b.bl).filter(k=>k.gp===gRev.id&&k.tp==='areaq');
+ blks.forEach(k=>{k.i=k.i||{};
+  if(k.i.areaDia==null)k.i.areaDia=(k.tid==='rv_piso'||obqSlug(k.nome)==='piso')?20:0});
+ const piso=blks.find(k=>k.tid==='rv_piso')||blks.find(k=>obqSlug(k.nome)==='piso')||blks[0];
+ if(!piso)return;
+ const itens=b.it.filter(it=>it.gp===gRev.id);
+ const acha=re=>itens.find(it=>re.test(obqSlug(it.desc)));
+ const liga=(it,tid,desc,out)=>{if(!it){
+   it={id:uid(),tid,gp:gRev.id,desc,und:'un',qtd:'',fonte:'Memorial revestimentos',
+    bk:piso.id,out,preco:'',forn:'',obs:'',perda:0};b.it.push(it);return it}
+  if(!it.bk){it.bk=piso.id;it.out=out;it.fonte='Memorial revestimentos'}
+  return it};
+ const ac3=liga(acha(/ac3/),'a62:6','Argamassa AC3 (sacos 20 kg)','ac3');
+ if(ac3.bk===piso.id&&ac3.out==='ac3'&&/espacador/.test(obqSlug(ac3.desc)))
+  ac3.desc='Argamassa AC3 (sacos 20 kg)';
+ const espSolto=itens.find(it=>it!==ac3&&/espacador/.test(obqSlug(it.desc)));
+ liga(espSolto,'a62:7','Espaçadores','esp');
+ liga(acha(/cunha/),'a62:8','Cunhas','cunhas')}
 
 /* contrapiso na etapa de acabamentos (pedido em 26/12/2026): no orçamento
    existente, o memorial (com o cadastro de dados dentro dele) e os itens
@@ -1054,6 +1123,16 @@ function obqBIn(bid,k,v){const b=obqCur(),bl=b&&b.bl[bid],d=bl&&OBQ_BT[bl.tp];if
  if(bl.tp==='imp_muro'&&k==='prod'){bl.i.rend=0;bl.i.emb=0;
   b.it.filter(it=>it.bk===bid&&it.out==='un'&&/^Impermeabilizante (Sikatop 100|Selamix|Sikafil concreto)$/.test(it.desc))
    .forEach(it=>{it.desc='Impermeabilizante '+v})}
+ /* formato da peca do piso/revestimento: 90x90 e 120x120 preenchem
+    dimensoes e rendimento da AC3 do vendedor dela (2,2 e 1,8 m2/saco);
+    Outro mantem o que esta, rendimento livre editavel. Mexer na
+    dimensao na mao marca Outro, sem sobrescrever o rendimento. */
+ if(bl.tp==='areaq'&&k==='formato'){
+  if(v==='90x90'){bl.i.pecaL=90;bl.i.pecaC=90;bl.i.rendAc3=2.2}
+  else if(v==='120x120'){bl.i.pecaL=120;bl.i.pecaC=120;bl.i.rendAc3=1.8}}
+ if(bl.tp==='areaq'&&(k==='pecaL'||k==='pecaC')){
+  const L=Number(bl.i.pecaL)||0,C=Number(bl.i.pecaC)||0;
+  bl.i.formato=(L===90&&C===90)?'90x90':(L===120&&C===120)?'120x120':'Outro'}
  /* idem material do agregado: item acompanha o select */
  if(bl.tp==='agregado'&&k==='mat')
   b.it.filter(it=>it.bk===bid&&it.out==='qtd'&&['Areia fina','Areia média','Areia grossa','Brita 0','Brita 1'].includes(it.desc))
@@ -1112,7 +1191,7 @@ const OBQ_MODELOS=[
  {k:'telhado',grupo:'Modelos completos',n:'Telhado',tp:'telhado',itens:[['Telha cerâmica','un','telha'],['Cumeeira','un','cumeeira'],['Calha','m','calha'],['Ripas','m','ripas'],['Caibros','m','caibros']]},
  {k:'imp_fiadas',grupo:'Modelos completos',n:'Impermeabilização das primeiras fiadas',tp:'imp_fiadas',itens:[['Impermeabilizante Sikatop 100','un','un']]},
  {k:'pintura',grupo:'Modelos completos',n:'Pintura por rendimento da lata',tp:'prod',itens:[['Pintura','un','un']]},
- {k:'piso',grupo:'Modelos completos',n:'Piso / revestimento (área com margem)',tp:'areaq',itens:[['Piso','m²','qtd']]}];
+ {k:'piso',grupo:'Modelos completos',n:'Piso / revestimento (área, AC3, espaçadores e cunhas)',tp:'areaq',itens:[['Piso','m²','qtd'],['Argamassa AC3 (sacos 20 kg)','un','ac3'],['Espaçadores','un','esp'],['Cunhas','un','cunhas']]}];
 const obqModelosSalvos=()=>{db.cfg=db.cfg||{};if(!Array.isArray(db.cfg.obqModelos))db.cfg.obqModelos=[];
  /* modelo salvo do impermeabilizante das fiadas, se nasceu como pintura */
  db.cfg.obqModelos.forEach(m=>{if(obqEhImpFiadas(m.tp,m.nome)){m.tp='imp_fiadas';
@@ -1122,6 +1201,10 @@ const obqModelosSalvos=()=>{db.cfg=db.cfg||{};if(!Array.isArray(db.cfg.obqModelo
   /* área única saiu da tela também no modelo salvo; o modelo de
      reboco ganha o campo área de teto pelo tipo, sem mexer no resto */
   obqMigraAreaUnica(null,m);delete m.cad
+  /* modelo salvo de piso/revestimento ganha AC3, espacadores e cunhas */
+  if(m.tp==='areaq'){m.itens=m.itens||[];
+   [['Argamassa AC3 (sacos 20 kg)','un','ac3'],['Espaçadores','un','esp'],['Cunhas','un','cunhas']]
+   .forEach(x=>{if(!m.itens.some(z=>z[2]===x[2]))m.itens.push(x)})}
   if(m.tp==='alv_est'){(m.itens||[]).forEach(x=>{if((x[2]==='tH6'||x[2]==='tH8')&&x[1]==='m')x[1]='un';
    if(x[2]==='escoras'&&/tábua|tabua/i.test(x[0]||''))x[0]='Escoras de verga em eucalipto'});
   if(m.i&&m.i.esccomp==null){m.i.esccomp=(Number(m.i.tabc)>0&&Number(m.i.tabc)!==5.4)?Number(m.i.tabc):6;delete m.i.tabc}}});
@@ -1961,12 +2044,13 @@ function obqCatAuto(desc){const d=obqNorm(desc),has=(...ws)=>ws.some(w=>d.indexO
  if(has('mao de obra'))return 'Mão de obra';
  if(has('marcenaria'))return 'Marcenaria';
  if(has('barracao','container'))return 'Outros';
+ if(has('ac3','espacador','cunha'))return 'Revestimentos e piso';
  if(has('hidrossanit','hidraulic','esgoto','fossa','filtro','joelho','caixa sifonada','tubo de queda'))return 'Instalações hidráulicas';
  if(has('aco','trelica','malha','estribo','prego','barra'))return 'Aço';
  if(has('telha','cumeeira','calha','rufo'))return 'Cobertura';
  if(has('eletric','ligacao agua'))return 'Instalações elétricas';
  if(has('pintura','fundo preparador','verniz','tinta'))return 'Pintura';
- if(has('piso','revestimento','rodape','massa finaliza','soleira','pingadeira'))return 'Revestimentos e piso';
+ if(has('piso','revestimento','rodape','massa finaliza','soleira','pingadeira','ac3','espacador','cunha'))return 'Revestimentos e piso';
  if(has('porta','janela','esquadria','alcapao'))return 'Esquadrias';
  if(has('ripa','caibro','tesoura','guia','espelho','forma','escora','tabua','madeira'))return 'Madeira';
  if(has('concreto','cimento','areia','brita','cal','bloco','pedra','impermeabilizante','sika','lona','aterro','terra','drenagem','laje de vigotas','canaleta','argamassa'))return 'Materiais de construção';
@@ -2010,20 +2094,31 @@ const obqCatEtTxt=(b,s)=>obqEts(b).filter(et=>s.et[et.id]>0)
 function obqCatTab(b,C){obqEnsure(b);const A=obqCatAgg(b,C);
  if(!A.cats.length)return '<p class="empty">Preencha as quantidades na lista de itens para ver aqui o resumo por categoria e gerar o PDF de cotação.</p>';
  const sel=c=>obqCatSel[c]!==0;
- const head=`<p class="more" style="margin-bottom:12px">Resumo dos materiais por categoria, com a quantidade total e a quebra por etapa. A categoria de cada material se edita na Lista de itens (vale em todas as etapas; escolha na lista ou crie uma nova). Para cotar nas lojas, marque as categorias e gere o PDF: ele sai sem preços, com espaço para a loja preencher preço unitário e total. Na janela que abrir, salve em PDF ou compartilhe. Um PDF por categoria também dá, pelo botão de cada cartão.</p>
+ /* uma pilula por categoria, navegando entre elas em vez de tudo
+    empilhado (pedido em 26/12/2026). Marcar pra cotacao continua
+    no cartao da categoria aberta, com o visto na pilula, e o PDF
+    das marcadas e o PDF da categoria seguem como eram. */
+ if(!A.cats.some(g=>g.cat===obqCatPill))obqCatPill=A.cats[0].cat;
+ const g=A.cats.find(x=>x.cat===obqCatPill),escCat=esc(g.cat).replace(/'/g,"\\'");
+ const marcadas=A.cats.filter(x=>sel(x.cat)).length;
+ const head=`<p class="more" style="margin-bottom:12px">Resumo dos materiais por categoria, com a quantidade total e a quebra por etapa. A categoria de cada material se edita na Lista de itens (vale em todas as etapas; escolha na lista ou crie uma nova). Navega pelas pílulas, marca as categorias que vão pra cotação e gera o PDF: ele sai sempre sem valores, com espaço para a loja preencher preço unitário e total. Na janela que abrir, salve em PDF ou compartilhe. Um PDF só desta categoria também dá, pelo botão do cartão.</p>
  <div class="tools" style="margin-bottom:14px;align-items:center;flex-wrap:wrap">
-  <button class="btn" onclick="obqPdfCatSel()">Gerar PDF das categorias marcadas</button>
-  <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto"${obqCatVal?' checked':''} onchange="obqCatVal=this.checked?1:0;render()"> Mostrar valores no PDF (preço de referência do orçamento)</label>
+  <button class="btn" onclick="obqPdfCatSel()">Gerar PDF das categorias marcadas (${marcadas})</button>
+  <button class="btn ghost" onclick="obqCatMarcar(1)">Marcar todas</button>
+  <button class="btn ghost" onclick="obqCatMarcar(0)">Desmarcar todas</button>
  </div>
+ <div class="ckp-pills obq-mem-pills" style="margin-bottom:14px">${A.cats.map(x=>`<button class="${x.cat===obqCatPill?'on':''}" onclick="obqCatPill='${esc(x.cat).replace(/'/g,"\\'")}';render()" title="${x.list.length} ite${x.list.length===1?'m':'ns'}${sel(x.cat)?' · marcada pra cotação':''}">${esc(x.cat)}${sel(x.cat)?' ✓':''}</button>`).join('')}</div>
  ${A.semQtd?`<p class="more" style="margin-bottom:12px">${A.semQtd} ite${A.semQtd===1?'m':'ns'} sem quantidade fica${A.semQtd===1?'':'m'} fora do resumo e do PDF.</p>`:''}`;
- return head+A.cats.map(g=>`<div class="tcard" style="margin-bottom:14px">
+ return head+`<div class="tcard" style="margin-bottom:14px">
   <div class="tctop" style="justify-content:space-between;margin:0 0 8px;flex-wrap:wrap;gap:8px">
-   <h3 style="margin:0"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" style="width:auto"${sel(g.cat)?' checked':''} onchange="obqCatSel['${esc(g.cat).replace(/'/g,"\\'")}']=this.checked?1:0" aria-label="Incluir ${esc(g.cat)} no PDF"> ${esc(g.cat)}</label></h3>
-   <span style="display:flex;gap:10px;align-items:center"><b>${g.valor?brl(g.valor):''}</b><button class="btn ghost" onclick="obqPdfCat(['${esc(g.cat).replace(/'/g,"\\'")}'])">PDF desta categoria</button></span>
+   <h3 style="margin:0"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" style="width:auto"${sel(g.cat)?' checked':''} onchange="obqCatSel['${escCat}']=this.checked?1:0;render()" aria-label="Incluir ${esc(g.cat)} no PDF"> ${esc(g.cat)}</label></h3>
+   <span style="display:flex;gap:10px;align-items:center"><b>${g.valor?brl(g.valor):''}</b><button class="btn ghost" onclick="obqPdfCat(['${escCat}'])">PDF desta categoria</button></span>
   </div>
   <div class="tw"><table style="min-width:820px"><tr><th>Item</th><th>Und</th><th>Quantidade total</th><th>Quantidade por etapa</th><th>Fornecedor escolhido</th><th>Valor (proporcional)</th></tr>
   ${g.list.map(s=>`<tr><td><b>${esc(s.desc)}</b></td><td>${esc(s.und)}</td><td><b>${obqF(s.tot)}</b></td><td style="font-size:13px">${obqCatEtTxt(b,s)}</td><td>${Object.keys(s.forn).length?esc(Object.keys(s.forn).join(', ')):'—'}</td><td>${s.valor?brl(s.valor):'—'}</td></tr>`).join('')}
-  </table></div></div>`).join('')}
+  </table></div></div>`}
+function obqCatMarcar(v){const b=obqCur();if(!b)return;
+ obqCatAgg(b,obqCompute(b)).cats.forEach(g=>obqCatSel[g.cat]=v?1:0);render()}
 function obqPdfCatSel(){const b=obqCur();if(!b)return;const A=obqCatAgg(b,obqCompute(b));
  const cats=A.cats.map(g=>g.cat).filter(c=>obqCatSel[c]!==0);
  if(!cats.length){toast('Marque pelo menos uma categoria para gerar o PDF.');return}
@@ -2031,7 +2126,7 @@ function obqPdfCatSel(){const b=obqCur();if(!b)return;const A=obqCatAgg(b,obqCom
 function obqPdfCat(cats){const b=obqCur();if(!b||!cats||!cats.length)return;
  const A=obqCatAgg(b,obqCompute(b)),gs=A.cats.filter(g=>cats.includes(g.cat));
  if(!gs.length){toast('Nenhum item com quantidade nestas categorias.');return}
- const comValor=!!obqCatVal,hoje=fd(iso(new Date()));
+ const hoje=fd(iso(new Date()));
  const lab=(t,v)=>`<tr><th>${t}</th><td>${v}</td></tr>`;
  const proj=pn(b.pid);
  const d=document.createElement('div');d.className='lpr';
@@ -2039,9 +2134,8 @@ function obqPdfCat(cats){const b=obqCur();if(!b||!cats||!cats.length)return;
  <table class="pdi">${proj?lab('Projeto',esc(proj)):''}${lab('Data',hoje)}${lab('Escritório',esc((db.look||{}).idNome||'Nathália Limberger · Arquitetura e Interiores'))}</table>
  <div class="pdb">Materiais para cotação</div>
  <table><tr class="pdc"><th style="width:26%">Item</th><th>Und</th><th>Qtd. total</th><th style="width:26%">Quantidade por etapa</th><th style="width:15%">Preço unit. (R$)</th><th style="width:15%">Total (R$)</th></tr>
- ${gs.map(g=>`<tr class="pdg"><td colspan="6">${esc(g.cat)}</td></tr>${g.list.map(s=>`<tr class="pdr"><td><b>${esc(s.desc)}</b></td><td>${esc(s.und)}</td><td><b>${obqF(s.tot)}</b></td><td><div class="pds" style="color:#444">${obqCatEtTxt(b,s)}</div></td><td>${comValor&&s.valor?brl(s.valor/s.tot):''}</td><td>${comValor&&s.valor?brl(s.valor):''}</td></tr>`).join('')}`).join('')}
+ ${gs.map(g=>`<tr class="pdg"><td colspan="6">${esc(g.cat)}</td></tr>${g.list.map(s=>`<tr class="pdr"><td><b>${esc(s.desc)}</b></td><td>${esc(s.und)}</td><td><b>${obqF(s.tot)}</b></td><td><div class="pds" style="color:#444">${obqCatEtTxt(b,s)}</div></td><td></td><td></td></tr>`).join('')}`).join('')}
  </table>
- ${comValor?'<p class="pdn">Preços de referência do orçamento interno, sujeitos a confirmação da loja.</p>':''}
  <table class="pdi" style="margin-top:22px">${lab('Loja','')}${lab('Validade da proposta','______ dias')}${lab('Prazo de entrega','')}${lab('Condições de pagamento','')}${lab('Observações','')}</table>
  <p class="pdn">Favor informar preço unitário e total de cada item, prazo de entrega e condições de pagamento. Quantidades por etapa são para programação das entregas; o total é a quantidade a cotar.</p></div>`;
  document.body.appendChild(d);document.body.classList.add('pl');

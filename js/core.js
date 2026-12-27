@@ -49,9 +49,9 @@ if(OW())genFixas();if(view==='pess'&&!PRV())view='home';if(view==='frela'&&!PRV(
 if(typeof canView==='function'&&!canView(view))view='home'; /* etapa 6: permissões configuráveis */
 if(typeof navPerms==='function')navPerms();
 document.body.classList.toggle('collab',!OW());
-const on=({client:'clients',project:'projects',member:'team',fornpage:'forn'})[view]||view;
+const on=({client:'clients',project:'projects',member:'team',fornpage:'forn',frmedit:'cfg2'})[view]||view;
 document.querySelectorAll('nav button[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===on));
-$('#main').innerHTML=bn()+({obq:()=>(typeof obqView==='function'?obqView():'<h1>Orçamento de obra</h1><p class="empty">Não foi possível carregar o módulo. Confira se o arquivo obra.js foi enviado ao GitHub junto com o index.html.</p>'),pess:vPess,frela:vFrela,forn:vForn,fornpage:typeof vFornPage==='function'?vFornPage:vForn,conv:vConv,team:vTeam,member:typeof vMember==='function'?vMember:vTeam,pad:vPad,cfg2:vCfg2,home:vHome,agenda:vAgenda,clients:vClients,client:vClient,orc:vOrc,hours:vHours,portal:vPortal,projects:vProjects,project:vProject,cfg:vCfg,tasks:vTasks,fin:vFin})[view]();drawT();drawFav();drawUsr();drawBell();scrollChat();
+$('#main').innerHTML=bn()+({obq:()=>(typeof obqView==='function'?obqView():'<h1>Orçamento de obra</h1><p class="empty">Não foi possível carregar o módulo. Confira se o arquivo obra.js foi enviado ao GitHub junto com o index.html.</p>'),pess:vPess,frela:vFrela,forn:vForn,fornpage:typeof vFornPage==='function'?vFornPage:vForn,conv:vConv,team:vTeam,member:typeof vMember==='function'?vMember:vTeam,pad:vPad,cfg2:vCfg2,frmedit:()=>(typeof vFrmEdit==='function'?vFrmEdit():'<p class="empty">Não foi possível carregar o editor de modelos. Confira se o arquivo js/briefing.js foi enviado ao GitHub.</p>'),home:vHome,agenda:vAgenda,clients:vClients,client:vClient,orc:vOrc,hours:vHours,portal:vPortal,projects:vProjects,project:vProject,cfg:vCfg,tasks:vTasks,fin:vFin})[view]();drawT();drawFav();drawUsr();drawBell();scrollChat();
 }
 const opts=(l,c)=>l.map(o=>`<option${o===c?' selected':''}>${esc(o)}</option>`).join('');
 const ST=['Não iniciada','Em andamento','Em revisão','Finalizada'];

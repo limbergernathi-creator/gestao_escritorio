@@ -17,7 +17,7 @@ const PERM_AREAS=[
 ['obq','Orçamento de obra',0],['team','Equipe (nome e contato)',1],['forn','Fornecedores',0],
 ['proj:ac','Área do cliente (dentro do projeto)',0],
 ['cfg2','Configurações',0,'lock'],['pess','Meu espaço',0,'lock'],['frela','Freelas',0,'lock']];
-const PERM_ALIAS={client:'clients',project:'projects',tasks:'agenda',cfg:'cfg2',portal:'proj:ac',fornpage:'forn'};
+const PERM_ALIAS={client:'clients',project:'projects',tasks:'agenda',cfg:'cfg2',portal:'proj:ac',fornpage:'forn',frmedit:'cfg2'};
 const PERM_GROUPS=[
 ['Projetos',[
  ['projAtua','Ver projetos onde atua'],
@@ -392,14 +392,14 @@ function hexDeHsv(h,s,v){
 }
 function cpHtml(def){
   const [h,s,v]=hsvDe(def.v),puro=hexDeHsv(h,1,1);
-  return `<div class="cpp" id="cpp-${def.k}">
-    <div class="cpsv" id="cpsv-${def.k}" style="background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,${puro})"
+  return `<div class="corp" id="corp-${def.k}">
+    <div class="corsv" id="corsv-${def.k}" style="background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,${puro})"
       onpointerdown="cpDrag(event,'${def.k}')">
-      <i id="cpdot-${def.k}" style="left:${s*100}%;top:${(1-v)*100}%"></i></div>
-    <input class="cphue" id="cphue-${def.k}" type="range" min="0" max="360" value="${Math.round(h)}" aria-label="Matiz"
+      <i id="cordot-${def.k}" style="left:${s*100}%;top:${(1-v)*100}%"></i></div>
+    <input class="corhue" id="corhue-${def.k}" type="range" min="0" max="360" value="${Math.round(h)}" aria-label="Matiz"
       oninput="cpHue('${def.k}',this.value)" onchange="cpCommit('${def.k}')">
     <div class="tctop" style="margin:0"><span class="mu">HEX</span>
-      <input class="ci" id="cphex-${def.k}" style="width:110px;text-transform:uppercase" value="${def.v.toUpperCase()}" maxlength="7" aria-label="Código hex"
+      <input class="ci" id="corhex-${def.k}" style="width:110px;text-transform:uppercase" value="${def.v.toUpperCase()}" maxlength="7" aria-label="Código hex"
         onchange="cpHex('${def.k}',this.value)">
       ${window.EyeDropper?`<button class="btn ghost" onclick="cpPick('${def.k}')" title="Conta-gotas">Conta-gotas</button>`:''}
       <button class="btn ghost" onclick="corOpen='';render()">Fechar</button></div></div>`;
@@ -407,9 +407,9 @@ function cpHtml(def){
 const cpCur={};
 function cpPreview(k,hex){
   cpCur[k]=hex;
-  const hexEl=document.getElementById('cphex-'+k);if(hexEl)hexEl.value=hex.toUpperCase();
-  const sw=document.getElementById('cpsw-'+k);if(sw)sw.style.background=hex;
-  const tx=document.getElementById('cpv-'+k);if(tx)tx.textContent=hex.toUpperCase();
+  const hexEl=document.getElementById('corhex-'+k);if(hexEl)hexEl.value=hex.toUpperCase();
+  const sw=document.getElementById('corsw-'+k);if(sw)sw.style.background=hex;
+  const tx=document.getElementById('corv-'+k);if(tx)tx.textContent=hex.toUpperCase();
 }
 function cpDrag(ev,k){
   ev.preventDefault();
@@ -419,7 +419,7 @@ function cpDrag(ev,k){
     const r=box.getBoundingClientRect();
     const s=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));
     const v=1-Math.min(1,Math.max(0,(e.clientY-r.top)/r.height));
-    const dot=document.getElementById('cpdot-'+k);
+    const dot=document.getElementById('cordot-'+k);
     if(dot){dot.style.left=s*100+'%';dot.style.top=(1-v)*100+'%'}
     cpPreview(k,hexDeHsv(h,s,v));
   };
@@ -431,7 +431,7 @@ function cpDrag(ev,k){
 function cpHue(k,h){
   const def=coresDef().find(x=>x.k===k);
   const [,s,v]=hsvDe(cpCur[k]||def.v);
-  const box=document.getElementById('cpsv-'+k);
+  const box=document.getElementById('corsv-'+k);
   if(box)box.style.background=`linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,${hexDeHsv(Number(h),1,1)})`;
   cpPreview(k,hexDeHsv(Number(h),s,v));
 }
@@ -450,11 +450,11 @@ async function cpPick(k){
 }
 function coresHtml(){
   const defs=coresDef();
-  const card=d=>`<div class="cpc${corOpen===d.k?' open':''}">
-    <button class="cph" onclick="corOpen=corOpen==='${d.k}'?'':'${d.k}';render()" aria-label="Escolher cor: ${d.n}">
-      <i id="cpsw-${d.k}" style="background:${d.v}"></i>
+  const card=d=>`<div class="corc${corOpen===d.k?' open':''}">
+    <button class="corh" onclick="corOpen=corOpen==='${d.k}'?'':'${d.k}';render()" aria-label="Escolher cor: ${d.n}">
+      <i id="corsw-${d.k}" style="background:${d.v}"></i>
       <span><b>${d.n}</b><small>${d.d}</small></span>
-      <em id="cpv-${d.k}">${d.v.toUpperCase()}</em></button>
+      <em id="corv-${d.k}">${d.v.toUpperCase()}</em></button>
     ${corOpen===d.k?cpHtml(d):''}</div>`;
   const pg=lay('pg'),fr=lay('fr');
   const modo=(k,L,l)=>`<div class="tctop" style="margin:0 0 6px"><span style="width:150px">${l}</span>
@@ -462,8 +462,8 @@ function coresHtml(){
     <button class="btn ghost${L.m==='blot'?' on':''}" onclick="laySet('${k}','m','blot')">Degradê manchado</button>
     <button class="btn ghost" onclick="laySug('${k}')">Sugerir complementares</button></div>`;
   return `<p class="more" style="margin-bottom:12px">Todas as cores do sistema num lugar só. Clique num card para abrir o seletor. A mudança salva e aplica na hora. No modo escuro as cores são ajustadas automaticamente.</p>
-  <div class="cpg">${defs.map(card).join('')}</div>
-  <div class="cpbar" aria-hidden="true">${defs.map(d=>`<i style="background:${d.v}"></i>`).join('')}</div>
+  <div class="corg">${defs.map(card).join('')}</div>
+  <div class="corbar" aria-hidden="true">${defs.map(d=>`<i style="background:${d.v}"></i>`).join('')}</div>
   <div class="tctop"><button class="btn ghost" onclick="coresReset()">Voltar ao padrão</button></div>
   <h4 class="qh" style="margin-top:18px">Degradê ou cor sólida</h4>
   ${modo('fr',fr,'Menu lateral')}${modo('pg',pg,'Fundo da página')}
