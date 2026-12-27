@@ -89,7 +89,7 @@ function dHtml(p,ed){
   const docs=(db.docs||[]).filter(d=>d.pid===p.id);
   const etapas=arqEtapas(p);
   const toolbar=ed?`<div class="tcard" style="margin-bottom:14px">
-    <h3 style="margin:0 0 8px">Novo link do Drive</h3>
+    <h3 style="margin:0 0 8px">Adicionar arquivo</h3>
     <div class="tctop" style="margin:0;align-items:center">
       <select class="ci" id="arq-etapa-${p.id}" aria-label="Etapa do arquivo">${etapas.map(t=>`<option>${esc(t)}</option>`).join('')}</select>
       <input class="ci" id="arq-titulo-${p.id}" placeholder="Título (ex.: Caderno executivo)" style="flex:1;min-width:180px" aria-label="Título do arquivo">
@@ -97,7 +97,6 @@ function dHtml(p,ed){
       <input class="ci" id="arq-link-${p.id}" placeholder="Cole o link do Drive" style="flex:2;min-width:220px" aria-label="Link do Drive">
       <button class="btn" onclick="arqSalvarLink('${p.id}')">Guardar link</button>
     </div>
-    <p class="more" style="margin:8px 0 0">Só link, sem upload: o arquivo fica no Drive. Mesmo título na mesma etapa com revisão nova (R01, R02…) entra como revisão do mesmo arquivo, e a anterior continua guardada.</p>
   </div>`:'';
   if(!docs.length)return toolbar+(ed?'':'');
   const grupos=etapas.filter(e=>docs.some(d=>arqEtapaDe(d)===e));

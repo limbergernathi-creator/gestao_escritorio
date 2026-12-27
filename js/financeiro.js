@@ -36,43 +36,69 @@ if(np)addTpl(p.id);o.aprov=true;save();toast('Orçamento aprovado: '+(nc?'client
 
 let fcat='*';
 S.forn={t:'fornecedor',f:[['nome','Nome','text'],['cat','Categoria','sel',CATF],['contato','Pessoa de contato','text'],['tel','WhatsApp','text'],['email','E-mail','email'],['site','Site / Instagram','text'],['cidade','Cidade','text'],['obs','Observações','area']]};
-const fname=id=>{const f=db.forn.find(x=>x.id===id);return f?f.nome:(id||'')};
+const fname=id=>{if(id&&String(id).indexOf('av:')===0){for(const p of db.projects){const av=(p.cpAvulsos||[]).find(x=>x.id===String(id).slice(3));if(av)return av.nome}return 'Fornecedor removido'}const f=db.forn.find(x=>x.id===id);return f?f.nome:(id||'')};
 const CPS=['Em aberto','Aprovado','Pago'];
 const cpTot=x=>{const q=x.esc>=0&&x.q[x.esc];return q?Number(q.v||0)*Number(x.qtd||0):0};
 const cpSum=(l,st)=>l.filter(x=>!st||x.status===st).reduce((a,x)=>a+cpTot(x),0);
 const cpNew=(pid,cat,o)=>Object.assign({id:uid(),pid,cat:cat||'Mobiliário',amb:'',link:'',item:'',spec:'',und:'un',qtd:1,obs:'',prio:'Média',status:'Em aberto',q:[{f:'',v:''},{f:'',v:''},{f:'',v:''}],esc:-1},o||{});
 function cpAdd(pid,cat){const x=cpNew(pid,cat);db.compras.push(x);cpf=x.cat;save();render();cpOpen(x.id)}
-function cpSet(id,f,v){const x=db.compras.find(y=>y.id===id);if(!x)return;x[f]=f==='qtd'?(Number(v)||0):v;if(f==='status'&&v!=='Em aberto'&&x.esc<0)toast('Marque o orçamento escolhido para o valor entrar na soma.');if(f==='status'&&v==='Pago'&&Array.isArray(x.parc))x.parc.forEach(p=>p.pago=true);if(f==='status'&&v!=='Pago'&&Array.isArray(x.parc)&&x.parc.length&&x.parc.every(p=>p.pago))x.parc[x.parc.length-1].pago=false;save();render()}
-/* Fluxo unico (27/12/2026): item fechado na lista e a fonte das parcelas.
-   Ela informa entrada e quantas vezes; o sistema monta mes a mes em
-   x.parc. Pagamentos a fornecedores so le isso (administracao.js). */
-const cpFechado=x=>x&&x.esc>=0&&x.q&&x.q[x.esc]&&(Number(x.q[x.esc].v)>0||x.q[x.esc].f)&&(x.status==='Aprovado'||x.status==='Pago');
-function cpGerarParc(x){
-  const tot=Math.round(cpTot(x)*100),pl=x.parcPlan||{};
-  const ent=Math.min(tot,Math.max(0,Math.round((Number(pl.entrada)||0)*100)));
-  const n=Math.max(0,Math.floor(Number(pl.n)||0)),d1=pl.d1||'';
-  const antigas=Array.isArray(x.parc)?x.parc:[];
-  const out=[];let i=0;
-  const mk=(cents,d,rot)=>{out.push({id:(antigas[i]&&antigas[i].id)||uid(),v:cents/100,d:d||'',pago:!!(antigas[i]&&antigas[i].pago),rot});i++};
-  if(ent>0)mk(ent,d1,'Entrada');
-  const rest=tot-ent;
-  if(rest>0){
-    if(n>0){const bs=Math.floor(rest/n);for(let k=0;k<n;k++)mk(k===n-1?rest-bs*(n-1):bs,d1?addM(d1,(ent>0?1:0)+k):'',(k+1)+'/'+n)}
-    else mk(rest,d1,'À vista');
-  }
-  x.parc=out;
-  if(out.length&&out.every(p=>p.pago))x.status='Pago';
-  else if(x.status==='Pago'&&out.length)x.status='Aprovado';
-  return out;
-}
-function cpParcPago(id,parcId,on){
-  const x=db.compras.find(y=>y.id===id);if(!x||!Array.isArray(x.parc))return;
-  const p=x.parc.find(z=>z.id===parcId);if(!p)return;
-  p.pago=!!on;
-  if(x.parc.length&&x.parc.every(z=>z.pago))x.status='Pago';
-  else if(x.status==='Pago')x.status='Aprovado';
-  save();render();
-}
+function cpSet(id,f,v){const x=db.compras.find(y=>y.id===id);if(!x)return;x[f]=f==='qtd'?(Number(v)||0):v;
+if(f==='status'&&v!=='Em aberto'&&x.esc<0)toast('Escolha o fornecedor na linha para o valor entrar em Pagamentos.');
+/* status Pago no item reflete no pedido do fornecedor (e vice-versa) */
+if(f==='status'&&typeof fpPedidoPagoItem==='function')fpPedidoPagoItem(x,v);
+save();render()}
+/* Editar direto na linha da lista (27/12/2026): nome, especificacao,
+   unidade, quantidade, observacao e prioridade sem abrir o item.
+   O dialogo (botao discreto na linha) fica so pra comparar os 3
+   orcamentos, foto, link e salvar na base. */
+function cpInline(id,f,v){const x=db.compras.find(y=>y.id===id);if(!x)return;x[f]=f==='qtd'?(Number(v)||0):v;save();render()}
+const cpQesc=x=>(x.esc>=0&&x.q&&x.q[x.esc])||null;
+/* Fornecedor escolhido direto na linha: reaproveita o orcamento dele se
+   ja existir, senao ocupa um espaco livre (sem apagar os outros). */
+function cpFornSel(id,fid){const x=db.compras.find(y=>y.id===id);if(!x)return;
+if(fid==='__av__'){const nome=(prompt('Nome da loja/fornecedor (vale só neste projeto, não entra no cadastro geral):')||'').trim();
+if(!nome){render();return}
+const p=db.projects.find(z=>z.id===x.pid);if(!p){render();return}
+p.cpAvulsos=p.cpAvulsos||[];let av=p.cpAvulsos.find(z=>z.nome.trim().toLowerCase()===nome.toLowerCase());
+if(!av){av={id:uid(),nome};p.cpAvulsos.push(av)}
+fid='av:'+av.id}x.q=Array.isArray(x.q)&&x.q.length?x.q:[{f:'',v:''},{f:'',v:''},{f:'',v:''}];
+if(!fid){x.esc=-1;save();render();return}
+let i=x.q.findIndex(q=>q.f===fid);
+if(i<0){const vAnt=cpQesc(x)?cpQesc(x).v:'';i=x.q.findIndex(q=>!q.f&&!(Number(q.v)>0));if(i<0)i=x.esc>=0?x.esc:0;x.q[i]={f:fid,v:(x.q[i]&&x.q[i].v)||vAnt||''}}
+x.esc=i;save();render()}
+/* Valor unitario direto na linha: grava no orcamento escolhido; sem
+   escolha, cria a escolha vazia de fornecedor pra valor nao se perder. */
+function cpValor(id,v){const x=db.compras.find(y=>y.id===id);if(!x)return;x.q=Array.isArray(x.q)&&x.q.length?x.q:[{f:'',v:''},{f:'',v:''},{f:'',v:''}];
+if(x.esc<0||!x.q[x.esc])x.esc=Math.max(0,x.q.findIndex(q=>!q.f&&!(Number(q.v)>0)));
+x.q[x.esc].v=v===''?'':(Number(v)||0);save();render()}
+/* Arrastar item pra reordenar e trocar de ambiente (27/12/2026):
+   soltar numa linha entra antes dela e assume o ambiente dela;
+   soltar no cabecalho do ambiente (ou na linha nova dele) vai pro
+   fim daquele ambiente, trocando o ambiente automatico. */
+function cpMove(id,dstId){if(id===dstId)return;const a=db.compras.find(x=>x.id===id),b=db.compras.find(x=>x.id===dstId);if(!a||!b||a.pid!==b.pid)return;
+a.amb=b.amb||'';db.compras.splice(db.compras.indexOf(a),1);db.compras.splice(db.compras.indexOf(b),0,a);save();render()}
+function cpMoveAmb(id,amb){const a=db.compras.find(x=>x.id===id);if(!a)return;a.amb=amb||'';
+db.compras.splice(db.compras.indexOf(a),1);
+let pos=db.compras.length;
+for(let k=db.compras.length-1;k>=0;k--){const y=db.compras[k];if(y.pid===a.pid&&(y.cat||'Outros')===(a.cat||'Outros')&&(y.amb||'')===(amb||'')){pos=k+1;break}}
+db.compras.splice(pos,0,a);save();render()}
+function cpDrop(ev,dstId){ev.preventDefault();const r=ev.dataTransfer.getData('text')||'';if(r.indexOf('cp:')!==0)return;cpMove(r.slice(3),dstId)}
+function cpDropAmb(ev,amb){ev.preventDefault();const r=ev.dataTransfer.getData('text')||'';if(r.indexOf('cp:')!==0)return;cpMoveAmb(r.slice(3),amb)}
+/* Nova linha tipo Excel no fim de cada ambiente: preenche e da Enter
+   (ou sai do nome). Digitando um item da base, a sugestao completa
+   especificacao, unidade, foto e prioridade sozinha. */
+function cpNewLine(pid,cat,amb,el,si){const tr=el.closest('tr');if(!tr)return;const g=f=>{const e=tr.querySelector('[data-f="'+f+'"]');return e?e.value.trim():''};
+const nome=g('item');if(!nome)return;
+const base=db.base.find(b=>(b.item||'').trim().toLowerCase()===nome.toLowerCase());
+const x=cpNew(pid,cat,{amb:amb||'',item:nome,spec:g('spec')||(base?base.spec:''),und:g('und')||(base?base.und:'un'),
+qtd:Number(g('qtd'))||1,obs:g('obs')||(base?base.obs:''),img:base?(base.img||''):'',prio:base?(base.prio||'Média'):'Média'});
+db.compras.push(x);cpf=cat;save();render();
+setTimeout(()=>{const e=document.getElementById('cpnl-'+si);if(e)e.focus()},0)}
+/* Fornecedor selecionado no item soma em Pagamentos (27/12/2026):
+   o pedido e por fornecedor, entrada e parcelas sao do pedido
+   inteiro, configuradas na aba de pagamentos (administracao.js).
+   Nao ha mais fechamento/parcelas dentro do item. */
+const cpFechado=x=>!!(x&&cpQesc(x)&&(Number(cpQesc(x).v)>0));
 function cpQ(id,i,f,v){const x=db.compras.find(y=>y.id===id);if(x){x.q[i][f]=v;save();render()}}
 function cpEsc(id,i){const x=db.compras.find(y=>y.id===id);if(x){x.esc=x.esc===i?-1:i;save();render()}}
 function cpDel(id,btn){if(!sure(btn,'cp'+id))return;db.compras=db.compras.filter(x=>x.id!==id);save();render()}
@@ -80,11 +106,10 @@ function cpBase(id){const x=db.compras.find(y=>y.id===id);if(!x)return;if(!x.ite
 function cpFromBase(pid,bid){const b=db.base.find(x=>x.id===bid);if(b){const x=cpNew(pid,b.cat,{item:b.item,spec:b.spec,und:b.und,obs:b.obs,img:b.img||'',prio:b.prio||'Média'});db.compras.push(x);cpf=x.cat;save();render();cpOpen(x.id)}}
 function cpOpen(id){const x=db.compras.find(y=>y.id===id);if(!x)return;const ow=OW(),p=db.projects.find(z=>z.id===x.pid)||{},fo=db.forn.slice().sort((a,b)=>a.nome.localeCompare(b.nome));
 $('#frm').innerHTML=`<h2>Item da lista</h2><label>Item</label><input name="item" value="${esc(x.item)}" placeholder="Ex.: Sofá 3 lugares"><div class="ofg"><div><label>Categoria</label><select name="cat">${opts(CATF,x.cat)}</select></div><div><label>Ambiente</label><input name="amb" list="cpal" value="${esc(x.amb)}"><datalist id="cpal">${(p.amb||[]).map(a=>`<option value="${esc(a)}">`).join('')}</datalist></div><div><label>Unidade</label><select name="und">${opts(['un','m','m²','vb'],x.und)}</select></div><div><label>Quantidade</label><input name="qtd" type="number" min="0" step="0.01" value="${x.qtd}"></div><div><label>Prioridade</label><select name="prio">${opts(['Baixa','Média','Alta'],x.prio)}</select></div></div><label>Especificação (uma informação por linha)</label><textarea name="spec" placeholder="Nome | Cor/Acabamento&#10;Dimensões&#10;Código | Marca">${esc(x.spec)}</textarea><label>Observação</label><input name="obs" value="${esc(x.obs)}"><label>Link para compra na internet</label><input name="link" value="${esc(x.link||'')}" placeholder="https://…"><label>Foto do item</label><div class="tctop" style="margin:0" tabindex="0" title="Clica aqui e aperta Ctrl+V pra colar a foto copiada" onpaste="cpPaste(event,'${x.id}')"><span id="cpimgw">${cpImgHtml(x)}</span><label class="btn ghost" style="cursor:pointer">📷 Adicionar ou trocar foto<input type="file" accept="image/*" style="display:none" onchange="cpPhoto('${x.id}',this)"></label><button type="button" class="btn ghost" onclick="cpPasteBtn('${x.id}')">📋 Colar foto</button></div><small class="mu">Ou copia a imagem e aperta Ctrl+V com este item aberto.</small>
-${ow?`<h3 class="sec" style="margin:20px 0 8px">Comparação de orçamentos</h3>${[0,1,2].map(i=>`<div class="qb${x.esc===i?' ch':''}" style="margin-bottom:8px"><div class="tctop" style="margin:0;flex-wrap:nowrap"><select name="f${i}" style="flex:1;min-width:0"><option value="">Fornecedor ${i+1}…</option>${fo.map(f=>`<option value="${f.id}"${f.id===x.q[i].f?' selected':''}>${esc(f.nome)}</option>`).join('')}</select><input name="v${i}" type="number" min="0" step="0.01" placeholder="Valor unit." style="width:120px" value="${esc(x.q[i].v)}"><label style="margin:0;display:flex;gap:4px;align-items:center;color:var(--ink);white-space:nowrap"><input type="radio" name="esc" value="${i}"${x.esc===i?' checked':''} style="width:auto"> escolhido</label></div></div>`).join('')}<label style="display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="radio" name="esc" value="-1"${x.esc<0?' checked':''} style="width:auto"> Nenhum escolhido ainda</label>${fo.length?'':'<p class="more">Cadastre fornecedores na aba Fornecedores para escolher aqui.</p>'}<label>Status</label><select name="status">${opts(CPS,x.status)}</select>`:''}
-${ow?`<h3 class="sec" style="margin:20px 0 8px">Fechamento e parcelas</h3><p class="more" style="margin:0 0 8px">Item <b>Aprovado</b> com fornecedor escolhido entra sozinho em Pagamentos a fornecedores, mês a mês. Informe a entrada e quantas vezes o restante foi parcelado; sem parcelar, entra à vista.</p><div class="ofg"><div><label>Entrada (R$)</label><input name="pentrada" type="number" min="0" step="0.01" value="${esc((x.parcPlan||{}).entrada||'')}"></div><div><label>Parcelas do restante (vezes)</label><input name="pn" type="number" min="0" step="1" value="${esc((x.parcPlan||{}).n||'')}"></div><div><label>Vencimento da entrada / 1ª parcela</label><input name="pd1" type="date" value="${esc((x.parcPlan||{}).d1||'')}"></div></div><label style="display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" name="pvis" style="width:auto"${(x.parcPlan||{}).vis!==false?' checked':''}> Mostrar parcelas no portal do cliente</label>${Array.isArray(x.parc)&&x.parc.length?`<p class="more" style="margin:8px 0 0">${x.parc.map(p=>esc(p.rot||'Parcela')+' '+brl(p.v)+(p.d?' · '+fd(p.d):'')+(p.pago?' · paga':'')).join(' &nbsp;·&nbsp; ')}</p>`:''}`:''}
+${ow?`<h3 class="sec" style="margin:20px 0 8px">Comparação de orçamentos</h3>${[0,1,2].map(i=>`<div class="qb${x.esc===i?' ch':''}" style="margin-bottom:8px"><div class="tctop" style="margin:0;flex-wrap:nowrap"><select name="f${i}" style="flex:1;min-width:0"><option value="">Fornecedor ${i+1}…</option>${fo.map(f=>`<option value="${f.id}"${f.id===x.q[i].f?' selected':''}>${esc(f.nome)}</option>`).join('')}${(p.cpAvulsos||[]).map(av=>`<option value="av:${av.id}"${'av:'+av.id===x.q[i].f?' selected':''}>${esc(av.nome)}</option>`).join('')}</select><input name="v${i}" type="number" min="0" step="0.01" placeholder="Valor unit." style="width:120px" value="${esc(x.q[i].v)}"><label style="margin:0;display:flex;gap:4px;align-items:center;color:var(--ink);white-space:nowrap"><input type="radio" name="esc" value="${i}"${x.esc===i?' checked':''} style="width:auto"> escolhido</label></div></div>`).join('')}<label style="display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="radio" name="esc" value="-1"${x.esc<0?' checked':''} style="width:auto"> Nenhum escolhido ainda</label>${fo.length?'':'<p class="more">Cadastre fornecedores na aba Fornecedores para escolher aqui.</p>'}<label>Status</label><select name="status">${opts(CPS,x.status)}</select>`:''}
 <div class="acts"><span><button type="button" class="btn ghost" onclick="cpDelD('${x.id}',this)">Excluir</button> <button type="button" class="btn ghost" onclick="cpBase('${x.id}')">★ Base</button></span><div><button type="button" class="btn ghost" onclick="$('#dlg').close()">Cancelar</button><button class="btn">Salvar</button></div></div>`;
 $('#frm').onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData($('#frm')));Object.assign(x,{item:d.item||'',cat:d.cat,amb:d.amb||'',und:d.und,qtd:Number(d.qtd)||0,prio:d.prio,spec:d.spec||'',obs:d.obs||'',link:(d.link||'').trim()});
-if(ow){x.q=[0,1,2].map(i=>({f:d['f'+i]||'',v:d['v'+i]||''}));x.esc=Number(d.esc);x.status=d.status||x.status;if(x.esc>=0&&!x.q[x.esc].f&&!(Number(x.q[x.esc].v)>0))x.esc=-1;x.parcPlan={entrada:Number(d.pentrada)||0,n:Math.max(0,Math.floor(Number(d.pn)||0)),d1:d.pd1||'',vis:'pvis' in d};if(cpFechado(x))cpGerarParc(x);else if(x.status==='Em aberto')x.parc=[]}cpf=x.cat;save();$('#dlg').close();render()};
+if(ow){x.q=[0,1,2].map(i=>({f:d['f'+i]||'',v:d['v'+i]||''}));x.esc=Number(d.esc);x.status=d.status||x.status;if(x.esc>=0&&!x.q[x.esc].f&&!(Number(x.q[x.esc].v)>0))x.esc=-1;}cpf=x.cat;save();$('#dlg').close();render()};
 $('#frm').onpaste=e=>cpPaste(e,x.id);$('#dlg').className='drw w';$('#dlg').showModal()}
 function cpDelD(id,btn){if(!sure(btn,'cpd'+id))return;db.compras=db.compras.filter(x=>x.id!==id);save();$('#dlg').close();render()}
 /* análise etapa 3: separar por prioridade é opcional e fica salvo no
@@ -94,28 +119,54 @@ const CP_PRIO=['Alta','Média','Baixa'];
 const cpPrioDe=x=>CP_PRIO.includes(x.prio)?x.prio:'Média';
 function cpPrioToggle(pid,on){const p=db.projects.find(x=>x.id===pid);if(p){p.comprasPrio=!!on;save();render()}}
 function comprasHtml(p){const ow=OW(),l=db.compras.filter(x=>x.pid===p.id),sepPrio=!!p.comprasPrio,
-/* Categorias em pilulas igual Categorias e cotacao do orcamento de obra
-   (27/12/2026): uma pilula por categoria com contagem, so a aberta
-   aparece. Antes era filtro com Todas, tudo empilhado, e a pilula
-   sumia quando o projeto tinha uma categoria so. Categoria fora da
-   lista padrao entra no fim, pra nenhum item ficar escondido. */
-/* 27/12/2026: pilulas SEMPRE visiveis na lista do projeto, mesmo com a
-   lista vazia (era isso que ela nao via na captura: sem item, sem pilula).
-   Todas as categorias padrao com contagem, mais as fora da lista no fim. */
 usedC=[...CATF,...[...new Set(l.map(x=>x.cat||'Outros'))].filter(c=>!CATF.includes(c))];
 if(!usedC.includes(cpf))cpf=(usedC.find(c=>l.some(x=>(x.cat||'Outros')===c))||usedC[0]);
-const cs=usedC.filter(c=>c===cpf),cntC=c=>l.filter(x=>(x.cat||'Outros')===c).length,
-filtSel=`<div class="catpills" role="group" aria-label="Categorias da lista de compras">${usedC.map(c=>`<button class="${cpf===c?'on':''}" onclick="cpf='${esc(c).replace(/'/g,"\\'")}';render()" title="${cntC(c)} ite${cntC(c)===1?'m':'ns'}">${esc(c)} (${cntC(c)})</button>`).join('')}</div>`,
-sem=l.filter(x=>x.esc<0).length,N=(ow?10:6)-(sepPrio?0:1);
-const head=`${filtSel}<div class="tools" style="margin-bottom:14px">${sbar('cp','Buscar item da lista…')}<select class="ci" aria-label="Novo item" onchange="if(this.value)cpAdd('${p.id}',this.value)"><option value="">+ Novo item em…</option>${CATF.map(c=>`<option>${c}</option>`).join('')}</select><select class="ci" aria-label="Da base" onchange="if(this.value)cpFromBase('${p.id}',this.value)"><option value="">+ Da base de itens…</option>${db.base.map(b=>`<option value="${b.id}">${esc(b.cat)} · ${esc(b.item)}</option>`).join('')}</select><button class="btn ghost" onclick="pdfLoja('${p.id}','*')">PDF para lojas (tudo)</button><label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--ink)" title="Marcado: itens agrupados por prioridade, pra obra em etapas. Desmarcado: a coluna prioridade some."><input type="checkbox" style="width:auto"${sepPrio?' checked':''} onchange="cpPrioToggle('${p.id}',this.checked)"> Separar por prioridade</label></div>`;
-const sum=ow&&l.length?`<div class="kp">${[['Em aberto',cpSum(l,'Em aberto')],['Aprovado',cpSum(l,'Aprovado')],['Pago',cpSum(l,'Pago')],['Total da obra',cpSum(l)]].map(([t,v])=>`<div><small>${t}</small><b class="sm">${brl(v)}</b></div>`).join('')}</div>${sem?`<p class="more">${sem} ite${sem===1?'m':'ns'} sem orçamento escolhido (não entra na soma).</p>`:''}`:'';
-const linhaItem=x=>{const q=x.esc>=0&&x.q[x.esc],un=q?Number(q.v||0):0,nq=x.q.filter(z=>z.f||Number(z.v)>0).length;
-return `<tr class="cpr" onclick="cpOpen('${x.id}')" onpaste="cpPaste(event,'${x.id}')"><td class="cpi" tabindex="0" title="Clica aqui e aperta Ctrl+V pra colar a foto copiada" onclick="event.stopPropagation()">${x.img?`<img class="cpth" src="${esc(x.img)}" alt="">`:''}</td><td><b>${esc(x.item)||'<span class="mu">Sem nome</span>'}</b>${x.spec?`<div class="cps">${esc(x.spec)}</div>`:''}${x.amb?`<small class="mu">${esc(x.amb)}</small>`:''}${x.link?`<a class="cplk" href="${esc(safeUrl(x.link))}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">🔗 link de compra</a>`:''}</td><td>${esc(x.und)}</td><td>${x.qtd}</td><td class="cpo">${esc(x.obs)}</td>${sepPrio?`<td class="pb-${cpPrioDe(x)}"><b>${cpPrioDe(x)}</b></td>`:''}${ow?`<td>${q&&q.f?esc(fname(q.f)):'—'}<small class="mu">${nq} orçamento${nq===1?'':'s'}</small></td><td class="sb-${x.status.replace(/ /g,'')}" onclick="event.stopPropagation()"><select class="ci" style="border:0" onchange="cpSet('${x.id}','status',this.value)" aria-label="Status">${opts(CPS,x.status)}</select></td><td class="cpn">${q?brl(un):'—'}</td><td class="cpn"><b>${q?brl(un*Number(x.qtd||0)):'—'}</b></td>`:''}</tr>`};
-const rows=cs.map(c=>{const a=l.filter(x=>(x.cat||'Outros')===c&&qm('cp',x.item,x.spec,x.amb,x.obs,x.cat));if(!a.length)return '';
-const cab=`<tr class="cpg"><td colspan="${N}">${esc(c)} <span class="cnt">${a.length} ite${a.length===1?'m':'ns'}${ow?' · '+brl(cpSum(a)):''}</span> <button class="lnk" onclick="pdfLoja('${p.id}','${c}')">PDF para lojas</button></td></tr>`;
-if(!sepPrio)return cab+a.map(linhaItem).join('');
-return cab+CP_PRIO.map(pr=>{const g=a.filter(x=>cpPrioDe(x)===pr);return g.length?`<tr class="cpg"><td colspan="${N}" style="font-weight:600">Prioridade ${pr} <span class="cnt">${g.length} ite${g.length===1?'m':'ns'}${ow?' · '+brl(cpSum(g)):''}</span></td></tr>`+g.map(linhaItem).join(''):''}).join('')}).join('');
-return head+sum+(l.length?(Q.cp&&!l.some(x=>(x.cat||'Outros')===cpf&&qm('cp',x.item,x.spec,x.amb,x.obs,x.cat))?qnone('cp')+(l.some(x=>qm('cp',x.item,x.spec,x.amb,x.obs,x.cat))?'<p class="more">Tem item com esse nome em outra categoria, troca na pílula acima.</p>':''):`<div class="tw"><table class="cpt"><tr class="cpb"><th colspan="${N}">Listagem</th></tr><tr class="cph"><th>Imagem</th><th>Especificação</th><th>Und (un/m/m²)</th><th>Qtd</th><th>Observação</th>${sepPrio?'<th>Prioridade</th>':''}${ow?'<th>Fornecedor escolhido</th><th>Status</th><th class="cpn">Valor unit. final</th><th class="cpn">Valor total final</th>':''}</tr>${rows}</table></div><p class="more" style="margin-top:8px">Clique em um item para editar, comparar orçamentos e escolher o fornecedor.</p>`):`<p class="empty">Nenhum item em ${esc(cpf)} ainda. Adicione pelo seletor acima ou traga da base de itens.</p>`)}
+const cntC=c=>l.filter(x=>(x.cat||'Outros')===c).length,fo=db.forn.slice().sort((a,b)=>a.nome.localeCompare(b.nome)),
+/* cabecalho enxuto: pilulas de categoria, lupa recolhida no canto
+   direito (passar o mouse abre a busca) e um menu discreto com PDF
+   e separar por prioridade. Sem botoes de novo item/base: item novo
+   e linha nova na lista, digitando puxa da base. */
+head=`<div class="cpbar"><div class="catpills" role="group" aria-label="Categorias da lista de compras" style="margin:0">${usedC.map(c=>`<button class="${cpf===c?'on':''}" onclick="cpf='${esc(c).replace(/'/g,"\\'")}';render()" title="${cntC(c)} ite${cntC(c)===1?'m':'ns'}">${esc(c)} (${cntC(c)})</button>`).join('')}</div><span class="cpsearch"><input id="q_cp" type="search" placeholder="Buscar item da lista…" value="${esc(Q.cp||'')}" oninput="qSet('cp',this.value)" aria-label="Buscar item da lista"></span><details class="cpmenu"><summary aria-label="Mais opções da lista" title="Mais opções">⋯</summary><div class="cpmenu-b"><button class="btn ghost" onclick="pdfLoja('${p.id}','*')">PDF para lojas (tudo)</button><button class="btn ghost" onclick="pdfLoja('${p.id}','${esc(cpf).replace(/'/g,"\\'")}')">PDF para lojas (${esc(cpf)})</button><label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--ink)" title="Marcado: coluna e agrupamento por prioridade. Desmarcado: a coluna some."><input type="checkbox" style="width:auto"${sepPrio?' checked':''} onchange="cpPrioToggle('${p.id}',this.checked)"> Separar por prioridade</label></div></details></div>`,
+sem=l.filter(x=>x.esc<0).length,N=(ow?11:7)-(sepPrio?0:1);
+const sum=ow&&l.length?`<div class="kp" style="margin-top:14px">${[['Em aberto',cpSum(l,'Em aberto')],['Aprovado',cpSum(l,'Aprovado')],['Pago',cpSum(l,'Pago')],['Total da obra',cpSum(l)]].map(([t,v])=>`<div><small>${t}</small><b class="sm">${brl(v)}</b></div>`).join('')}</div>${sem?`<p class="more">${sem} ite${sem===1?'m':'ns'} sem fornecedor escolhido (não entra na soma nem em Pagamentos).</p>`:''}`:'';
+/* secoes por ambiente igual a planilha dela: GERAL e cada ambiente,
+   sem linha de valor total do ambiente. Ambientes do projeto sempre
+   aparecem (pra arrastar e pra linha nova), mais os que so existem
+   nos itens. */
+const daCat=l.filter(x=>(x.cat||'Outros')===cpf),
+ambs=[...new Set([...(p.amb||[]),...daCat.map(x=>x.amb||'').filter(Boolean)])];
+const secoes=ambs.length?[...ambs,'']:[''];
+const linhaItem=x=>{const q=cpQesc(x),un=q?Number(q.v||0):0,nq=(x.q||[]).filter(z=>z.f||Number(z.v)>0).length;
+return `<tr class="cpr" ondragstart="event.dataTransfer.setData('text','cp:${x.id}')" ondragover="event.preventDefault();this.classList.add('dov')" ondragleave="this.classList.remove('dov')" ondragend="this.removeAttribute('draggable')" ondrop="this.classList.remove('dov');cpDrop(event,'${x.id}')" onpaste="cpPaste(event,'${x.id}')">
+<td class="cphd" title="Arrastar para reordenar ou trocar de ambiente" onmousedown="this.closest('tr').setAttribute('draggable','true')">⠿</td>
+<td class="cpi" tabindex="0" title="Clica aqui e aperta Ctrl+V pra colar a foto copiada">${x.img?`<img class="cpth" src="${esc(x.img)}" alt="">`:''}</td>
+<td><input class="cpi2" style="font-weight:600" value="${esc(x.item)}" placeholder="Item" onchange="cpInline('${x.id}','item',this.value)" aria-label="Item"><input class="cpi2" style="color:var(--muted);font-size:12.5px" value="${esc(x.spec)}" placeholder="Especificação" onchange="cpInline('${x.id}','spec',this.value)" aria-label="Especificação">${x.link?`<a class="cplk" href="${esc(safeUrl(x.link))}" target="_blank" rel="noopener noreferrer">🔗 link de compra</a>`:''}</td>
+<td><select class="cpi2" onchange="cpInline('${x.id}','und',this.value)" aria-label="Unidade">${opts(['un','m','m²','vb'],x.und)}</select></td>
+<td><input class="cpi2 cpnum" type="number" min="0" step="0.01" value="${x.qtd}" onchange="cpInline('${x.id}','qtd',this.value)" aria-label="Quantidade"></td>
+<td class="cpo"><input class="cpi2" value="${esc(x.obs)}" placeholder="Observação" onchange="cpInline('${x.id}','obs',this.value)" aria-label="Observação"></td>
+${sepPrio?`<td class="pb-${cpPrioDe(x)}"><select class="cpi2" style="font-weight:600" onchange="cpInline('${x.id}','prio',this.value)" aria-label="Prioridade">${opts(CP_PRIO,cpPrioDe(x))}</select></td>`:''}
+${ow?`<td><select class="cpi2" onchange="cpFornSel('${x.id}',this.value)" aria-label="Fornecedor escolhido"><option value="">— escolher —</option>${fo.map(f=>`<option value="${f.id}"${q&&q.f===f.id?' selected':''}>${esc(f.nome)}</option>`).join('')}${(p.cpAvulsos||[]).map(av=>`<option value="av:${av.id}"${q&&q.f==='av:'+av.id?' selected':''}>${esc(av.nome)}</option>`).join('')}<option value="__av__">+ Só neste projeto…</option></select><small class="mu">${nq} orçamento${nq===1?'':'s'}</small></td>
+<td class="sb-${x.status.replace(/ /g,'')}"><select class="cpi2" onchange="cpSet('${x.id}','status',this.value)" aria-label="Status">${opts(CPS,x.status)}</select></td>
+<td class="cpn"><input class="cpi2 cpnum" type="number" min="0" step="0.01" value="${q&&Number(q.v)>0?q.v:''}" placeholder="—" onchange="cpValor('${x.id}',this.value)" aria-label="Valor unitário final"></td>
+<td class="cpn"><b>${q&&un?brl(un*Number(x.qtd||0)):'—'}</b></td>`:''}
+<td style="white-space:nowrap"><button class="x" title="Comparar orçamentos, foto e link" onclick="cpOpen('${x.id}')" aria-label="Abrir item">⋯</button><button class="x" title="Excluir item" onclick="cpDel('${x.id}',this)" aria-label="Excluir item">×</button></td></tr>`};
+const linhaNova=(amb,si)=>`<tr class="cpnew" ondragover="event.preventDefault();this.classList.add('dov')" ondragleave="this.classList.remove('dov')" ondrop="this.classList.remove('dov');cpDropAmb(event,'${esc(amb).replace(/'/g,"\\'")}')">
+<td></td><td></td>
+<td><input id="cpnl-${si}" class="cpi2" data-f="item" list="cpbase-${p.id}" placeholder="+ Novo item (digita ou escolhe da base)…" onchange="cpNewLine('${p.id}','${esc(cpf).replace(/'/g,"\\'")}','${esc(amb).replace(/'/g,"\\'")}',this,${si})" onkeydown="if(event.key==='Enter'){event.preventDefault();cpNewLine('${p.id}','${esc(cpf).replace(/'/g,"\\'")}','${esc(amb).replace(/'/g,"\\'")}',this,${si})}" aria-label="Novo item"><input class="cpi2" data-f="spec" style="color:var(--muted);font-size:12.5px" placeholder="Especificação" aria-label="Especificação do novo item"></td>
+<td><select class="cpi2" data-f="und" aria-label="Unidade do novo item">${opts(['un','m','m²','vb'],'un')}</select></td>
+<td><input class="cpi2 cpnum" data-f="qtd" type="number" min="0" step="0.01" value="1" aria-label="Quantidade do novo item"></td>
+<td><input class="cpi2" data-f="obs" placeholder="Observação" aria-label="Observação do novo item"></td>
+${sepPrio?'<td></td>':''}${ow?'<td></td><td></td><td></td><td></td>':''}<td></td></tr>`;
+const rows=secoes.map((amb,si)=>{
+let a=daCat.filter(x=>(x.amb||'')===amb&&qm('cp',x.item,x.spec,x.amb,x.obs,x.cat));
+if(sepPrio)a=CP_PRIO.flatMap(pr=>a.filter(x=>cpPrioDe(x)===pr));
+const nome=amb||'Geral';
+const cab=`<tr class="cpg cpamb" ondragover="event.preventDefault();this.classList.add('dov')" ondragleave="this.classList.remove('dov')" ondrop="this.classList.remove('dov');cpDropAmb(event,'${esc(amb).replace(/'/g,"\\'")}')"><td colspan="${N}">${esc(nome)} <span class="cnt">${a.length} ite${a.length===1?'m':'ns'}${ow&&a.length?' · '+brl(cpSum(a)):''}</span></td></tr>`;
+return cab+a.map(linhaItem).join('')+linhaNova(amb,si)}).join('');
+const buscaVazia=Q.cp&&!daCat.some(x=>qm('cp',x.item,x.spec,x.amb,x.obs,x.cat));
+return head+sum+`<datalist id="cpbase-${p.id}">${db.base.map(b=>`<option value="${esc(b.item)}">${esc(b.cat)}${b.spec?' · '+esc(b.spec):''}</option>`).join('')}</datalist>`
++(buscaVazia?qnone('cp')+(l.some(x=>qm('cp',x.item,x.spec,x.amb,x.obs,x.cat))?'<p class="more">Tem item com esse nome em outra categoria, troca na pílula acima.</p>':'')
+:`<div class="tw" style="margin-top:14px"><table class="cpt"><tr class="cpb"><th colspan="${N}">Listagem · ${esc(cpf)}</th></tr><tr class="cph"><th></th><th>Imagem</th><th>Especificação</th><th>Und (un/m/m²)</th><th>Qtd</th><th>Observação</th>${sepPrio?'<th>Prioridade</th>':''}${ow?'<th>Fornecedor escolhido</th><th>Status</th><th class="cpn">Valor unit. final</th><th class="cpn">Valor total final</th>':''}<th></th></tr>${rows}</table></div><p class="more" style="margin-top:8px">Edita direto na linha. Arrasta pelo ⠿ pra reordenar ou trocar de ambiente.</p>`)}
 function pdfLoja(pid,cat){const p=db.projects.find(x=>x.id===pid);if(!p)return;const l=db.compras.filter(x=>x.pid===pid&&(cat==='*'||x.cat===cat));if(!l.length){toast('Nenhum item para gerar.');return}const cs=CATF.filter(c=>l.some(x=>x.cat===c)),d=document.createElement('div'),lab=(t,v)=>`<tr><th>${t}</th><td>${v}</td></tr>`;d.className='lpr';
 d.innerHTML=`<div class="pdq"><div class="pdh"><div class="pdl"><div class="brand" role="img" aria-label="Logo"></div></div><div class="pdt">${cat==='*'?'Lista de compras':esc(cat)}</div></div><table class="pdi">${lab('Cliente',esc(cn(p.cid))+(p.nome?' · '+esc(p.nome):''))}${lab('Endereço',esc(p.endereco||p.cidade||'')||'&nbsp;')}${lab('Escritório',esc((db.look||{}).idNome||'Nathália Limberger · Arquitetura e Interiores'))}${lab('Obs.','Solicitação de orçamento · '+fd(iso(new Date())))}</table><div class="pdb">Listagem</div><table><tr class="pdc"><th style="width:15%">Imagem</th><th style="width:33%">Especificação</th><th>Und (un/m/m²)</th><th>Qtd</th><th>Observação</th></tr>${cs.map(c=>`<tr class="pdg"><td colspan="5">${esc(c)}</td></tr>${l.filter(x=>x.cat===c).map(x=>`<tr class="pdr"><td>${x.img?`<img src="${esc(x.img)}" alt="" style="max-width:96px;max-height:96px;object-fit:cover;border-radius:4px">`:''}</td><td><b>${esc(x.item)}</b><div class="pds">${esc(x.spec)}${x.amb?(x.spec?'\n':'')+'Ambiente: '+esc(x.amb):''}</div></td><td>${esc(x.und)}</td><td>${x.qtd}</td><td>${esc(x.obs)}</td></tr>`).join('')}`).join('')}</table><p class="pdn">Favor informar valor unitário, prazo de entrega e condições de pagamento.</p></div>`;
 document.body.appendChild(d);document.body.classList.add('pl');const done=()=>{d.remove();document.body.classList.remove('pl')},go=()=>{window.addEventListener('afterprint',done,{once:true});try{window.print()}catch(e){done();toast('Use Ctrl+P para salvar em PDF.')}},im=[...d.querySelectorAll('img')].filter(i=>!i.complete);if(!im.length)go();else Promise.race([Promise.all(im.map(i=>new Promise(r=>{i.onload=i.onerror=r}))),new Promise(r=>setTimeout(r,4000))]).then(go)}
@@ -150,7 +201,7 @@ function vFornPage(){
  db.quotes.filter(q=>q.forn===f.id||q.forn===f.nome).forEach(q=>add(q.pid,pn(q.pid)||'Sem projeto',`Orçamento · ${q.cat||''} · ${q.desc||''}${q.status?' · '+q.status:''}`,q.valor));
  db.compras.forEach(x=>x.q.forEach((q,i)=>{if(q.f===f.id||sameName(q.f))add(x.pid,pn(x.pid)||'Sem projeto',`Lista de compras · ${x.item||''}${x.esc===i?' · escolhido':''} · ${x.qtd||0} ${x.und||''}`,Number(q.v||0)*Number(x.qtd||0))}));
  (db.obq||[]).forEach(b=>{const av=(b.avulsos||[]).find(a=>sameName(a.nome));
-   (b.ofs||[]).forEach(e=>{if(av&&e.avId===av.id)add(b.pid,pn(b.pid)||b.nome||'Orçamento de obra',`Orçamento de obra · ${b.nome||''} · ${e.desc||''} (avulso)`,e.preco||e.valor||e.pu)});
+   (b.ofs||[]).forEach(e=>{if(av&&e.avId===av.id)add(b.pid,pn(b.pid)||b.nome||'Orçamento de obra',`Orçamento de obra · ${b.nome||''} · ${e.desc||''}`,e.preco||e.valor||e.pu)});
    (b.it||[]).forEach(it=>{if(it.forn===f.id||(av&&it.forn==='av:'+av.id))add(b.pid,pn(b.pid)||b.nome||'Orçamento de obra',`Orçamento de obra · ${b.nome||''} · ${it.desc||''} · escolhido`,it.preco)});
  });
  const gs=Object.values(groups).sort((a,b)=>a.titulo.localeCompare(b.titulo));
