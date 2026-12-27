@@ -300,6 +300,55 @@ function homeAgendaHtml(){
   </div>`;
   return pills+navSem+(hmPer==='mes'?homeAgendaMes():gridWeek(homeAgendaList(),true,'',true));
 }
+/* Capa da página inicial (27/12/2026): fica em db.look.homeCover, que já
+   sincroniza em meta/look. A imagem entra pelo mesmo imgUp das fotos dos
+   itens (reduz pra 900px em jpeg), seja escolhida no computador ou colada
+   da área de transferência. Sem capa, o cabeçalho volta ao desenho normal. */
+const homeCoverDe=()=>String((db.look||{}).homeCover||'');
+const homeCoverPode=()=>typeof OW!=='function'||OW();
+async function homeCoverFile(f){
+  if(!f||!homeCoverPode())return;
+  if(!/^image\//.test(f.type||'')){toast('Isso que tu escolheu não é uma imagem.');return}
+  toast('Enviando capa…');
+  try{
+    const src=typeof imgUp==='function'?await imgUp(f):'';
+    if(!src)throw new Error('sem imagem');
+    db.look=db.look||{};db.look.homeCover=src;save();render();toast('Capa da inicial atualizada.');
+  }catch(e){toast('Não foi possível ler essa imagem.')}
+}
+async function homeCoverInput(inp){
+  const f=inp&&inp.files&&inp.files[0];
+  await homeCoverFile(f);
+  if(inp)inp.value='';
+}
+function homeCoverPaste(ev){
+  if(!homeCoverPode())return;
+  const f=typeof pasteImgFile==='function'?pasteImgFile(ev):null;
+  if(!f)return;
+  ev.preventDefault();ev.stopPropagation();homeCoverFile(f);
+}
+async function homeCoverPasteBtn(){
+  if(!homeCoverPode())return;
+  try{
+    const f=typeof clipImgFile==='function'?await clipImgFile():null;
+    if(!f){toast('Não tem imagem copiada. Copia a foto e tenta de novo, ou clica no topo da inicial e aperta Ctrl+V.');return}
+    homeCoverFile(f);
+  }catch(e){toast('Teu navegador não deixou ler a área de transferência. Clica no topo da inicial e aperta Ctrl+V.')}
+}
+function homeCoverRemove(btn){
+  if(!homeCoverPode())return;
+  if(btn&&typeof sure==='function'&&!sure(btn,'hmcover','Remover capa?'))return;
+  if(db.look)delete db.look.homeCover;
+  save();render();toast('Capa removida.');
+}
+function homeCoverActsHtml(comCapa){
+  if(!homeCoverPode())return '';
+  return `<div class="hm-cover-acts">
+    <label class="hm-cover-btn" title="Escolher imagem do computador">${comCapa?'📷 Trocar capa':'📷 Adicionar capa'}<input type="file" accept="image/*" style="display:none" onchange="homeCoverInput(this)"></label>
+    <button type="button" class="hm-cover-btn" onclick="homeCoverPasteBtn()" title="Colar imagem copiada">📋 Colar</button>
+    ${comCapa?'<button type="button" class="hm-cover-btn" onclick="homeCoverRemove(this)">Remover</button>':''}
+  </div>`;
+}
 function vHome(){
   const h=new Date().getHours(),g=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite',hoje=iso(new Date());
   const and=db.projects.filter(p=>p.etapa!=='Entregue')
@@ -347,7 +396,12 @@ function vHome(){
     ${pend.length>8?`<small class="more">+ ${pend.length-8} pendências nas telas de cada área.</small>`:''}
   </div>`:'';
   const clima=typeof climaTopoHtml==='function'?climaTopoHtml():'';
-  return `<div class="hm-head"><div><h1>${g}, Nathália</h1><p class="lead" style="text-transform:none;margin-bottom:0">Um resumo do escritório hoje.</p></div>${clima}</div>
+  const capa=homeCoverDe();
+  return `<div class="hm-head${capa?' cover':''}"${homeCoverPode()?' tabindex="0" onpaste="homeCoverPaste(event)" title="Clica aqui e aperta Ctrl+V pra colar uma capa"':''}>
+    ${capa?`<img class="hm-cover-img" src="${esc(capa)}" alt=""><div class="hm-cover-veil"></div>`:''}
+    <div class="hm-head-txt"><h1>${g}, Nathália</h1><p class="lead" style="text-transform:none;margin-bottom:0">Um resumo do escritório hoje.</p></div>
+    <div class="hm-head-side">${clima}${homeCoverActsHtml(!!capa)}</div>
+  </div>
   <div class="hm-grid">
     <section class="hm-main"><h2>Tarefas por status <button class="lnk" onclick="nav('tasks')">Ver todas</button></h2>${boardHtml}</section>
     <div class="hm-side">${prazosHtml}${projHtml}${anivCard()}</div>
@@ -355,7 +409,7 @@ function vHome(){
   ${pendHtml}
   <h2 style="margin-top:30px">Agenda e cronograma</h2>
   <div style="margin-bottom:34px">${homeAgendaHtml()}</div>
-  <p class="mu" style="font-size:12px;text-align:right">versão 27/12/2026 · inicial 2 · projeto 3 · compras 3 · checks 1 · fornecedores 1 · busca orçamentos 1 · análise etapa 3 · modelos por tipo 1 · fluxo compras 1</p>`;
+  <p class="mu" style="font-size:12px;text-align:right">versão 27/12/2026 · inicial 2 · projeto 3 · compras 3 · checks 1 · fornecedores 1 · busca orçamentos 1 · análise etapa 3 · modelos por tipo 1 · fluxo compras 1 · sem backup 1 · sem email 1 · capa inicial 1 · google agenda 1 · checklist 2 · proposta documento 1 · contrato documento 1 · modelos configurações 1</p>`;
 }
 
 /* ================= feriados e cronograma (base existente) ================= */

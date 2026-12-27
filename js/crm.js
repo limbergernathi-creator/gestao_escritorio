@@ -21,9 +21,10 @@
      sem login, a página entrega um código de resposta pra ela colar aqui.
    - Proposta aceita cria cliente e projeto uma vez só, sem duplicar quem
      já existe (procura por e-mail, WhatsApp e nome antes de criar).
-   - Contrato gerado da proposta aceita, cláusulas editáveis com modelo em
-     db.look.contrModelo, PDF na identidade dela. É minuta editável e não
-     substitui revisão jurídica (aviso na tela e no PDF).
+   - Contrato gerado da proposta aceita como documento editável, igual à
+     proposta: edita direto no documento bonito, cláusulas clicáveis, e o
+     PDF sai igual. Modelo padrão em db.look.contrModelo. É minuta e não
+     substitui revisão jurídica (aviso discreto no rodapé).
 
    Coleções novas: db.prop, db.contr, db.propResp (sincronizam pela mesma
    tabela genérica de documentos, sem schema novo). Nada é apagado. */
@@ -216,14 +217,61 @@ function vOpp(){
 }
 
 /* ================= proposta ================= */
+/* Proposta como documento (27/12/2026): a edição acontece direto no
+   documento bonito, igual briefings e escopo. O mesmo desenho sai no
+   PDF e no link de aceite. Estrutura inspirada em modelos de proposta
+   de arquitetura: abertura, apresentação do escritório, como funciona,
+   etapas explicadas, investimento, condições, prazo e validade e
+   próximo passo. Textos próprios, todos editáveis, modelo padrão em
+   db.look.propModelo. */
 const PROP_DEF={
   titulo:'Proposta de projeto',
-  intro:'Obrigada pelo contato. Preparei esta proposta com o que conversamos: abaixo estão as etapas do trabalho, o investimento e as condições. Qualquer dúvida, me chama que a gente ajusta juntas.',
+  subtitulo:'um projeto pensado a partir de como tu vive',
+  intro:'Obrigada pelo contato. Preparei esta proposta com o que conversamos: aqui tu encontra como eu trabalho, o que entra em cada etapa, o investimento e as condições. Qualquer dúvida, me chama que a gente ajusta juntas.',
+  apresentacaoTitulo:'Prazer, eu sou a Nathália',
+  apresentacao:'Sou arquiteta e urbanista em Santa Cruz do Sul e atendo também online. Trabalho com projetos residenciais, comerciais e de interiores, sempre partindo da rotina de quem vai usar o espaço: conforto, funcionalidade e bem-estar antes da foto bonita. Cada projeto é desenhado pra pessoa que vai morar ou trabalhar nele, com escolhas que fazem sentido no dia a dia e no orçamento, sem gastar onde não precisa e sem economizar onde depois vira problema.',
+  processoTitulo:'Como funciona',
+  processo:'O trabalho anda em etapas, e tu aprova cada uma antes de a próxima começar. Em cada entrega eu te mostro o que foi feito, a gente conversa sobre os ajustes e só então segue. Assim tu participa das decisões importantes sem precisar entender de desenho técnico, e nada avança sem o teu aval.',
   condicoes:'Entrada de 30% para iniciar e o restante em 3 parcelas mensais. O início do projeto acontece após o aceite desta proposta e o pagamento da entrada. Alterações de escopo depois do aceite são orçadas à parte.',
+  prazoTitulo:'Prazo e validade',
+  prazo:'O prazo de cada etapa é combinado no início do projeto e conta a partir da entrega das informações e das aprovações. Se uma aprovação demorar, os prazos seguintes andam junto, na mesma medida.',
+  aceiteTitulo:'Próximo passo',
+  aceite:'Se fizer sentido pra ti, é só aceitar pelo link que acompanha esta proposta ou confirmar por escrito. Aí eu te envio o contrato, a gente combina a entrada e já marcamos o início.',
+  obs:'',
   validadeDias:15
 };
-const propModelo=()=>Object.assign({},PROP_DEF,LK().propModelo||{});
+const PROP_TXT=['titulo','subtitulo','intro','apresentacaoTitulo','apresentacao','processoTitulo','processo','condicoes','prazoTitulo','prazo','aceiteTitulo','aceite','obs'];
+/* Explicação de cada etapa em linguagem de cliente. Entra como detalhe
+   do item quando a proposta nasce do orçamento; ela edita no documento. */
+const PROP_ETAPA_TXT={
+  'Levantamento':'Conversa pra entender tua rotina, teus desejos e teu orçamento, visita e medição do espaço e registro de fotos. É a base de todas as decisões seguintes.',
+  'Estudo preliminar':'Primeiras ideias de layout e de organização dos ambientes, pra gente testar caminhos e escolher a direção do projeto juntas.',
+  'Projeto criativo':'O conceito ganha forma: modelagem 3D, materiais, cores e iluminação, pra tu enxergar como o espaço vai ficar antes de qualquer obra.',
+  'Projeto executivo':'Desenhos técnicos com todas as medidas, marcenaria, pontos elétricos e hidráulicos e detalhes de execução. É o que a obra segue pra não improvisar.',
+  'Projeto legal':'Documentação e desenhos pra aprovação na prefeitura, dentro das normas e da legislação do município.',
+  'Orçamentos':'Lista do que precisa ser comprado e contratado, com indicação de fornecedores e comparação de valores pra fechar dentro do previsto.',
+  'Obra':'Acompanhamento da execução com visitas, conferência do que foi projetado e resolução de dúvidas que aparecem no caminho.'
+};
+const propModelo=()=>{
+  const m=Object.assign({},PROP_DEF,LK().propModelo||{});
+  m.etapaTxt=Object.assign({},PROP_ETAPA_TXT,(LK().propModelo||{}).etapaTxt||{});
+  return m;
+};
 function propModeloSet(f,v){LK().propModelo=Object.assign(propModelo(),{[f]:f==='validadeDias'?Math.max(1,Math.floor(Number(v)||15)):v});save();render()}
+/* Proposta antiga, criada antes do documento: completa os textos que
+   faltam a partir do modelo, sem apagar o que ela já editou. */
+function propEnsure(p){
+  if(!p)return p;
+  const m=propModelo();let mudou=false;
+  PROP_TXT.forEach(f=>{if(p[f]===undefined){p[f]=m[f];mudou=true}});
+  if(p.validadeDias===undefined){p.validadeDias=m.validadeDias;mudou=true}
+  (p.itens||[]).forEach(i=>{
+    const base=String(i.desc||'').replace(/\s*\((arquitetônico|interiores)\)\s*$/,'');
+    if(!i.detalhe&&m.etapaTxt[base]){i.detalhe=m.etapaTxt[base];mudou=true}
+  });
+  if(mudou)save();
+  return p;
+}
 const propF=id=>(db.prop||[]).find(p=>p.id===id);
 const propDeOrc=orcId=>(db.prop||[]).find(p=>p.orcId===orcId);
 const propTotal=p=>(p.itens||[]).reduce((a,i)=>a+(Number(i.valor)||0),0);
@@ -247,7 +295,7 @@ function propItensDoOrcamento(o){
     const ultimo=i===etapas.length-1;
     const valor=ultimo?Math.round((k.fin-soma)*100)/100:Math.round(k.fin*porEtapa[e].h/totalH*100)/100;
     soma+=valor;
-    return {id:rid(),desc:e,detalhe:porEtapa[e].desc.join(', '),horas:Math.round(porEtapa[e].h*k.cx*10)/10,valor};
+    return {id:rid(),desc:e,detalhe:[propModelo().etapaTxt[e]||'',porEtapa[e].desc.length?'Inclui: '+porEtapa[e].desc.join(', ')+'.':''].filter(Boolean).join(' '),horas:Math.round(porEtapa[e].h*k.cx*10)/10,valor};
   });
   return itens;
 }
@@ -259,8 +307,8 @@ function propCriar(orcId){
   const m=propModelo();
   const p={
     id:uid(),orcId,oppId:opp?opp.id:'',cid:o.cid||'',token:propTokenNovo(),
-    status:'Rascunho',titulo:m.titulo,intro:m.intro,condicoes:m.condicoes,
-    validadeDias:m.validadeDias,validadeData:'',obs:'',
+    status:'Rascunho',titulo:m.titulo,subtitulo:m.subtitulo,intro:m.intro,apresentacaoTitulo:m.apresentacaoTitulo,apresentacao:m.apresentacao,processoTitulo:m.processoTitulo,processo:m.processo,condicoes:m.condicoes,prazoTitulo:m.prazoTitulo,prazo:m.prazo,aceiteTitulo:m.aceiteTitulo,aceite:m.aceite,
+    validadeDias:m.validadeDias,validadeData:'',obs:m.obs||'',
     clienteNome:(c&&c.nome)||(opp&&opp.nome)||o.cn||'',
     contato:{tel:(opp&&opp.tel)||(c&&c.tel)||'',email:(opp&&opp.email)||(c&&c.email)||'',cidade:(opp&&opp.cidade)||(c&&c.cidade)||''},
     tipo:o.tipo||(opp&&opp.tipo)||'',area:o.area||'',
@@ -272,11 +320,27 @@ function propCriar(orcId){
 let propOpenFor='';
 function propAbrir(orcId){propCriar(orcId);propOpenFor=orcId;oc=orcId;ot='list';render();
   setTimeout(()=>{const e=document.getElementById('prop-panel');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},60)}
-function propSet(id,f,v){const p=propF(id);if(!p)return;p[f]=v;save();render()}
+const PROP_MODELO_ID='__modelo_prop__',CONTR_MODELO_ID='__modelo_contr__';
+function propSet(id,f,v,semRender){
+  if(id===PROP_MODELO_ID){
+    if(f==='validadeData'){const dias=Math.round((new Date(v+'T12:00:00')-new Date(iso(new Date())+'T12:00:00'))/864e5);if(dias>0)propModeloSet('validadeDias',dias);return}
+    if(PROP_TXT.includes(f)||f==='validadeDias')propModeloSet(f,v);
+    return;
+  }
+  const p=propF(id);if(!p)return;p[f]=v;save();if(!semRender)render()
+}
 function propContatoSet(id,f,v){const p=propF(id);if(!p)return;p.contato=Object.assign({},p.contato||{},{[f]:v});save();render()}
-function propItemSet(id,iid,f,v){const p=propF(id),i=p&&(p.itens||[]).find(x=>x.id===iid);if(i){i[f]=v;save();render()}}
-function propItemAdd(id){const p=propF(id);if(p){p.itens.push({id:rid(),desc:'',detalhe:'',horas:'',valor:''});save();render()}}
-function propItemDel(id,iid,btn){const p=propF(id);if(!p||!sure(btn,'pi'+iid))return;p.itens=p.itens.filter(x=>x.id!==iid);save();render()}
+function propItemSet(id,iid,f,v,semRender){
+  if(id===PROP_MODELO_ID){
+    if(f!=='detalhe')return;
+    const etapa=Object.keys(PROP_ETAPA_TXT)[Number(String(iid).replace('metapa',''))];
+    if(!etapa)return;
+    const m=propModelo();m.etapaTxt[etapa]=v;LK().propModelo=m;save();return;
+  }
+  const p=propF(id),i=p&&(p.itens||[]).find(x=>x.id===iid);if(i){i[f]=v;save();if(!semRender)render()}
+}
+function propItemAdd(id){if(id===PROP_MODELO_ID)return;const p=propF(id);if(p){p.itens.push({id:rid(),desc:'',detalhe:'',horas:'',valor:''});save();render()}}
+function propItemDel(id,iid,btn){if(id===PROP_MODELO_ID)return;const p=propF(id);if(!p||!sure(btn,'pi'+iid))return;p.itens=p.itens.filter(x=>x.id!==iid);save();render()}
 function propRecalcular(id,btn){
   const p=propF(id),o=p&&oF(p.orcId);if(!p||!o)return;
   if(!sure(btn,'prc'+id,'Confirmar: refazer itens pelo orçamento'))return;
@@ -284,7 +348,7 @@ function propRecalcular(id,btn){
 }
 function propAplicarModelo(id,btn){
   const p=propF(id);if(!p||!sure(btn,'pam'+id,'Confirmar: aplicar modelo padrão'))return;
-  const m=propModelo();p.titulo=m.titulo;p.intro=m.intro;p.condicoes=m.condicoes;p.validadeDias=m.validadeDias;
+  const m=propModelo();PROP_TXT.forEach(f=>{p[f]=m[f]});p.validadeDias=m.validadeDias;
   save();render();toast('Modelo padrão aplicado nesta proposta.');
 }
 function propValidade(p){
@@ -294,11 +358,12 @@ function propValidade(p){
   return iso(d);
 }
 function propSnapshot(p){
+  propEnsure(p);
   const lk=LK();
-  return {v:1,id:p.id,token:p.token,titulo:p.titulo,cliente:p.clienteNome,
+  return {v:2,id:p.id,token:p.token,titulo:p.titulo,subtitulo:p.subtitulo,cliente:p.clienteNome,
     escritorio:lk.idNome||'Nathália Limberger · Arquitetura e Interiores',
     telEscritorio:lk.idTel||'',emailEscritorio:lk.idEmail||'',cidadeEscritorio:lk.idCidade||'',
-    intro:p.intro,itens:(p.itens||[]).map(i=>({desc:i.desc,detalhe:i.detalhe,horas:i.horas,valor:Number(i.valor)||0})),
+    intro:p.intro,apresentacaoTitulo:p.apresentacaoTitulo,apresentacao:p.apresentacao,processoTitulo:p.processoTitulo,processo:p.processo,prazoTitulo:p.prazoTitulo,prazo:p.prazo,aceiteTitulo:p.aceiteTitulo,aceite:p.aceite,itens:(p.itens||[]).map(i=>({desc:i.desc,detalhe:i.detalhe,horas:i.horas,valor:Number(i.valor)||0})),
     total:Math.round(propTotal(p)*100)/100,condicoes:p.condicoes,obs:p.obs,
     validadeData:propValidade(p),data:p.enviadoEm||iso(new Date()),tipo:p.tipo,area:p.area};
 }
@@ -434,56 +499,104 @@ const CONTR_DEF=[
   {titulo:'Rescisão',texto:'Qualquer das partes pode rescindir este contrato por escrito. Serão pagos os serviços já executados até a data da rescisão.'},
   {titulo:'Disposições gerais',texto:'Este contrato é assinado em {cidade}, em {data}. Dúvidas sobre este documento devem ser tratadas entre as partes antes da assinatura.'}
 ];
+const CONTR_TXT_DEF={
+  titulo:'Contrato de prestação de serviços',
+  subtitulo:'arquitetura e interiores, com tudo combinado por escrito',
+  preambulo:'Pelo presente instrumento, de um lado {cliente}, doravante chamado de contratante, e de outro {escritorio}, doravante chamada de contratada, têm entre si justo e contratado o seguinte:',
+  fechamento:'E, por estarem de acordo, as partes assinam este contrato em {cidade}, em {data}.'
+};
+const CONTR_TXT=['titulo','subtitulo','preambulo','fechamento'];
 const contrModelo=()=>{
-  const m=LK().contrModelo;
-  if(m&&Array.isArray(m.clausulas)&&m.clausulas.length)return m;
-  return {clausulas:CONTR_DEF.map(c=>Object.assign({},c))};
+  const m=LK().contrModelo||{};
+  return Object.assign({},CONTR_TXT_DEF,m,{
+    clausulas:(Array.isArray(m.clausulas)&&m.clausulas.length?m.clausulas:CONTR_DEF).map(c=>Object.assign({},c))
+  });
 };
 const contrF=id=>(db.contr||[]).find(c=>c.id===id);
 const contrDeProp=propId=>(db.contr||[]).find(c=>c.propId===propId);
+/* Valores que preenchem os {campos} do modelo neste contrato. */
+function contrSubs(c){
+  const p=c.propId?propF(c.propId):null;
+  const proj=c.pid?db.projects.find(x=>x.id===c.pid):null;
+  const lk=LK();
+  return {
+    '{cliente}':c.contratante||'', '{projeto}':(proj&&proj.nome)||(p&&p.titulo)||'',
+    '{tipo}':(p&&p.tipo)||'projeto de arquitetura e interiores',
+    '{valor}':brl(c.valor), '{condicoes}':(p&&p.condicoes)||'',
+    '{itens}':p?(p.itens||[]).map(i=>i.desc).filter(Boolean).join(', '):'',
+    '{dataAceite}':fd((p&&p.resposta&&p.resposta.data)||c.data||iso(new Date())),
+    '{cidade}':c.cidade||lk.idCidade||'',
+    '{data}':fd(c.data||iso(new Date())),
+    '{escritorio}':c.contratada||lk.idNome||'Nathália Limberger · Arquitetura e Interiores'
+  };
+}
+const contrTroca=(c,t)=>Object.entries(contrSubs(c)).reduce((a,[k,v])=>a.split(k).join(v),t||'');
+/* Contrato antigo, de antes do documento: completa os textos que faltam
+   a partir do modelo, sem apagar o que ela já editou. */
+function contrEnsure(c){
+  if(!c)return c;
+  const m=contrModelo();let mudou=false;
+  CONTR_TXT.forEach(f=>{if(c[f]===undefined){c[f]=contrTroca(c,m[f]);mudou=true}});
+  if(!Array.isArray(c.clausulas)){c.clausulas=[];mudou=true}
+  c.clausulas.forEach(cl=>{if(!cl.id){cl.id=rid();mudou=true}});
+  if(mudou)save();
+  return c;
+}
 function contrGerar(propId){
   const p=propF(propId);if(!p)return null;
   const existente=contrDeProp(propId);if(existente)return existente;
-  const proj=p.convertido?db.projects.find(x=>x.id===p.convertido.pid):null;
-  const lk=LK();
-  const subs={
-    '{cliente}':p.clienteNome||'', '{projeto}':(proj&&proj.nome)||p.titulo||'',
-    '{tipo}':p.tipo||'projeto de arquitetura e interiores',
-    '{valor}':brl(propTotal(p)), '{condicoes}':p.condicoes||'',
-    '{itens}':(p.itens||[]).map(i=>i.desc).filter(Boolean).join(', '),
-    '{dataAceite}':fd((p.resposta&&p.resposta.data)||iso(new Date())),
-    '{cidade}':lk.idCidade||(p.contato||{}).cidade||'',
-    '{data}':fd(iso(new Date())),
-    '{escritorio}':lk.idNome||'Nathália Limberger · Arquitetura e Interiores'
-  };
-  const troca=t=>Object.entries(subs).reduce((a,[k,v])=>a.split(k).join(v),t||'');
+  const lk=LK(),m=contrModelo();
   const c={
     id:uid(),propId,pid:p.convertido?p.convertido.pid:'',cid:p.cid||'',
-    titulo:'Contrato de prestação de serviços',
+    titulo:'',subtitulo:'',preambulo:'',fechamento:'',
     contratante:p.clienteNome||'',contratada:lk.idNome||'Nathália Limberger · Arquitetura e Interiores',
     cidade:lk.idCidade||(p.contato||{}).cidade||'',data:iso(new Date()),
     valor:Math.round(propTotal(p)*100)/100,status:'Minuta',assinadoEm:'',
-    clausulas:contrModelo().clausulas.map(x=>({id:rid(),titulo:troca(x.titulo),texto:troca(x.texto)})),
-    criadoEm:iso(new Date())
+    clausulas:[],criadoEm:iso(new Date())
   };
+  CONTR_TXT.forEach(f=>{c[f]=contrTroca(c,m[f])});
+  c.clausulas=m.clausulas.map(x=>({id:rid(),titulo:contrTroca(c,x.titulo),texto:contrTroca(c,x.texto)}));
   db.contr=db.contr||[];db.contr.push(c);save();render();
-  toast('Minuta de contrato gerada da proposta aceita. Edite as cláusulas antes de enviar.');
+  toast('Contrato gerado da proposta aceita, já como documento. Clique nos textos pra editar antes de enviar.');
   return c;
 }
-function contrSet(id,f,v){const c=contrF(id);if(c){c[f]=v;save();render()}}
-function contrClSet(id,cid,f,v){const c=contrF(id),cl=c&&(c.clausulas||[]).find(x=>x.id===cid);if(cl){cl[f]=v;save()}}
-function contrClAdd(id){const c=contrF(id);if(c){c.clausulas.push({id:rid(),titulo:'Nova cláusula',texto:''});save();render()}}
-function contrClDel(id,cid,btn){const c=contrF(id);if(!c||!sure(btn,'ccl'+cid))return;c.clausulas=c.clausulas.filter(x=>x.id!==cid);save();render()}
-function contrClMover(id,cid,dir){
-  const c=contrF(id);if(!c)return;
-  const i=c.clausulas.findIndex(x=>x.id===cid),j=i+dir;
-  if(i<0||j<0||j>=c.clausulas.length)return;
-  [c.clausulas[i],c.clausulas[j]]=[c.clausulas[j],c.clausulas[i]];save();render();
+/* Modelo do contrato materializado com ids estáveis nas cláusulas,
+   pra editar direto no documento em Configurações > Modelos. */
+function contrModeloEdit(){
+  const m=contrModelo();
+  m.clausulas=m.clausulas.map(c=>({id:c.id||rid(),titulo:c.titulo,texto:c.texto}));
+  LK().contrModelo=m;return m;
 }
-function contrSalvarModelo(id,btn){
-  const c=contrF(id);if(!c||!sure(btn,'csm'+id,'Confirmar: virar modelo padrão'))return;
-  LK().contrModelo={clausulas:c.clausulas.map(x=>({titulo:x.titulo,texto:x.texto}))};
-  save();render();toast('Cláusulas deste contrato viraram o modelo padrão dos próximos.');
+function contrSet(id,f,v,semRender){
+  if(id===CONTR_MODELO_ID){if(CONTR_TXT.includes(f)){contrModeloEdit()[f]=v;save()}return}
+  const c=contrF(id);if(c){c[f]=v;save();if(!semRender)render()}
+}
+function contrClSet(id,cid,f,v){
+  const lista=id===CONTR_MODELO_ID?contrModeloEdit().clausulas:(contrF(id)||{}).clausulas;
+  const cl=(lista||[]).find(x=>x.id===cid);if(cl){cl[f]=v;save()}
+}
+function contrClAdd(id){
+  if(id===CONTR_MODELO_ID){contrModeloEdit().clausulas.push({id:rid(),titulo:'Nova cláusula',texto:''});save();render();return}
+  const c=contrF(id);if(c){c.clausulas.push({id:rid(),titulo:'Nova cláusula',texto:''});save();render()}
+}
+function contrClDel(id,cid,btn){
+  if(!sure(btn,'ccl'+cid))return;
+  if(id===CONTR_MODELO_ID){const m=contrModeloEdit();m.clausulas=m.clausulas.filter(x=>x.id!==cid);save();render();return}
+  const c=contrF(id);if(!c)return;c.clausulas=c.clausulas.filter(x=>x.id!==cid);save();render()
+}
+function contrClMover(id,cid,dir){
+  const lista=id===CONTR_MODELO_ID?contrModeloEdit().clausulas:(contrF(id)||{}).clausulas;
+  if(!lista)return;
+  const i=lista.findIndex(x=>x.id===cid),j=i+dir;
+  if(i<0||j<0||j>=lista.length)return;
+  [lista[i],lista[j]]=[lista[j],lista[i]];save();render();
+}
+function contrAplicarModelo(id,btn){
+  const c=contrF(id);if(!c||!sure(btn,'cam'+id,'Confirmar: aplicar modelo padrão, substituindo textos e cláusulas deste contrato'))return;
+  const m=contrModelo();
+  CONTR_TXT.forEach(f=>{c[f]=contrTroca(c,m[f])});
+  c.clausulas=m.clausulas.map(x=>({id:rid(),titulo:contrTroca(c,x.titulo),texto:contrTroca(c,x.texto)}));
+  save();render();toast('Modelo padrão aplicado neste contrato, já com os dados dele preenchidos.');
 }
 function contrAssinar(id){
   const c=contrF(id);if(!c)return;
@@ -494,80 +607,263 @@ function contrAssinar(id){
   save();render();toast('Contrato marcado como assinado em '+fd(data)+'.');
 }
 
-/* ================= PDF na identidade dela ================= */
-function crmPrint(html,titulo){
-  const d=document.createElement('div');d.className='lpr';
-  d.innerHTML=html;document.body.appendChild(d);document.body.classList.add('pl');
-  const tituloAnt=document.title;document.title=titulo;
+/* ===== documento do contrato: edição e PDF com a mesma cara =====
+   Mesmo desenho da proposta (cabeçalho marrom com a logo, creme bege
+   marrom). No modo edit ela clica nos textos e nas cláusulas; no modo
+   pdf sai idêntico, sem os botões. */
+function contrDoc(c,mode){
+  if(!c.__modelo)contrEnsure(c);
+  const ed=mode==='edit',modelo=!!c.__modelo,lk=LK();
+  const contato=[lk.idNome||'Nathália Limberger · Arquitetura e Interiores',lk.idTel,lk.idEmail,lk.idCidade].filter(Boolean).join(' · ');
+  const txt=(f,ph)=>ed
+    ?`<textarea class="prop-in" rows="1" placeholder="${esc(ph||'')}" onchange="contrSet('${c.id}','${f}',this.value,true)" aria-label="${esc(ph||f)}">${esc(c[f]||'')}</textarea>`
+    :(c[f]?`<p>${esc(c[f])}</p>`:'');
+  const tit=(f,ph)=>ed
+    ?`<input class="prop-in" placeholder="${esc(ph||'')}" value="${esc(c[f]||'')}" onchange="contrSet('${c.id}','${f}',this.value,true)" aria-label="${esc(ph||f)}">`
+    :esc(c[f]||'');
+  const infoLinha=(rotulo,valorHtml)=>valorHtml?`<tr><th>${rotulo}</th><td>${valorHtml}</td></tr>`:'';
+  const clausulas=c.clausulas.map((cl,i)=>{
+    if(ed)return `<section class="contr-cl">
+      <div class="contr-cl-h"><span class="contr-cl-n">${i+1}.</span>
+        <input class="prop-in contr-cl-t" placeholder="Título da cláusula" value="${esc(cl.titulo||'')}" onchange="contrClSet('${c.id}','${cl.id}','titulo',this.value)" aria-label="Título da cláusula ${i+1}">
+        <button class="prop-act" ${i===0?'disabled':''} onclick="contrClMover('${c.id}','${cl.id}',-1)" aria-label="Mover cláusula para cima">↑</button>
+        <button class="prop-act" ${i===c.clausulas.length-1?'disabled':''} onclick="contrClMover('${c.id}','${cl.id}',1)" aria-label="Mover cláusula para baixo">↓</button>
+        <button class="prop-act" onclick="contrClDel('${c.id}','${cl.id}',this)" aria-label="Excluir cláusula">×</button></div>
+      <textarea class="prop-in" rows="1" placeholder="Texto da cláusula…" onchange="contrClSet('${c.id}','${cl.id}','texto',this.value)" aria-label="Texto da cláusula ${i+1}">${esc(cl.texto||'')}</textarea>
+    </section>`;
+    return `<section class="contr-cl"><div class="contr-cl-h"><span class="contr-cl-n">${i+1}.</span><span class="contr-cl-t">${esc(cl.titulo||'')}</span></div>${cl.texto?`<p>${esc(cl.texto)}</p>`:''}</section>`;
+  }).join('');
+  return `<div class="prop-doc${mode==='pdf'?' prop-pdf':''}">
+  <header class="prop-hd">
+    <div class="prop-hdl"><div class="prop-logo" role="img" aria-label="Logo ${esc(lk.idNome||'Nathália Limberger')}"></div></div>
+    <div class="prop-hdr">
+      <div class="prop-tit">${tit('titulo','Título do contrato')}</div>
+      ${ed?`<div class="prop-sub">${tit('subtitulo','Frase de abertura')}</div>`:(c.subtitulo?`<div class="prop-sub">${esc(c.subtitulo)}</div>`:'')}
+    </div>
+  </header>
+  <div class="prop-corpo">
+    <table class="prop-info">
+      ${infoLinha('Contratante',modelo?'<span style="color:#8a7a68">{cliente}</span>':ed?`<input class="prop-in" placeholder="Nome do cliente" value="${esc(c.contratante||'')}" onchange="contrSet('${c.id}','contratante',this.value,true)" aria-label="Contratante">`:esc(c.contratante||''))}
+      ${infoLinha('Contratada',modelo?'<span style="color:#8a7a68">{escritório}</span>':ed?`<input class="prop-in" placeholder="Nome do escritório" value="${esc(c.contratada||'')}" onchange="contrSet('${c.id}','contratada',this.value,true)" aria-label="Contratada">`:esc(c.contratada||''))}
+      ${infoLinha('Valor',modelo?'<span style="color:#8a7a68">{valor da proposta}</span>':ed?`<span style="display:flex;align-items:center;gap:4px">R$ <input type="number" min="0" step="0.01" class="prop-in" style="width:130px;font-weight:700" placeholder="0,00" value="${c.valor||''}" onchange="contrSet('${c.id}','valor',Number(this.value)||0,true)" aria-label="Valor do contrato"></span>`:brl(c.valor))}
+      ${infoLinha('Cidade',modelo?'<span style="color:#8a7a68">{cidade}</span>':ed?`<input class="prop-in" placeholder="Cidade da assinatura" value="${esc(c.cidade||'')}" onchange="contrSet('${c.id}','cidade',this.value,true)" aria-label="Cidade">`:esc(c.cidade||''))}
+      ${infoLinha('Data',modelo?'<span style="color:#8a7a68">{data}</span>':ed?`<input type="date" class="prop-in" style="width:160px" value="${c.data||''}" onchange="contrSet('${c.id}','data',this.value,true)" aria-label="Data do contrato">`:fd(c.data))}
+    </table>
+    ${txt('preambulo','Abertura do contrato, apresentando as partes')}
+    <h3 class="prop-sec">Cláusulas</h3>
+    ${clausulas||'<p style="color:#8a7a68">Nenhuma cláusula ainda.</p>'}
+    ${ed?`<button class="prop-add" onclick="contrClAdd('${c.id}')">+ cláusula</button>`:''}
+    ${txt('fechamento','Fechamento, antes das assinaturas')}
+    <div class="contr-assin">
+      <div>${modelo?'<span style="color:#8a7a68">{cliente}</span>':esc(c.contratante||'')}<br><small>Contratante</small></div>
+      <div>${modelo?'<span style="color:#8a7a68">{escritório}</span>':esc(c.contratada||'')}<br><small>Contratada</small></div>
+    </div>
+  </div>
+  <footer class="prop-ft">${esc(contato)}<br><span class="contr-aviso">Minuta editável gerada pelo sistema. Não substitui revisão jurídica antes da assinatura.</span></footer>
+</div>`;
+}
+function contrPdf(id){
+  const c=contrF(id);if(!c)return;
+  propCssInject();
+  const d=document.createElement('div');d.className='lpr prop-print';
+  d.innerHTML=`<style>${PROP_CSS}${PROP_PRINT_CSS}</style>${contrDoc(c,'pdf')}`;
+  document.body.appendChild(d);document.body.classList.add('pl');
+  const tituloAnt=document.title;document.title='Contrato - '+(c.contratante||'cliente');
   const done=()=>{d.remove();document.body.classList.remove('pl');document.title=tituloAnt};
   const go=()=>{window.addEventListener('afterprint',done,{once:true});try{window.print()}catch(e){done();toast('Use Ctrl+P para salvar em PDF.')}};
   const im=[...d.querySelectorAll('img')].filter(i=>!i.complete);
   if(!im.length)go();
   else Promise.race([Promise.all(im.map(i=>new Promise(r=>{i.onload=i.onerror=r}))),new Promise(r=>setTimeout(r,4000))]).then(go);
 }
-const crmDocCss=`<style>
-.crm-doc{background:#fbf7ef;color:#3b3028;padding:0 0 28px;font-family:'Montserrat','DM Sans',sans-serif}
-.crm-doc .pdh{background:#6e5f54}
-.crm-doc .corpo{padding:26px 34px 0}
-.crm-doc p{font-size:13.5px;line-height:1.65;margin:0 0 14px;white-space:pre-wrap}
-.crm-doc table{width:100%;border-collapse:collapse;margin:8px 0 16px}
-.crm-doc th{background:#e8ddcb;color:#3b3028;text-align:left;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;padding:9px 12px;border:0}
-.crm-doc td{border:0;border-bottom:1px solid #e3d8c6;padding:10px 12px;font-size:13px;vertical-align:top}
-.crm-doc .det{color:#8a7a68;font-size:12px;margin-top:2px;white-space:pre-wrap}
-.crm-doc .tot{display:flex;justify-content:space-between;background:#6e5f54;color:#f6f1e8;padding:14px 18px;border-radius:10px;font-size:16px;margin:4px 0 20px}
-.crm-doc h3{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#815d46;margin:22px 0 8px}
-.crm-doc .rodape{margin:30px 34px 0;padding-top:14px;border-top:1px solid #e3d8c6;font-size:11.5px;color:#8a7a68;line-height:1.6}
-.crm-doc .assin{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin:54px 0 6px}
-.crm-doc .assin div{border-top:1px solid #6e5f54;padding-top:8px;font-size:12.5px;text-align:center}
-</style>`;
-function crmDocCabecalho(titulo,info){
-  const lab=(t,v)=>v?`<tr><th>${t}</th><td>${v}</td></tr>`:'';
-  return `<div class="pdh"><div class="pdl"><div class="brand" role="img" aria-label="Logo"></div></div><div class="pdt">${esc(titulo)}</div></div>
-  <div class="corpo"><table class="pdi">${info.map(([t,v])=>lab(t,v)).join('')}</table>`;
+
+/* ===== documento da proposta: edição, PDF e link com a mesma cara ===== */
+const PROP_CSS=`
+.prop-doc{background:#fbf7ef;color:#3b3028;border:1px solid #e8e0d5;border-radius:16px;overflow:hidden;max-width:860px;margin:0 auto;font-family:'Montserrat','DM Sans',sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.prop-doc *{box-sizing:border-box}
+.prop-hd{display:flex;background:#6e5f54;min-height:96px}
+.prop-hdl{width:46%;padding:18px 24px;border-right:1px solid rgba(255,255,255,.35);display:flex;align-items:center}
+.prop-logo{background:var(--logo) no-repeat left center/contain;width:100%;max-width:300px;aspect-ratio:560/90;filter:brightness(0) invert(1);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.prop-hdr{flex:1;padding:16px 26px;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.prop-tit{color:#fff;font:700 28px/1.15 'Playfair Display',Georgia,serif}
+.prop-sub{color:#f0e4d3;font:600 24px/1.15 'Caveat',cursive;margin-top:2px}
+.prop-corpo{padding:24px 34px 8px}
+.prop-doc p{font-size:13.5px;line-height:1.65;margin:0 0 14px;white-space:pre-wrap}
+.prop-info{width:100%;border-collapse:collapse;margin:0 0 22px}
+.prop-info th{background:#6e5f54;color:#fff;width:20%;text-align:left;font:500 12px 'Montserrat',sans-serif;letter-spacing:.04em;text-transform:uppercase;padding:8px 12px;border:0;border-bottom:1px solid #fff}
+.prop-info td{border:0;border-bottom:1px solid #e3d8c6;padding:8px 14px;font-size:13px}
+.prop-sec{font-size:12.5px;letter-spacing:.07em;text-transform:uppercase;color:#815d46;margin:26px 0 6px;font-weight:700}
+.prop-sec-t{font:600 21px/1.25 'Playfair Display',Georgia,serif;margin:0 0 8px;color:#3b3028}
+.prop-pills{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.prop-pills span{border:1px solid #ddd0ba;background:#fff;border-radius:999px;padding:7px 15px;font-size:13px}
+.prop-pills b{color:#815d46;margin-right:6px}
+.prop-itens{width:100%;border-collapse:collapse;margin:8px 0 16px}
+.prop-itens th{background:#e8ddcb;color:#3b3028;text-align:left;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;padding:9px 12px;border:0}
+.prop-itens td{border:0;border-bottom:1px solid #e3d8c6;padding:11px 12px;font-size:13px;vertical-align:top}
+.prop-det{color:#8a7a68;font-size:12.5px;line-height:1.55;margin-top:3px;white-space:pre-wrap}
+.prop-tot{display:flex;justify-content:space-between;align-items:center;background:#6e5f54;color:#f6f1e8;padding:14px 18px;border-radius:10px;font-size:16px;margin:4px 0 8px}
+.prop-ft{margin:26px 34px 24px;padding-top:14px;border-top:1px solid #e3d8c6;font-size:11.5px;color:#8a7a68;line-height:1.6}
+.prop-in{border:0;background:transparent;font:inherit;color:inherit;width:100%;padding:2px 5px;margin:-2px -5px;border-radius:6px;box-sizing:border-box}
+.prop-in:hover{background:rgba(129,93,70,.10)}
+.prop-in:focus{background:rgba(129,93,70,.10);outline:1px solid #d8c9ae}
+.prop-in::placeholder{color:#b3aa9c}
+textarea.prop-in{resize:none;field-sizing:content;min-height:1.5em;line-height:1.65;display:block;font-size:13.5px}
+.prop-hd .prop-in:hover,.prop-hd .prop-in:focus{background:rgba(255,255,255,.14);outline-color:rgba(255,255,255,.4)}
+.prop-hd .prop-in::placeholder{color:rgba(255,255,255,.6)}
+.prop-num{text-align:left}
+.prop-act{all:unset;cursor:pointer;color:#b3aa9c;font-size:15px;padding:2px 5px;border-radius:5px;line-height:1;font-family:inherit}
+.prop-act:hover{color:#3b3028;background:#f3ead9}
+.prop-add{all:unset;cursor:pointer;font-size:13.5px;color:#8a7a68;padding:6px 4px;font-family:inherit}
+.prop-add:hover{color:#3b3028}
+.contr-cl{margin:0 0 16px}
+.contr-cl-h{display:flex;align-items:baseline;gap:7px;margin:0 0 4px}
+.contr-cl-n{font:700 15px 'Playfair Display',Georgia,serif;color:#815d46}
+.contr-cl-t{font:600 16px/1.3 'Playfair Display',Georgia,serif;color:#3b3028;flex:1;min-width:0}
+input.contr-cl-t{font:600 16px/1.3 'Playfair Display',Georgia,serif}
+.contr-assin{display:grid;grid-template-columns:1fr 1fr;gap:44px;margin:58px 0 10px}
+.contr-assin div{border-top:1px solid #6e5f54;padding-top:8px;font-size:12.5px;text-align:center;line-height:1.5}
+.contr-aviso{opacity:.75}
+.prop-bar{max-width:860px;margin:0 auto 12px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+@media (max-width:760px){.prop-corpo{padding:20px 18px 4px}.prop-ft{margin:22px 18px 20px}.prop-hd{flex-wrap:wrap}.prop-hdl{width:100%;border-right:0;border-bottom:1px solid rgba(255,255,255,.35)}.prop-tit{font-size:24px}}
+`;
+const PROP_PRINT_CSS=`
+@page{margin:13mm 12mm 17mm;@bottom-right{content:"Página " counter(page) " de " counter(pages);font-family:'Montserrat',sans-serif;font-size:11px;color:#8a7a68}}
+.lpr.prop-print{padding:0;background:#fff}
+.prop-doc.prop-pdf{border:0;border-radius:0;max-width:none}
+.prop-doc.prop-pdf .prop-itens tr,.prop-doc.prop-pdf .prop-tot,.prop-doc.prop-pdf .prop-pills{break-inside:avoid}
+.prop-doc.prop-pdf .prop-sec{break-after:avoid}
+.prop-doc.prop-pdf .contr-cl-h{break-after:avoid}
+.prop-doc.prop-pdf .contr-assin{break-inside:avoid}
+`;
+function propCssInject(){
+  if(typeof document==='undefined'||document.getElementById('prop-css'))return;
+  const st=document.createElement('style');st.id='prop-css';st.textContent=PROP_CSS;document.head.appendChild(st);
 }
-function crmDocRodape(extra){
-  const lk=LK();
+/* mode: 'edit' (campos no documento) ou 'pdf' (leitura, mesmo desenho). */
+function propDoc(p,mode){
+  if(!p.__modelo)propEnsure(p);
+  const ed=mode==='edit',modelo=!!p.__modelo,lk=LK(),tot=propTotal(p);
   const contato=[lk.idNome||'Nathália Limberger · Arquitetura e Interiores',lk.idTel,lk.idEmail,lk.idCidade].filter(Boolean).join(' · ');
-  return `<div class="rodape">${esc(contato)}${extra?'<br>'+extra:''}</div>`;
+  const txt=(f,ph)=>ed
+    ?`<textarea class="prop-in" rows="1" placeholder="${esc(ph||'')}" onchange="propSet('${p.id}','${f}',this.value,true)" aria-label="${esc(ph||f)}">${esc(p[f]||'')}</textarea>`
+    :(p[f]?`<p>${esc(p[f])}</p>`:'');
+  const tit=(f,ph,cls)=>ed
+    ?`<input class="prop-in ${cls||''}" placeholder="${esc(ph||'')}" value="${esc(p[f]||'')}" onchange="propSet('${p.id}','${f}',this.value,true)" aria-label="${esc(ph||f)}">`
+    :esc(p[f]||'');
+  const sec=(rotulo,fTit,fTxt)=>`
+    <h3 class="prop-sec">${rotulo}</h3>
+    ${ed?`<div class="prop-sec-t">${tit(fTit,'Título da seção')}</div>`:(p[fTit]?`<div class="prop-sec-t">${esc(p[fTit])}</div>`:'')}
+    ${txt(fTxt,'Texto da seção')}`;
+  const infoLinha=(rotulo,valorHtml)=>valorHtml?`<tr><th>${rotulo}</th><td>${valorHtml}</td></tr>`:'';
+  const itens=(p.itens||[]).map(i=>{
+    if(ed&&modelo)return `<tr>
+      <td><b>${esc(i.desc)}</b>
+        <textarea class="prop-in prop-det" rows="1" placeholder="Explica o que acontece nesta etapa…" onchange="propItemSet('${p.id}','${i.id}','detalhe',this.value,true)" aria-label="Explicação da etapa ${esc(i.desc)}">${esc(i.detalhe||'')}</textarea></td>
+      <td style="width:104px">—</td><td style="width:150px">—</td><td style="width:30px"></td></tr>`;
+    if(ed)return `<tr>
+      <td><input class="prop-in" style="font-weight:700" placeholder="Etapa ou item" value="${esc(i.desc||'')}" onchange="propItemSet('${p.id}','${i.id}','desc',this.value,true)" aria-label="Etapa ou item">
+        <textarea class="prop-in prop-det" rows="1" placeholder="Explica o que acontece nesta etapa…" onchange="propItemSet('${p.id}','${i.id}','detalhe',this.value,true)" aria-label="Explicação da etapa">${esc(i.detalhe||'')}</textarea></td>
+      <td style="width:104px"><input type="number" min="0" step="0.5" class="prop-in prop-num" placeholder="—" value="${i.horas||''}" onchange="propItemSet('${p.id}','${i.id}','horas',this.value,true)" aria-label="Horas estimadas"></td>
+      <td style="width:150px"><input type="number" min="0" step="0.01" class="prop-in prop-num" style="font-weight:700" placeholder="0,00" value="${i.valor||''}" onchange="propItemSet('${p.id}','${i.id}','valor',this.value)" aria-label="Valor do item"></td>
+      <td style="width:30px"><button class="prop-act" onclick="propItemDel('${p.id}','${i.id}',this)" aria-label="Excluir item">×</button></td></tr>`;
+    return `<tr><td><b>${esc(i.desc)}</b>${i.detalhe?`<div class="prop-det">${esc(i.detalhe)}</div>`:''}</td>
+      <td style="width:104px">${i.horas?esc(i.horas)+' h':'—'}</td>
+      <td style="width:150px"><b>${brl(i.valor)}</b></td></tr>`;
+  }).join('');
+  return `<div class="prop-doc${mode==='pdf'?' prop-pdf':''}">
+  <header class="prop-hd">
+    <div class="prop-hdl"><div class="prop-logo" role="img" aria-label="Logo ${esc(lk.idNome||'Nathália Limberger')}"></div></div>
+    <div class="prop-hdr">
+      <div class="prop-tit">${tit('titulo','Título da proposta')}</div>
+      ${ed?`<div class="prop-sub">${tit('subtitulo','Frase de abertura')}</div>`:(p.subtitulo?`<div class="prop-sub">${esc(p.subtitulo)}</div>`:'')}
+    </div>
+  </header>
+  <div class="prop-corpo">
+    <table class="prop-info">
+      ${infoLinha('Cliente',modelo?'<span style="color:#8a7a68">{nome do cliente}</span>':ed?`<input class="prop-in" placeholder="Nome do cliente" value="${esc(p.clienteNome||'')}" onchange="propSet('${p.id}','clienteNome',this.value,true)" aria-label="Nome do cliente">`:esc(p.clienteNome||''))}
+      ${infoLinha('Data',fd(p.enviadoEm||iso(new Date())))}
+      ${infoLinha('Validade',ed?`<input type="date" class="prop-in" style="width:160px" value="${propValidade(p)}" onchange="propSet('${p.id}','validadeData',this.value)" aria-label="Válida até">`:fd(propValidade(p)))}
+      ${infoLinha('Tipo',modelo?'<span style="color:#8a7a68">{tipo do projeto}</span>':ed?`<input class="prop-in" placeholder="Ex.: Interiores residencial" value="${esc(p.tipo||'')}" onchange="propSet('${p.id}','tipo',this.value,true)" aria-label="Tipo de projeto">`:esc(p.tipo||''))}
+      ${infoLinha('Área',modelo?'<span style="color:#8a7a68">{área} m²</span>':ed?`<span style="display:flex;align-items:center;gap:4px"><input type="number" min="0" step="0.1" class="prop-in" style="width:90px" placeholder="—" value="${p.area||''}" onchange="propSet('${p.id}','area',this.value,true)" aria-label="Área em metros quadrados"> m²</span>`:(p.area?esc(p.area)+' m²':''))}
+    </table>
+    ${txt('intro','Texto de abertura')}
+    ${sec('Apresentação','apresentacaoTitulo','apresentacao')}
+    ${sec('Processo','processoTitulo','processo')}
+    ${(p.itens||[]).length?`<div class="prop-pills">${p.itens.map((i,n)=>`<span><b>${n+1}</b>${esc(i.desc||'Etapa')}</span>`).join('')}</div>`:''}
+    <h3 class="prop-sec">Etapas e investimento</h3>
+    <table class="prop-itens"><tr><th>Etapa</th><th style="width:104px">Horas est.</th><th style="width:150px">Valor</th>${ed?'<th style="width:30px"></th>':''}</tr>
+    ${itens||`<tr><td colspan="${ed?4:3}" style="color:#8a7a68">Nenhuma etapa ainda.</td></tr>`}
+    </table>
+    ${ed&&!modelo?`<button class="prop-add" onclick="propItemAdd('${p.id}')">+ etapa ou item</button>`:''}
+    <div class="prop-tot"><span>Investimento total</span><b>${modelo?'{valor da precificação}':brl(tot)}</b></div>
+    <h3 class="prop-sec">Condições</h3>
+    ${txt('condicoes','Condições de pagamento e combinados')}
+    ${sec('Prazos','prazoTitulo','prazo')}
+    <p>Esta proposta é válida até <b>${fd(propValidade(p))}</b>.</p>
+    ${(ed||p.obs)?`<h3 class="prop-sec">Observações</h3>${txt('obs','Observações (opcional)')}`:''}
+    ${sec('Aceite','aceiteTitulo','aceite')}
+  </div>
+  <footer class="prop-ft">${esc(contato)}</footer>
+</div>`;
 }
 function propPdf(id){
   const p=propF(id);if(!p)return;
-  const s=propSnapshot(p);
-  const html=`<div class="pdq crm-doc">${crmDocCss}
-  ${crmDocCabecalho(s.titulo,[['Cliente',esc(s.cliente)],['Data',fd(s.data)],['Validade',fd(s.validadeData)],['Tipo',esc(s.tipo)],['Área',s.area?esc(s.area)+' m²':'']])}
-  ${s.intro?`<p>${esc(s.intro)}</p>`:''}
-  <h3>Etapas e investimento</h3>
-  <table><tr><th>Item</th><th style="width:110px">Horas est.</th><th style="width:150px">Valor</th></tr>
-  ${s.itens.map(i=>`<tr><td><b>${esc(i.desc)}</b>${i.detalhe?`<div class="det">${esc(i.detalhe)}</div>`:''}</td><td>${i.horas?esc(i.horas)+' h':'—'}</td><td><b>${brl(i.valor)}</b></td></tr>`).join('')}
-  </table>
-  <div class="tot"><span>Investimento total</span><b>${brl(s.total)}</b></div>
-  ${s.condicoes?`<h3>Condições</h3><p>${esc(s.condicoes)}</p>`:''}
-  ${s.obs?`<h3>Observações</h3><p>${esc(s.obs)}</p>`:''}
-  <p>Para aceitar, é só responder pelo link de aceite enviado junto com esta proposta, ou confirmar por escrito. Proposta válida até ${fd(s.validadeData)}.</p>
-  </div>${crmDocRodape('')}</div>`;
-  crmPrint(html,'Proposta - '+(p.clienteNome||'cliente'));
+  propCssInject();
+  const d=document.createElement('div');d.className='lpr prop-print';
+  d.innerHTML=`<style>${PROP_CSS}${PROP_PRINT_CSS}</style>${propDoc(p,'pdf')}`;
+  document.body.appendChild(d);document.body.classList.add('pl');
+  const tituloAnt=document.title;document.title='Proposta - '+(p.clienteNome||'cliente');
+  const done=()=>{d.remove();document.body.classList.remove('pl');document.title=tituloAnt};
+  const go=()=>{window.addEventListener('afterprint',done,{once:true});try{window.print()}catch(e){done();toast('Use Ctrl+P para salvar em PDF.')}};
+  const im=[...d.querySelectorAll('img')].filter(i=>!i.complete);
+  if(!im.length)go();
+  else Promise.race([Promise.all(im.map(i=>new Promise(r=>{i.onload=i.onerror=r}))),new Promise(r=>setTimeout(r,4000))]).then(go);
 }
-function contrPdf(id){
-  const c=contrF(id);if(!c)return;
-  const html=`<div class="pdq crm-doc">${crmDocCss}
-  ${crmDocCabecalho(c.titulo,[['Contratante',esc(c.contratante)],['Contratada',esc(c.contratada)],['Valor',brl(c.valor)],['Cidade e data',esc([c.cidade,fd(c.data)].filter(Boolean).join(', '))]])}
-  ${c.clausulas.map((cl,i)=>`<h3>${i+1}. ${esc(cl.titulo)}</h3><p>${esc(cl.texto)}</p>`).join('')}
-  <div class="assin"><div>${esc(c.contratante)}<br><small>Contratante</small></div><div>${esc(c.contratada)}<br><small>Contratada</small></div></div>
-  </div>${crmDocRodape('Minuta editável gerada pelo sistema. Não substitui revisão jurídica antes da assinatura.')}</div>`;
-  crmPrint(html,'Contrato - '+(c.contratante||'cliente'));
+
+/* ===== modelos padrão: edição só em Configurações > Modelos =====
+   O documento-modelo é o mesmo desenho do cliente, com os campos de
+   cada proposta/contrato como {campo}. Editar aqui muda o padrão das
+   próximas; no CRM fica só o botão de aplicar o modelo. */
+function propModeloDoc(){
+  const m=propModelo();
+  const p={id:PROP_MODELO_ID,__modelo:true,clienteNome:'',tipo:'',area:'',
+    validadeDias:m.validadeDias,validadeData:'',enviadoEm:iso(new Date()),
+    itens:Object.keys(PROP_ETAPA_TXT).map((e,i)=>({id:'metapa'+i,desc:e,detalhe:m.etapaTxt[e]||'',horas:'',valor:''}))};
+  PROP_TXT.forEach(f=>{p[f]=m[f]});
+  return p;
+}
+function contrModeloDoc(){
+  const m=contrModeloEdit();
+  const c={id:CONTR_MODELO_ID,__modelo:true,contratante:'',contratada:'',cidade:'',data:iso(new Date()),valor:0,
+    clausulas:m.clausulas.map(x=>Object.assign({},x))};
+  CONTR_TXT.forEach(f=>{c[f]=m[f]});
+  return c;
+}
+function modelosPropHtml(){
+  propCssInject();
+  const m=propModelo();
+  return `<p class="more" style="margin:0 0 12px">Textos que já vêm preenchidos nas próximas propostas. Clique nos textos do documento pra editar, igual ao que o cliente recebe. Nome, tipo, área, horas e valores entram de cada orçamento.</p>
+  ${propDoc(propModeloDoc(),'edit')}
+  <div class="tctop" style="margin:14px 0 0"><span>Validade padrão</span>
+    <input type="number" min="1" step="1" class="ci" style="width:80px" value="${m.validadeDias||15}" onchange="propModeloSet('validadeDias',this.value)" aria-label="Validade padrão em dias"><span>dias</span>
+    <small class="mu">Também dá pra ajustar pela data de validade no documento.</small></div>`;
+}
+function modelosContrHtml(){
+  propCssInject();
+  return `<p class="more" style="margin:0 0 12px">Textos e cláusulas que já vêm preenchidos nos próximos contratos. Clique nos textos e nas cláusulas pra editar, adicionar, mover e excluir, igual ao que o cliente recebe. Os {campos} são trocados pelos dados de cada contrato quando ele é gerado: {cliente}, {escritório}, {projeto}, {tipo}, {valor}, {condicoes}, {itens}, {dataAceite}, {cidade} e {data}.</p>
+  ${contrDoc(contrModeloDoc(),'edit')}`;
 }
 
 /* ================= painel da proposta no orçamento ================= */
-let propModeloOpen=false,contrOpenFor='';
-const taStyle='width:100%;min-height:76px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit';
+let contrOpenFor='';
 function propPanel(o){
   const p=propDeOrc(o.id);
   const aberto=propOpenFor===o.id;
   const head=`<div class="cfb" id="prop-panel" style="margin-top:26px"><div class="cfh"><button class="cfq" onclick="propOpenFor=propOpenFor==='${o.id}'?'':'${o.id}';render()"><span class="chv${aberto?' o':''}">›</span><span><b>Proposta para o cliente</b><small>${p?esc(p.status)+' · '+brl(propTotal(p))+' · validade '+fd(propValidade(p)):'gerada deste orçamento, com link de aceite'}</small></span></button></div>`;
   if(!aberto)return head+'</div>';
-  if(!p)return head+`<div class="cfx"><p class="more" style="margin:0 0 12px">A proposta nasce dos itens e do valor deste orçamento. Depois de criada, textos, itens, valores, condições e validade são todos editáveis, sem mexer na precificação.</p><button class="btn" onclick="propCriar('${o.id}');render()">Criar proposta deste orçamento</button></div></div>`;
+  if(!p)return head+`<div class="cfx"><p class="more" style="margin:0 0 12px">A proposta nasce dos itens e do valor deste orçamento, já como documento de apresentação: abertura, apresentação do escritório, como funciona, etapas explicadas, investimento, condições, prazo e aceite. Tu edita direto no documento, igual ao escopo, e o PDF e o link de aceite saem iguais.</p><button class="btn" onclick="propCriar('${o.id}');render()">Criar proposta deste orçamento</button></div></div>`;
+  propCssInject();propEnsure(p);
   const k=calcO(o),tot=propTotal(p),dif=Math.round((tot-k.fin)*100)/100;
-  const m=propModelo(),contr=contrDeProp(p.id);
+  const contr=contrDeProp(p.id);
   const resp=p.resposta;
   return head+`<div class="cfx">
   <div class="tctop" style="margin:0 0 12px"><span class="pill" style="background:var(--chip);color:var(--ink)">${esc(p.status)}</span>
@@ -575,38 +871,21 @@ function propPanel(o){
     ${resp?`<small class="mu">${resp.tipo==='Aceita'?'aceita':'recusada'} por ${esc(resp.nome)} em ${fd(resp.data)} (${esc(resp.origem)})</small>`:''}
     ${p.convertido?`<button class="btn ghost" onclick="nav('project','${p.convertido.pid}')">Abrir projeto criado</button>`:''}
   </div>
-  <div class="ofg">
-    <div><label>Título da proposta</label><input value="${esc(p.titulo)}" onchange="propSet('${p.id}','titulo',this.value)"></div>
-    <div><label>Nome do cliente ou contato</label><input value="${esc(p.clienteNome)}" onchange="propSet('${p.id}','clienteNome',this.value)"></div>
-    <div><label>WhatsApp do contato</label><input value="${esc((p.contato||{}).tel||'')}" onchange=\"propContatoSet('${p.id}','tel',this.value)\"></div>
-    <div><label>E-mail do contato</label><input value="${esc((p.contato||{}).email||'')}" onchange=\"propContatoSet('${p.id}','email',this.value)\"></div>
-    <div><label>Cidade do contato</label><input value="${esc((p.contato||{}).cidade||'')}" onchange=\"propContatoSet('${p.id}','cidade',this.value)\"></div>
-    <div><label>Validade (dias)</label><input type="number" min="1" step="1" value="${p.validadeDias||15}" onchange="propSet('${p.id}','validadeDias',Math.max(1,Math.floor(Number(this.value)||15)))"></div>
-    <div><label>Válida até</label><input type="date" value="${propValidade(p)}" onchange="propSet('${p.id}','validadeData',this.value)"></div>
+  <div class="prop-bar"><span class="mu" style="font-size:13px">Clique nos textos do documento pra editar. É assim que ele sai no PDF e no link de aceite.</span></div>
+  ${propDoc(p,'edit')}
+  <p class="more" style="margin:14px auto 0;max-width:860px">Valor da precificação deste orçamento: ${brl(k.fin)}.${dif!==0?' A proposta está '+(dif>0?brl(dif)+' acima':brl(-dif)+' abaixo')+' desse valor, pelo que foi editado nas etapas.':' As etapas batem com a precificação.'}</p>
+  <div class="ofg" style="margin-top:16px">
+    <div><label>WhatsApp do contato</label><input value="${esc((p.contato||{}).tel||'')}" onchange="propContatoSet('${p.id}','tel',this.value)"></div>
+    <div><label>E-mail do contato</label><input value="${esc((p.contato||{}).email||'')}" onchange="propContatoSet('${p.id}','email',this.value)"></div>
+    <div><label>Cidade do contato</label><input value="${esc((p.contato||{}).cidade||'')}" onchange="propContatoSet('${p.id}','cidade',this.value)"></div>
+    <div><label>Validade padrão (dias, se apagar a data do documento)</label><input type="number" min="1" step="1" value="${p.validadeDias||15}" onchange="propSet('${p.id}','validadeDias',Math.max(1,Math.floor(Number(this.value)||15)))"></div>
   </div>
-  <label>Texto de abertura</label>
-  <textarea style="${taStyle}" onchange="propSet('${p.id}','intro',this.value)">${esc(p.intro)}</textarea>
-  <h3 class="sec">Itens da proposta</h3>
-  <div class="tw"><table style="min-width:640px"><tr><th>Item</th><th>Detalhe</th><th style="width:100px">Horas</th><th style="width:150px">Valor (R$)</th><th></th></tr>
-  ${p.itens.map(i=>`<tr>
-    <td><input class="ci" style="width:100%" value="${esc(i.desc)}" onchange="propItemSet('${p.id}','${i.id}','desc',this.value)" aria-label="Item"></td>
-    <td><input class="ci" style="width:100%" value="${esc(i.detalhe||'')}" onchange="propItemSet('${p.id}','${i.id}','detalhe',this.value)" aria-label="Detalhe"></td>
-    <td><input type="number" min="0" step="0.5" class="ci" style="width:90px" value="${i.horas||''}" onchange="propItemSet('${p.id}','${i.id}','horas',this.value)" aria-label="Horas estimadas"></td>
-    <td><input type="number" min="0" step="0.01" class="ci" style="width:140px" value="${i.valor||''}" onchange="propItemSet('${p.id}','${i.id}','valor',this.value)" aria-label="Valor do item"></td>
-    <td><button class="x" onclick="propItemDel('${p.id}','${i.id}',this)" aria-label="Excluir item">×</button></td></tr>`).join('')}
-  </table></div>
-  <div class="tctop" style="margin:10px 0"><button class="btn ghost" onclick="propItemAdd('${p.id}')">+ Item</button>
-    <button class="btn ghost" onclick="propRecalcular('${p.id}',this)">Refazer itens pelo orçamento</button>
-    <span style="margin-left:auto">Total da proposta: <b>${brl(tot)}</b></span></div>
-  <p class="more" style="margin:0 0 12px">Valor da precificação deste orçamento: ${brl(k.fin)}.${dif!==0?' A proposta está '+(dif>0?brl(dif)+' acima':brl(-dif)+' abaixo')+' desse valor, pelo que foi editado nos itens.':' Os itens batem com a precificação.'}</p>
-  <label>Condições de pagamento e combinados</label>
-  <textarea style="${taStyle}" onchange="propSet('${p.id}','condicoes',this.value)">${esc(p.condicoes)}</textarea>
-  <label>Observações (opcional)</label>
-  <textarea style="${taStyle};min-height:52px" onchange="propSet('${p.id}','obs',this.value)">${esc(p.obs||'')}</textarea>
   <div class="tctop" style="margin:16px 0 0">
     <button class="btn" onclick="propPdf('${p.id}')">Gerar PDF</button>
     <button class="btn" onclick="propCopiarLink('${p.id}')">Copiar link de aceite</button>
     <button class="btn ghost" onclick="propWhats('${p.id}')">Enviar no WhatsApp</button>
+    <button class="btn ghost" onclick="propRecalcular('${p.id}',this)">Refazer etapas pelo orçamento</button>
+    <button class="btn ghost" onclick="propAplicarModelo('${p.id}',this)">Aplicar modelo padrão</button>
     ${p.status==='Rascunho'?`<button class="btn ghost" onclick="propEnviar(propF('${p.id}'));render()">Marcar como enviada</button>`:''}
   </div>
   <p class="more" style="margin:10px 0 0">O link abre a proposta sem login, com aceite e recusa pedindo o nome. Se a resposta não voltar sozinha para o sistema, a página do cliente entrega um código para colar aqui embaixo.</p>
@@ -621,47 +900,25 @@ function propPanel(o){
   </div>
   <div class="tctop" style="margin:0"><input id="prop-codigo" class="ci" style="flex:1;min-width:220px" placeholder="Colar código de resposta do cliente"><button class="btn ghost" onclick="propCodigoColar('${p.id}')">Aplicar código</button></div>
   <p class="more" style="margin:10px 0 0">Ao registrar o aceite, o contato vira cliente (sem duplicar quem já existe) e o projeto é criado uma vez só, com tarefas padrão, horas previstas e parcelas das condições do orçamento.</p>`:''}
-  <div class="cfb" style="margin-top:20px"><div class="cfh"><button class="cfq" onclick="propModeloOpen=!propModeloOpen;render()"><span class="chv${propModeloOpen?' o':''}">›</span><span><b>Modelo padrão da proposta</b><small>textos que já vêm preenchidos nas próximas propostas</small></span></button></div>
-  ${propModeloOpen?`<div class="cfx">
-    <div class="ofg"><div><label>Título padrão</label><input value="${esc(m.titulo)}" onchange="propModeloSet('titulo',this.value)"></div>
-    <div><label>Validade padrão (dias)</label><input type="number" min="1" step="1" value="${m.validadeDias}" onchange="propModeloSet('validadeDias',this.value)"></div></div>
-    <label>Texto de abertura padrão</label><textarea style="${taStyle}" onchange="propModeloSet('intro',this.value)">${esc(m.intro)}</textarea>
-    <label>Condições padrão</label><textarea style="${taStyle}" onchange="propModeloSet('condicoes',this.value)">${esc(m.condicoes)}</textarea>
-    <div class="tctop" style="margin:12px 0 0"><button class="btn ghost" onclick="propAplicarModelo('${p.id}',this)">Aplicar modelo nesta proposta</button></div>
-  </div>`:''}</div>
   ${contrPanel(p,contr)}
   </div></div>`;
 }
 function contrPanel(p,contr){
   if(p.status!=='Aceita'&&!contr)return '';
   const aberto=contrOpenFor===p.id;
-  const head=`<div class="cfb" style="margin-top:14px"><div class="cfh"><button class="cfq" onclick="contrOpenFor=contrOpenFor==='${p.id}'?'':'${p.id}';render()"><span class="chv${aberto?' o':''}">›</span><span><b>Contrato</b><small>${contr?esc(contr.status)+(contr.assinadoEm?' em '+fd(contr.assinadoEm):'')+' · minuta editável':'gerar da proposta aceita'}</small></span></button></div>`;
+  const head=`<div class="cfb" style="margin-top:14px"><div class="cfh"><button class="cfq" onclick="contrOpenFor=contrOpenFor==='${p.id}'?'':'${p.id}';render()"><span class="chv${aberto?' o':''}">›</span><span><b>Contrato</b><small>${contr?esc(contr.status)+(contr.assinadoEm?' em '+fd(contr.assinadoEm):'')+' · documento editável':'gerar da proposta aceita'}</small></span></button></div>`;
   if(!aberto)return head+'</div>';
-  if(!contr)return head+`<div class="cfx"><p class="more" style="margin:0 0 12px">A minuta nasce da proposta aceita, com cliente, projeto, valor e condições preenchidos. As cláusulas são editáveis e o modelo padrão também.</p><button class="btn" onclick="contrGerar('${p.id}')">Gerar minuta de contrato</button></div></div>`;
-  const c=contr;
+  if(!contr)return head+`<div class="cfx"><p class="more" style="margin:0 0 12px">O contrato nasce da proposta aceita, já como documento na tua identidade, com cliente, projeto, valor e condições preenchidos. Tu edita direto no documento, igual à proposta, e o PDF sai igual.</p><button class="btn" onclick="contrGerar('${p.id}')">Gerar contrato</button></div></div>`;
+  const c=contr;contrEnsure(c);propCssInject();
   return head+`<div class="cfx">
-  <p class="bn" style="margin:0 0 14px">Minuta editável gerada pelo sistema. Ela não substitui revisão jurídica antes da assinatura.</p>
-  <div class="ofg">
-    <div><label>Título</label><input value="${esc(c.titulo)}" onchange="contrSet('${c.id}','titulo',this.value)"></div>
-    <div><label>Contratante</label><input value="${esc(c.contratante)}" onchange="contrSet('${c.id}','contratante',this.value)"></div>
-    <div><label>Contratada</label><input value="${esc(c.contratada)}" onchange="contrSet('${c.id}','contratada',this.value)"></div>
-    <div><label>Valor (R$)</label><input type="number" min="0" step="0.01" value="${c.valor||''}" onchange="contrSet('${c.id}','valor',Number(this.value)||0)"></div>
-    <div><label>Cidade</label><input value="${esc(c.cidade||'')}" onchange="contrSet('${c.id}','cidade',this.value)"></div>
-    <div><label>Data</label><input type="date" value="${c.data||''}" onchange="contrSet('${c.id}','data',this.value)"></div>
-  </div>
-  <h3 class="sec">Cláusulas</h3>
-  ${c.clausulas.map((cl,i)=>`<div style="margin-bottom:14px">
-    <div class="tctop" style="margin:0 0 6px"><b>${i+1}.</b>
-      <input class="ci" style="flex:1;min-width:200px" value="${esc(cl.titulo)}" onchange="contrClSet('${c.id}','${cl.id}','titulo',this.value);render()" aria-label="Título da cláusula">
-      <button class="btn ghost" ${i===0?'disabled':''} onclick="contrClMover('${c.id}','${cl.id}',-1)" aria-label="Mover cláusula para cima">↑</button>
-      <button class="btn ghost" ${i===c.clausulas.length-1?'disabled':''} onclick="contrClMover('${c.id}','${cl.id}',1)" aria-label="Mover cláusula para baixo">↓</button>
-      <button class="x" onclick="contrClDel('${c.id}','${cl.id}',this)" aria-label="Excluir cláusula">×</button></div>
-    <textarea style="${taStyle}" onchange="contrClSet('${c.id}','${cl.id}','texto',this.value)">${esc(cl.texto)}</textarea>
-  </div>`).join('')}
-  <div class="tctop" style="margin:0">
-    <button class="btn ghost" onclick="contrClAdd('${c.id}')">+ Cláusula</button>
+  <div class="tctop" style="margin:0 0 12px"><span class="pill" style="background:var(--chip);color:var(--ink)">${esc(c.status)}</span>
+    ${c.assinadoEm?`<small class="mu">assinado em ${fd(c.assinadoEm)}</small>`:''}
+    <small class="mu">Minuta editável, não substitui revisão jurídica.</small></div>
+  <div class="prop-bar"><span class="mu" style="font-size:13px">Clique nos textos e nas cláusulas do documento pra editar. É assim que ele sai no PDF.</span></div>
+  ${contrDoc(c,'edit')}
+  <div class="tctop" style="margin:16px 0 0">
     <button class="btn" onclick="contrPdf('${c.id}')">Gerar PDF do contrato</button>
-    <button class="btn ghost" onclick="contrSalvarModelo('${c.id}',this)">Salvar cláusulas como modelo padrão</button>
+    <button class="btn ghost" onclick="contrAplicarModelo('${c.id}',this)">Aplicar modelo padrão</button>
   </div>
   ${c.status!=='Assinado'?`<div class="tctop" style="margin:16px 0 0"><span>Assinado em</span><input id="contr-ass-data" type="date" class="ci" value="${iso(new Date())}"><button class="btn ghost" onclick="contrAssinar('${c.id}')">Marcar como assinado</button></div>`
     :`<p class="more" style="margin:16px 0 0">Assinado em ${fd(c.assinadoEm)}. A data também ficou no projeto.</p>`}

@@ -1,4 +1,4 @@
-/* administracao.js - Oportunidades, horas, base de preços, editor de orçamento, lançamentos, backup e aparência. Trecho movido do index.html original, sem mudança de lógica. */
+/* administracao.js - Oportunidades, horas, base de preços, editor de orçamento, lançamentos e aparência. Trecho movido do index.html original, sem mudança de lógica. */
 const OPE=['Novo contato','Em conversa','Proposta enviada','Aprovado','Perdido'];
 const CLS={'Novo contato':'Lead','Em conversa':'Em conversa','Proposta enviada':'Proposta enviada'};
 const tipoProj=p=>tiposTxt(p); /* tipo unificado, seleção múltipla */
@@ -394,15 +394,6 @@ function fpgPortal(p){
   const l=fpFluxo(p.id,true),t=l.reduce((a,o)=>a+o.v,0),pg=l.filter(o=>o.pago).reduce((a,o)=>a+o.v,0);
   return `<h2>Pagamentos a fornecedores</h2><p class="more" style="margin-bottom:6px">O que você contratou com cada fornecedor, o que já foi pago e o que vence a cada mês.</p>${l.length?fpTiles(t,pg,t-pg)+fpFluxoPorForn(l)+'<h3 class="sec">A pagar por mês</h3>'+fpFluxoMeses(l,false):'<p class="empty">Nenhum pagamento a fornecedor cadastrado ainda.</p>'}`;
 }
-
-/* ===== backup ===== */
-let bkTxt='';
-function bkGen(){bkTxt=JSON.stringify({app:'nl-gestao',v:2,at:new Date().toISOString(),db});render()}
-function bkCopy(){const e=document.getElementById('bkt');if(!e)return;e.select();let ok=false;try{ok=document.execCommand('copy')}catch(x){}if(ok)toast('Backup copiado.');else if(navigator.clipboard)navigator.clipboard.writeText(e.value).then(()=>toast('Backup copiado.'),()=>toast('Selecione o texto e copie (Ctrl+C).'));else toast('Selecione o texto e copie (Ctrl+C).')}
-function bkDown(){const b=new Blob([bkTxt],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='backup-nl-gestao-'+iso(new Date())+'.json';document.body.appendChild(a);a.click();a.remove();toast('Se o download não começar, use Copiar e cole num arquivo de texto.')}
-function bkFile(inp){const f=inp.files&&inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const e=document.getElementById('bki');if(e)e.value=r.result;toast('Arquivo carregado. Revise e clique em Restaurar.')};r.readAsText(f)}
-function bkRestore(btn){const e=document.getElementById('bki');let o;try{o=JSON.parse((e&&e.value)||'')}catch(x){toast('Texto inválido: cole o backup completo.');return}const d=o&&o.db?o.db:o;if(!d||!Array.isArray(d.clients)){toast('Esse arquivo não parece um backup do sistema.');return}if(!sure(btn,'bkr','Confirmar: substituir meus dados'))return;Object.keys(d).forEach(k=>{db[k]=d[k]});if(!db.cfg)db.cfg=defCfg();save();render();toast('Backup restaurado.')}
-const bkHtml=()=>`<div class="tcard"><h3>Backup dos dados</h3><p class="more" style="margin:0 0 10px">Gere um backup antes de grandes mudanças e guarde o arquivo fora do navegador. Ele também serve para levar os dados para a versão com Supabase.</p><div class="tctop"><button class="btn" onclick="bkGen()">Gerar backup</button>${bkTxt?`<button class="btn ghost" onclick="bkCopy()">Copiar</button><button class="btn ghost" onclick="bkDown()">Baixar arquivo</button>`:''}</div>${bkTxt?`<textarea id="bkt" class="ci tcs" readonly style="min-height:90px">${esc(bkTxt)}</textarea>`:''}<h3 style="margin-top:18px">Restaurar backup</h3><div class="tctop"><label class="btn ghost" style="cursor:pointer">Escolher arquivo<input type="file" accept=".json,application/json" style="display:none" onchange="bkFile(this)"></label></div><textarea id="bki" class="ci tcs" placeholder="Ou cole aqui o texto do backup" style="min-height:70px"></textarea><div class="tcb"><button class="btn ghost" onclick="bkRestore(this)">Restaurar (substitui os dados atuais)</button></div></div>`;
 
 /* ===== fotos dos itens e filtros de categoria ===== */
 let cpf='*',bcf='*';

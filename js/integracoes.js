@@ -137,7 +137,7 @@ function rotaBtns(p){
 const GCAL_ESCOPO='https://www.googleapis.com/auth/calendar.events openid email';
 const gcalClientId=()=>((window.NL_CONFIG||{}).googleClientId||'').trim();
 let gcalToken='',gcalTokenExp=0,gcalErro='',gcalFila=Promise.resolve(),gcalClient=null,gcalPendente=null;
-let gcalEstado='',gcalTentativaSilenciosa=0,gcalRenovando=null;
+let gcalEstado='',gcalTentativaSilenciosa=0,gcalRenovando=null,gcalOpen=false;
 const gcalLigado=()=>{try{return localStorage.getItem('nl-gcal-on')==='1'}catch(e){return false}};
 const gcalConta=()=>{try{return localStorage.getItem('nl-gcal-email')||''}catch(e){return ''}};
 const gcalTokenValido=()=>!!gcalToken&&Date.now()<gcalTokenExp-60000;
@@ -219,11 +219,9 @@ function gcalRenovaSilencioso(){
   if(agora-gcalTentativaSilenciosa<5*60*1000)return;
   gcalTentativaSilenciosa=agora;gcalEstado='renovando';
   gcalPedeToken(false).then(async()=>{
-    gcalEstado='conectado';gcalErro='';await gcalDescobreConta();
-    if(typeof view!=='undefined'&&view==='agenda'&&typeof render==='function')render();
+    gcalEstado='conectado';gcalErro='';await gcalDescobreConta();drawGcal();
   }).catch(()=>{
-    gcalEstado='reconecte';
-    if(typeof view!=='undefined'&&view==='agenda'&&typeof render==='function')render();
+    gcalEstado='reconecte';drawGcal();
   });
 }
 async function gcalApi(metodo,caminho,corpo){
@@ -231,11 +229,11 @@ async function gcalApi(metodo,caminho,corpo){
   const r=await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events'+caminho,{
     method:metodo,headers:{Authorization:'Bearer '+tk,'Content-Type':'application/json'},
     body:corpo?JSON.stringify(corpo):undefined});
-  if(r.status===401){gcalToken='';gcalTokenExp=0;gcalEstado='reconecte';throw new Error('O Google pediu uma nova autorização. Toca em Reconectar no card da agenda, tua conexão e teus eventos continuam guardados.')}
+  if(r.status===401){gcalToken='';gcalTokenExp=0;gcalEstado='reconecte';throw new Error('O Google pediu uma nova autorização. Toca em Reconectar no ícone do Google Agenda, ao lado do sino, tua conexão e teus eventos continuam guardados.')}
   if(!r.ok&&r.status!==404&&r.status!==410)throw new Error('Google Agenda respondeu '+r.status+'.');
   return r;
 }
-function gcalAvisa(msg){gcalErro=msg||'';if(msg&&typeof toast==='function')toast(msg)}
+function gcalAvisa(msg){gcalErro=msg||'';if(msg&&typeof toast==='function')toast(msg);if(typeof drawGcal==='function')drawGcal()}
 /* Enfileira pra não duplicar evento em salvamentos seguidos. Nunca lança. */
 function gcalSync(e){
   if(!e||!gcalClientId()||!gcalLigado())return;
@@ -281,25 +279,42 @@ function gcalDisconnect(){
   if(typeof toast==='function')toast('Google Agenda desconectado. Os eventos já criados lá continuam lá.');
   render();
 }
-function gcalCard(){
+/* Ícone do Google Agenda ao lado do sino (27/12/2026): o bloco que
+   ficava no topo da agenda virou este ícone com pontinho de estado.
+   Verde conectado, âmbar renovando/reconecte, cinza e sem cor
+   desconectado. Clicar abre as mesmas opções do bloco (conectar,
+   reconectar, desconectar) mais sincronizar agora. A sincronização
+   em si não mudou: mesmos gcalSync/gcalRemove e renovação silenciosa,
+   que agora dispara em qualquer tela ao desenhar o ícone. */
+function gcalCard(){return ''} /* bloco antigo: se um agenda.js em cache chamar, não volta */
+function gcalIcone(){
+  return `<svg viewBox="0 0 48 48" width="23" height="23" aria-hidden="true"><clipPath id="gcalclip"><rect x="6" y="9" width="36" height="33" rx="5"/></clipPath><g clip-path="url(#gcalclip)"><rect x="6" y="9" width="36" height="33" fill="#fff"/><rect x="6" y="9" width="36" height="10" fill="#4285F4"/><rect x="34" y="9" width="8" height="10" fill="#EA4335"/><rect x="6" y="34" width="8" height="8" fill="#34A853"/><rect x="34" y="34" width="8" height="8" fill="#FBBC04"/></g><rect x="6" y="9" width="36" height="33" rx="5" fill="none" stroke="#b9beb9"/><rect x="13" y="5" width="4" height="10" rx="2" fill="#4285F4"/><rect x="31" y="5" width="4" height="10" rx="2" fill="#4285F4"/><text x="24" y="35" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#4285F4">31</text></svg>`;
+}
+function gcalSyncNow(){
+  if(!gcalLigado())return;
+  const hoje=iso(new Date()),fut=db.events.filter(e=>e.data&&e.data>=hoje);
+  fut.forEach(gcalSync);
+  if(typeof toast==='function')toast(fut.length?'Sincronizando '+fut.length+' compromisso(s) futuro(s) com o Google Agenda.':'Nenhum compromisso futuro pra sincronizar.');
+  drawGcal();
+}
+function drawGcal(){
+  const el=document.getElementById('gcal');if(!el)return;
   if(gcalLigado()&&!gcalTokenValido())setTimeout(gcalRenovaSilencioso,0);
   const st=gcalStatus(),conta=gcalConta();
-  const titulo=st==='conectado'?'Google Agenda: conectado':st==='renovando'?'Google Agenda: renovando conexão':st==='reconecte'?'Google Agenda: reconecte pra sincronizar':'Google Agenda: não conectado';
+  const rotulo=st==='conectado'?'Google Agenda conectado':st==='renovando'?'Google Agenda renovando conexão':st==='reconecte'?'Google Agenda: reconecte pra sincronizar':'Google Agenda não conectado';
+  const cls=st==='conectado'?'on':(st==='renovando'||st==='reconecte')?'warn':'off';
   const corpo=st==='sem-credencial'
     ?'<p class="more" style="padding:0">Falta o Client ID no config.js pra conectar.</p>'
     :st==='conectado'||st==='renovando'||st==='reconecte'
-    ?`<p class="more" style="padding:0 0 8px">${st==='conectado'
+    ?`<p class="more" style="padding:0">${st==='conectado'
         ?`Compromissos criados, editados ou excluídos aqui sincronizam com teu Google Agenda${conta?' ('+esc(conta)+')':''}, e a notificação no celular vem do app dele.`
         :st==='renovando'
         ?`Tua conexão${conta?' com '+esc(conta):''} continua guardada. Estou renovando a autorização do Google em silêncio.`
         :`Tua conexão${conta?' com '+esc(conta):''} continua guardada, mas o Google pediu uma nova autorização neste aparelho. Um toque em Reconectar resolve, sem perder eventos nem compromissos.`}</p>
-      ${gcalErro?`<p class="more" style="padding:0 0 8px;color:var(--late)">${esc(gcalErro)}</p>`:''}
-      <button class="btn${st==='reconecte'?'':' ghost'}" onclick="gcalConnect()">Reconectar</button> <button class="btn ghost" onclick="gcalDisconnect()">Desconectar</button>`
-    :`<p class="more" style="padding:0 0 8px">Conecta tua conta Google pra os compromissos daqui aparecerem no teu Google Agenda e notificarem no celular. A autorização é na tela do próprio Google, nenhuma senha é pedida aqui. Cada aparelho e navegador conecta uma vez.</p>
-      ${gcalErro?`<p class="more" style="padding:0 0 8px;color:var(--late)">${esc(gcalErro)}</p>`:''}
-      <button class="btn" onclick="gcalConnect()">Conectar Google Agenda</button>`;
-  return `<details ${st==='reconecte'||st==='nao-conectado'?'open ':''}style="border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:12px 16px;margin-bottom:16px">
-    <summary style="cursor:pointer;font-weight:600">${titulo}</summary>
-    <div style="margin-top:10px">${corpo}</div>
-  </details>`;
+      ${gcalErro?`<p class="more" style="padding:8px 0 0;color:var(--late)">${esc(gcalErro)}</p>`:''}
+      <div class="gacts">${st==='conectado'?'<button class="btn" onclick="gcalSyncNow()">Sincronizar agora</button>':`<button class="btn${st==='reconecte'?'':' ghost'}" onclick="gcalConnect()">Reconectar</button>`}<button class="btn ghost" onclick="gcalDisconnect()">Desconectar</button></div>`
+    :`<p class="more" style="padding:0">Conecta tua conta Google pra os compromissos daqui aparecerem no teu Google Agenda e notificarem no celular. A autorização é na tela do próprio Google, nenhuma senha é pedida aqui. Cada aparelho e navegador conecta uma vez.</p>
+      ${gcalErro?`<p class="more" style="padding:8px 0 0;color:var(--late)">${esc(gcalErro)}</p>`:''}
+      <div class="gacts"><button class="btn" onclick="gcalConnect()">Conectar Google Agenda</button></div>`;
+  el.innerHTML=`<button type="button" class="gb ${cls}" aria-label="${rotulo}" aria-expanded="${gcalOpen?'true':'false'}" title="${rotulo}" onclick="gcalOpen=!gcalOpen;if(gcalOpen&&typeof bellOpen!=='undefined'&&bellOpen){bellOpen=false;drawBell()}drawGcal()">${gcalIcone()}<span class="gdot"></span></button>${gcalOpen?`<div class="gpn" role="dialog" aria-label="Google Agenda"><h3>${rotulo}</h3>${corpo}</div>`:''}`;
 }

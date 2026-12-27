@@ -380,6 +380,16 @@ main{padding:62px 16px 22px}
 }
 
 .bell{position:fixed;top:12px;right:64px;z-index:40}
+.gcal{position:fixed;top:12px;right:110px;z-index:40}
+.gb{all:unset;cursor:pointer;position:relative;width:38px;height:38px;border-radius:50%;background:var(--surface);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.gb:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.gb .gdot{position:absolute;top:-2px;right:-2px;width:11px;height:11px;border-radius:50%;border:2px solid var(--surface);background:#9a9186}
+.gb.on .gdot{background:#3d9b4f}
+.gb.warn .gdot{background:#d99a26}
+.gb.off svg{filter:grayscale(.85);opacity:.55}
+.gpn{position:fixed;top:58px;right:18px;width:min(340px,92vw);background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.25);padding:14px 16px}
+.gpn h3{margin:0 0 6px;font-size:15px}
+.gpn .gacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .bb{all:unset;cursor:pointer;position:relative;width:38px;height:38px;border-radius:50%;background:var(--surface);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--brand);box-shadow:0 2px 8px rgba(0,0,0,.12)}
 .bb i{position:absolute;top:-3px;right:-3px;background:var(--late);color:#fff;font:700 10px 'DM Sans';border-radius:999px;padding:1px 5px;font-style:normal}
 .bpn{position:fixed;top:58px;right:18px;width:min(360px,92vw);max-height:70vh;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.25)}
@@ -404,7 +414,7 @@ main{padding:62px 16px 22px}
 .att{background:rgba(193,120,80,.14);border:1px solid rgba(193,120,80,.45);border-radius:12px;padding:12px 16px;margin-bottom:16px}
 .evo{display:flex;gap:10px;align-items:flex-end}.evc{flex:1;text-align:center;font-size:11px}.evb{height:120px;display:flex;gap:4px;align-items:flex-end;justify-content:center}.evb i{width:40%;max-width:22px;border-radius:4px 4px 0 0;min-height:2px}.evc small{display:block;color:var(--muted)}
 .prs{display:none}
-@media print{aside,.mbtn,.usr,.bell,.pop,.top,.bn,.toast,.pcw{display:none!important}.app{display:block}main{padding:0}.prs{display:block}}
+@media print{aside,.mbtn,.usr,.bell,.gcal,.pop,.top,.bn,.toast,.pcw{display:none!important}.app{display:block}main{padding:0}.prs{display:block}}
 
 .qb{flex:1;min-width:190px;border:1px solid var(--line);border-radius:10px;padding:8px}.qb.ch{border-color:var(--ok);background:rgba(111,138,106,.14)}
 .lpr{display:none;background:#fff;color:#000;padding:20px}.lpr table{width:100%;border-collapse:collapse;min-width:0}.lpr td,.lpr th{border:1px solid #999;padding:6px;color:#000;font-size:12px;text-align:left}.lpr h1,.lpr h2,.lpr h3{color:#000}
@@ -518,6 +528,22 @@ dialog.drw.w{width:min(560px,100vw)}
 
 /* inicial 27/12/2026: resumo do escritório, pendências, marcos do cliente */
 .hm-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.hm-head-txt{min-width:0}
+.hm-head-side{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex:none}
+.hm-cover-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.hm-cover-btn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted);font-size:12.5px;line-height:1.25}
+.hm-cover-btn:hover{background:var(--chip);color:var(--ink)}
+.hm-cover-btn:focus-visible,.hm-head:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.hm-head.cover{position:relative;isolation:isolate;overflow:hidden;min-height:176px;max-height:220px;padding:24px 26px;border-radius:18px;align-items:stretch;flex-wrap:nowrap;box-shadow:0 10px 28px rgba(59,48,40,.16)}
+.hm-cover-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;z-index:-2}
+.hm-cover-veil{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(43,32,24,.72) 0%,rgba(43,32,24,.48) 48%,rgba(43,32,24,.12) 78%),linear-gradient(0deg,rgba(43,32,24,.42),transparent 58%)}
+.hm-head.cover .hm-head-txt{align-self:flex-end;color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.35)}
+.hm-head.cover h1{color:#fff}
+.hm-head.cover .lead{color:rgba(255,255,255,.88)}
+.hm-head.cover .hm-head-side{justify-content:space-between}
+.hm-head.cover .hm-clima{box-shadow:0 4px 16px rgba(0,0,0,.22)}
+.hm-head.cover .hm-cover-btn{background:rgba(255,252,247,.92);border-color:rgba(255,255,255,.65);color:#4a3a2f;box-shadow:0 3px 12px rgba(0,0,0,.18)}
+.hm-head.cover .hm-cover-btn:hover{background:#fff;color:#2d241e}
 .hm-clima-wrap{position:relative;flex:none}
 .hm-clima{all:unset;cursor:pointer;font-size:17px;font-weight:600;color:var(--brand);padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface)}
 .hm-clima:hover{background:var(--chip)}
@@ -572,7 +598,7 @@ dialog.drw.w{width:min(560px,100vw)}
 .hm-mst{font-size:12.5px;color:var(--muted)}
 .hm-madd{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
 @media(max-width:900px){.hm-grid{grid-template-columns:1fr}.hm-board{grid-template-columns:1fr}}
-@media(max-width:520px){.hm-clima-det{right:0;left:auto;width:min(300px,calc(100vw - 48px))}.hm-mfields .ci{max-width:100%}}
+@media(max-width:520px){.hm-clima-det{right:0;left:auto;width:min(300px,calc(100vw - 48px))}.hm-mfields .ci{max-width:100%}.hm-head.cover{min-height:154px;padding:18px}.hm-head.cover .hm-cover-acts{max-width:150px}.hm-cover-btn{padding:5px 8px;font-size:12px}}
 </style>
 <style>
 #login{position:fixed;inset:0;z-index:999;display:none;align-items:center;justify-content:center;background:var(--bg,#f6f1e8);padding:20px}
@@ -592,7 +618,7 @@ aside nav .soon:before{background:var(--fmut)}
 aside nav button:hover{background:color-mix(in srgb,var(--fink) 10%,transparent)}
 aside nav button.on{background:var(--surface);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.1)}
 aside .tmr:not(:empty){color:var(--ink)}
-.usr{top:20px;right:30px}.bell{top:20px;right:76px}
+.usr{top:20px;right:30px}.bell{top:20px;right:76px}.gcal{top:20px;right:122px}.gpn{top:66px}
 main{background-color:var(--pgc);background-image:var(--pgimg);background-attachment:fixed;border-radius:28px;box-shadow:0 18px 50px rgba(40,25,10,.14);min-width:0}
 main>.tabs2:not(.sub){display:flex;flex-wrap:wrap;gap:4px;align-items:flex-end;background:color-mix(in srgb,var(--ink) 6%,transparent);border-radius:0;padding:10px var(--mp) 0;margin:0 calc(var(--mp)*-1) 28px}
 main>.tabs2:not(.sub) button{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:flex;align-items:center;gap:7px;padding:11px 20px 12px;font-size:14px;color:var(--muted);border-radius:16px 16px 0 0;white-space:nowrap}
@@ -648,7 +674,7 @@ main>.tabs2:not(.sub) .n{background:var(--line)}
 .tr .sl2 select.ci{color:var(--muted);padding:2px 4px}
 .qcard{display:flex;gap:12px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 14px 12px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,.04);transition:opacity .3s}
 .qcard.qd{opacity:.45}.qcard.qd .qtt{text-decoration:line-through}.qcard.qd .qck{background:#815d46;border-color:#815d46}
-.qck{width:24px;height:24px;flex:none;margin-top:1px;border-width:2px}
+.qck{width:24px;height:24px;flex:none;margin-top:1px;border-width:2px}.qmore{font-size:16px;line-height:1}.qmore:hover{color:var(--brand)}
 .qbd{flex:1;min-width:0}.qtt{font-size:15px;line-height:1.35;word-break:break-word}input.qtt{width:100%;border:0;background:transparent;color:inherit;font:inherit;font-size:15px;padding:0 4px;margin-left:-4px;border-radius:5px;box-sizing:border-box}input.qtt:focus{background:var(--chip);outline:0}
 .qdt{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:7px;font-size:12px;color:var(--muted)}
 .qdt.late{color:var(--late);font-weight:600}.qdt.late .qdi{color:var(--late)}
@@ -980,11 +1006,11 @@ main>.tabs2:not(.sub) button{padding:10px 14px 11px;font-size:13.5px}
 <main id="main"></main>
 </div>
 <div id="pop" class="pop" hidden></div>
-<div id="usr" class="usr"></div><div id="bell" class="bell"></div>
+<div id="usr" class="usr"></div><div id="bell" class="bell"></div><div id="gcal" class="gcal"></div>
 <input type="file" id="fileU" accept="image/*" hidden>
 <div id="toast" class="toast" hidden></div>
 <dialog id="dlg"><form id="frm"></form></dialog>
-<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="color:#3b3028;background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">O link do convite expirou ou já foi usado. Alguns aplicativos de e-mail abrem o link sozinhos antes de você. Digite seu e-mail acima e toque em <b>Receber novo link</b> para criar sua senha.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Cheguei pelo convite, criar minha senha</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · convite 4 · inicial 2 · projeto 3 · compras 3 · checks 1 · fornecedores 1 · busca orçamentos 1 · análise etapa 3 · modelos por tipo 1 · fluxo compras 1</p></form></div>
+<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="color:#3b3028;background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">O link do convite expirou ou já foi usado. Alguns aplicativos de e-mail abrem o link sozinhos antes de você. Digite seu e-mail acima e toque em <b>Receber novo link</b> para criar sua senha.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Cheguei pelo convite, criar minha senha</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · convite 4 · inicial 2 · projeto 3 · compras 3 · checks 1 · fornecedores 1 · busca orçamentos 1 · análise etapa 3 · modelos por tipo 1 · fluxo compras 1 · sem backup 1 · sem email 1 · capa inicial 1 · google agenda 1 · checklist 2 · proposta documento 1 · contrato documento 1 · modelos configurações 1</p></form></div>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="obra.js"></script>
@@ -1033,24 +1059,51 @@ if(propParam){
     L.style.display='flex';return;
   }
   var expirada=P.validadeData&&P.validadeData<hojeP;
+  var secP=function(rotulo,titulo,texto){
+    if(!titulo&&!texto)return '';
+    return '<h3 style="letter-spacing:.07em;text-transform:uppercase;color:#815d46;font-size:12.5px;margin:26px 0 6px">'+escHtml(rotulo)+'</h3>'
+      +(titulo?'<div style="font:600 21px/1.25 Playfair Display,Georgia,serif;margin:0 0 8px">'+escHtml(titulo)+'</div>':'')
+      +(texto?'<p style="line-height:1.65;white-space:pre-wrap;margin:0 0 14px;font-size:13.5px">'+escHtml(texto)+'</p>':'');
+  };
+  var infoP=function(rotulo,valor){
+    return valor?'<tr><th style="background:#6e5f54;color:#fff;width:20%;text-align:left;font-size:12px;letter-spacing:.04em;text-transform:uppercase;padding:8px 12px;border:0;border-bottom:1px solid #fff">'+rotulo+'</th><td style="border:0;border-bottom:1px solid #e3d8c6;padding:8px 14px;font-size:13px">'+valor+'</td></tr>':'';
+  };
   var itensHtml=(P.itens||[]).map(function(i){
-    return '<tr><td style="padding:10px 12px;border-bottom:1px solid #e3d8c6"><b>'+escHtml(i.desc)+'</b>'
-      +(i.detalhe?'<div style="color:#8a7a68;font-size:12px;margin-top:2px">'+escHtml(i.detalhe)+'</div>':'')
-      +'</td><td style="padding:10px 12px;border-bottom:1px solid #e3d8c6;white-space:nowrap">'+(i.horas?escHtml(i.horas)+' h':'—')
-      +'</td><td style="padding:10px 12px;border-bottom:1px solid #e3d8c6;white-space:nowrap"><b>'+brlP(i.valor)+'</b></td></tr>';
+    return '<tr><td style="padding:11px 12px;border-bottom:1px solid #e3d8c6"><b>'+escHtml(i.desc)+'</b>'
+      +(i.detalhe?'<div style="color:#8a7a68;font-size:12.5px;line-height:1.55;margin-top:3px;white-space:pre-wrap">'+escHtml(i.detalhe)+'</div>':'')
+      +'</td><td style="padding:11px 12px;border-bottom:1px solid #e3d8c6;white-space:nowrap;width:104px">'+(i.horas?escHtml(i.horas)+' h':'—')
+      +'</td><td style="padding:11px 12px;border-bottom:1px solid #e3d8c6;white-space:nowrap;width:150px"><b>'+brlP(i.valor)+'</b></td></tr>';
   }).join('');
-  L.innerHTML='<div style="max-width:760px;margin:24px auto;background:#fbf7ef;color:#3b3028;border-radius:18px;overflow:hidden;box-shadow:0 18px 50px rgba(59,48,40,.18);font-family:Montserrat,DM Sans,system-ui,sans-serif">'
-    +'<div style="background:#6e5f54;color:#f6f1e8;padding:26px 30px"><div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.85">'+escHtml(P.escritorio||'')+'</div>'
-    +'<h1 style="margin:6px 0 0;font-family:Playfair Display,Georgia,serif;font-size:30px">'+escHtml(P.titulo||'Proposta')+'</h1>'
-    +'<div style="margin-top:8px;font-size:14px;opacity:.92">Para '+escHtml(P.cliente||'')+' · '+fdP(P.data)+' · válida até '+fdP(P.validadeData)+'</div></div>'
-    +'<div style="padding:26px 30px 30px">'
+  var pillsHtml=(P.itens||[]).length?'<div style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px">'+(P.itens||[]).map(function(i,n){
+    return '<span style="border:1px solid #ddd0ba;background:#fff;border-radius:999px;padding:7px 15px;font-size:13px"><b style="color:#815d46;margin-right:6px">'+(n+1)+'</b>'+escHtml(i.desc||'Etapa')+'</span>';
+  }).join('')+'</div>':'';
+  L.innerHTML='<div style="max-width:860px;margin:24px auto;background:#fbf7ef;color:#3b3028;border-radius:16px;overflow:hidden;box-shadow:0 18px 50px rgba(59,48,40,.18);font-family:Montserrat,DM Sans,system-ui,sans-serif">'
+    +'<div style="display:flex;flex-wrap:wrap;background:#6e5f54">'
+    +'<div style="flex:1 1 280px;padding:18px 24px;border-right:1px solid rgba(255,255,255,.35);display:flex;align-items:center"><div role="img" aria-label="Logo" style="background:var(--logo) no-repeat left center/contain;width:100%;max-width:300px;aspect-ratio:560/90;filter:brightness(0) invert(1)"></div></div>'
+    +'<div style="flex:1 1 280px;padding:16px 26px;display:flex;flex-direction:column;justify-content:center"><h1 style="margin:0;color:#fff;font:700 28px/1.15 Playfair Display,Georgia,serif">'+escHtml(P.titulo||'Proposta')+'</h1>'
+    +(P.subtitulo?'<div style="color:#f0e4d3;font:600 24px/1.15 Caveat,cursive;margin-top:2px">'+escHtml(P.subtitulo)+'</div>':'')
+    +'</div></div>'
+    +'<div style="padding:24px 34px 8px">'
+    +'<table style="width:100%;border-collapse:collapse;margin:0 0 22px">'
+    +infoP('Cliente',escHtml(P.cliente||''))
+    +infoP('Data',fdP(P.data))
+    +infoP('Validade',fdP(P.validadeData))
+    +infoP('Tipo',escHtml(P.tipo||''))
+    +infoP('Área',P.area?escHtml(P.area)+' m²':'')
+    +'</table>'
     +(expirada?'<p style="background:#f6e3d8;border:1px solid #d8c9ae;border-radius:12px;padding:12px 14px">Esta proposta venceu em '+fdP(P.validadeData)+'. Fale com o escritório para confirmar se os valores e prazos continuam valendo antes de aceitar.</p>':'')
-    +(P.intro?'<p style="line-height:1.65;white-space:pre-wrap">'+escHtml(P.intro)+'</p>':'')
-    +'<h3 style="letter-spacing:.06em;text-transform:uppercase;color:#815d46;font-size:13px;margin:24px 0 8px">Etapas e investimento</h3>'
-    +'<table style="width:100%;border-collapse:collapse"><tr><th style="background:#e8ddcb;text-align:left;padding:9px 12px;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase">Item</th><th style="background:#e8ddcb;text-align:left;padding:9px 12px;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase">Horas est.</th><th style="background:#e8ddcb;text-align:left;padding:9px 12px;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase">Valor</th></tr>'+itensHtml+'</table>'
-    +'<div style="display:flex;justify-content:space-between;background:#6e5f54;color:#f6f1e8;padding:14px 18px;border-radius:10px;font-size:16px;margin:16px 0 20px"><span>Investimento total</span><b>'+brlP(P.total)+'</b></div>'
-    +(P.condicoes?'<h3 style="letter-spacing:.06em;text-transform:uppercase;color:#815d46;font-size:13px;margin:22px 0 8px">Condições</h3><p style="line-height:1.65;white-space:pre-wrap">'+escHtml(P.condicoes)+'</p>':'')
-    +(P.obs?'<h3 style="letter-spacing:.06em;text-transform:uppercase;color:#815d46;font-size:13px;margin:22px 0 8px">Observações</h3><p style="line-height:1.65;white-space:pre-wrap">'+escHtml(P.obs)+'</p>':'')
+    +(P.intro?'<p style="line-height:1.65;white-space:pre-wrap;margin:0 0 14px;font-size:13.5px">'+escHtml(P.intro)+'</p>':'')
+    +secP('Apresentação',P.apresentacaoTitulo,P.apresentacao)
+    +secP('Processo',P.processoTitulo,P.processo)
+    +pillsHtml
+    +'<h3 style="letter-spacing:.07em;text-transform:uppercase;color:#815d46;font-size:12.5px;margin:26px 0 6px">Etapas e investimento</h3>'
+    +'<table style="width:100%;border-collapse:collapse;margin:8px 0 16px"><tr><th style="background:#e8ddcb;text-align:left;padding:9px 12px;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase">Etapa</th><th style="background:#e8ddcb;text-align:left;padding:9px 12px;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;width:104px">Horas est.</th><th style="background:#e8ddcb;text-align:left;padding:9px 12px;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;width:150px">Valor</th></tr>'+itensHtml+'</table>'
+    +'<div style="display:flex;justify-content:space-between;background:#6e5f54;color:#f6f1e8;padding:14px 18px;border-radius:10px;font-size:16px;margin:4px 0 8px"><span>Investimento total</span><b>'+brlP(P.total)+'</b></div>'
+    +(P.condicoes?'<h3 style="letter-spacing:.07em;text-transform:uppercase;color:#815d46;font-size:12.5px;margin:26px 0 6px">Condições</h3><p style="line-height:1.65;white-space:pre-wrap;margin:0 0 14px;font-size:13.5px">'+escHtml(P.condicoes)+'</p>':'')
+    +secP('Prazos',P.prazoTitulo,P.prazo)
+    +'<p style="line-height:1.65;margin:0 0 14px;font-size:13.5px">Esta proposta é válida até <b>'+fdP(P.validadeData)+'</b>.</p>'
+    +(P.obs?'<h3 style="letter-spacing:.07em;text-transform:uppercase;color:#815d46;font-size:12.5px;margin:26px 0 6px">Observações</h3><p style="line-height:1.65;white-space:pre-wrap;margin:0 0 14px;font-size:13.5px">'+escHtml(P.obs)+'</p>':'')
+    +secP('Aceite',P.aceiteTitulo,P.aceite)
     +'<div id="prop-resp-box" style="margin-top:28px;border-top:1px solid #e3d8c6;padding-top:20px">'
     +'<label for="prop-nome" style="display:block;font-weight:600;margin-bottom:6px">Seu nome completo</label>'
     +'<input id="prop-nome" type="text" autocomplete="name" value="'+escHtml(P.cliente||'')+'" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d8c9ae;border-radius:10px;font:inherit;background:#fff">'
@@ -1061,7 +1114,7 @@ if(propParam){
     +'<button id="prop-recusar" type="button" style="flex:1;min-width:200px;width:auto;margin-top:0;border:1px solid #815d46;background:transparent;color:#815d46;border-radius:999px;padding:14px 20px;font:inherit;font-weight:700;cursor:pointer">Recusar</button></div>'
     +'<p id="prop-msg" aria-live="polite" style="display:none;border-radius:12px;padding:12px 14px;margin-top:16px;line-height:1.55"></p>'
     +'</div>'
-    +'<p style="margin-top:26px;padding-top:14px;border-top:1px solid #e3d8c6;font-size:12px;color:#8a7a68">'+escHtml([P.escritorio,P.telEscritorio,P.emailEscritorio,P.cidadeEscritorio].filter(Boolean).join(' · '))+'</p>'
+    +'<p style="margin:26px 0 24px;padding-top:14px;border-top:1px solid #e3d8c6;font-size:12px;color:#8a7a68">'+escHtml([P.escritorio,P.telEscritorio,P.emailEscritorio,P.cidadeEscritorio].filter(Boolean).join(' · '))+'</p>'
     +'</div></div>';
   L.style.display='block';L.style.overflowY='auto';
   var responder=async function(tipo){
@@ -1135,7 +1188,7 @@ function escHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){r
 function showPassword(sess){
  if(pwShown||started)return;pwShown=true;
  var email=(sess&&sess.user&&sess.user.email)||'';
- L.innerHTML='<form class="lbx" id="pwf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>'+(authType==='recovery'?'Criar nova senha':'Criar sua senha')+'</h2><p>'+(email?'Acesso para <b>'+escHtml(email)+'</b>. ':'')+'Escolha a senha que você vai usar para entrar no sistema.</p><label for="pwn">Nova senha</label><input id="pwn" type="password" autocomplete="new-password" minlength="8" required><label for="pwc">Repita a senha</label><input id="pwc" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Salvar senha e entrar</button><button type="button" id="pwskip" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px">Entrar sem criar senha agora</button><div class="err" id="pwx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · convite 4 · inicial 2 · projeto 3 · compras 3 · checks 1 · fornecedores 1 · busca orçamentos 1 · análise etapa 3 · modelos por tipo 1 · fluxo compras 1</p></form>';
+ L.innerHTML='<form class="lbx" id="pwf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>'+(authType==='recovery'?'Criar nova senha':'Criar sua senha')+'</h2><p>'+(email?'Acesso para <b>'+escHtml(email)+'</b>. ':'')+'Escolha a senha que você vai usar para entrar no sistema.</p><label for="pwn">Nova senha</label><input id="pwn" type="password" autocomplete="new-password" minlength="8" required><label for="pwc">Repita a senha</label><input id="pwc" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Salvar senha e entrar</button><button type="button" id="pwskip" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px">Entrar sem criar senha agora</button><div class="err" id="pwx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · convite 4 · inicial 2 · projeto 3 · compras 3 · checks 1 · fornecedores 1 · busca orçamentos 1 · análise etapa 3 · modelos por tipo 1 · fluxo compras 1 · sem backup 1 · sem email 1 · capa inicial 1 · google agenda 1 · checklist 2 · proposta documento 1 · contrato documento 1 · modelos configurações 1</p></form>';
  L.style.display='flex';
  document.getElementById('pwskip').addEventListener('click',function(){try{history.replaceState(null,'',location.pathname)}catch(err){}start(sess)});
  document.getElementById('pwf').addEventListener('submit',async function(e){
@@ -1175,7 +1228,7 @@ function showAccessPanel(kind,notice){
  +'<label for="ace">E-mail</label><input id="ace" type="email" autocomplete="email" required value="'+escHtml(em)+'">'
  +'<button type="submit" id="acsend">Receber novo link</button>'
  +'<div id="acmsg" aria-live="polite" style="display:'+(notice?'block':'none')+';color:#3b3028;background:#f6e3d8;border:1px solid #d8c9ae;border-radius:12px;padding:12px;margin-top:14px;font-size:14px;line-height:1.5">'+(notice||'')+'</div>'
- +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · convite 4 · inicial 2 · projeto 3 · compras 3 · checks 1 · fornecedores 1 · busca orçamentos 1 · análise etapa 3 · modelos por tipo 1 · fluxo compras 1</p>'
+ +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · convite 4 · inicial 2 · projeto 3 · compras 3 · checks 1 · fornecedores 1 · busca orçamentos 1 · análise etapa 3 · modelos por tipo 1 · fluxo compras 1 · sem backup 1 · sem email 1 · capa inicial 1 · google agenda 1 · checklist 2 · proposta documento 1 · contrato documento 1 · modelos configurações 1</p>'
  +'<button type="button" id="acback" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px;width:100%">Voltar pra tela de login</button></form>';
  L.style.display='flex';
  var inp=document.getElementById('ace');inp.focus();

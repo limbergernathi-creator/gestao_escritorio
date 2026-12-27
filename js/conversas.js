@@ -40,17 +40,15 @@ return `<div class="top"><div><h1>Personalização</h1><p class="lead" style="te
 
 
 let bellOpen=false,cvSel='',cvNew=false,ppj='',ptb='pj',fgt='lan';
-const escRe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 S.fixas={t:'despesa fixa',g:'Nova',f:[['desc','Descrição','text'],['valor','Valor mensal (R$)','number'],['dia','Dia do vencimento (1 a 31)','number'],['ini','Começa em (data)','date'],['cat','Categoria','ocat'],['forma','Forma de pagamento','text'],['conta','Conta do escritório','ectas'],['pausada','Pausada (não cria novos lançamentos)','chk']]};
 S.apr={t:'ação do cliente',g:'Nova',f:[['pid','Projeto','project'],['tipo','Tipo','sel',['Aprovação','Tarefa do cliente','Formulário']],['titulo','Título (ex.: 3D R00 finalizado)','text'],['desc','Detalhe para o cliente','area'],['prazoDias','Prazo do cliente (dias úteis)','number'],['prazo','Prazo do cliente (data, opcional)','date'],['status','Situação','sel',['Aguardando','Aprovado','Ajustes solicitados','Reprovado','Concluída','Respondido']],['resposta','Resposta do cliente','area']]};
 /* ---- notificações ---- */
-const nfTipo=(t,l)=>(l||'').startsWith('conv:')?'conversa':(l||'').startsWith('acli:')?'cliente':/te mencionou/.test(t)?'mencao':/passou o bastão/.test(t)?'bastao':'outro';
+const nfTipo=(t,l)=>(l||'').startsWith('conv:')?'conversa':(l||'').startsWith('acli:')?'cliente':'outro';
 function notify(para,txt,pid,link){if(!para)return;const tipo=nfTipo(txt,link);
-const pref=typeof nfPrefDe==='function'?nfPrefDe(para,tipo):{sino:!((db.look||{}).nfOff||[]).includes(tipo),email:false};
-if(!pref.sino&&!pref.email)return;
-const n={id:uid(),para,txt,pid:pid||'',link:link||'',ts:Date.now(),lida:false,tipo,sino:pref.sino};
+const sino=typeof nfSinoDe==='function'?nfSinoDe(para,tipo):!((db.look||{}).nfOff||[]).includes(tipo);
+if(!sino)return;
+const n={id:uid(),para,txt,pid:pid||'',link:link||'',ts:Date.now(),lida:false,tipo,sino:true};
 db.notifs.push(n);
-if(pref.email&&typeof emailFilaDaNotif==='function')emailFilaDaNotif(n); /* fila pronta; envio é no Supabase */
 if(db.notifs.length>400)db.notifs=db.notifs.filter((x,i)=>!x.lida||i>db.notifs.length-300)}
 const nfMine=n=>(n.para===ME()||(n.para==='@owner'&&OW()))&&n.sino!==false;
 function nfList(){const ow=OW();let l;
@@ -66,14 +64,6 @@ function nfClear(btn){if(btn&&typeof sure==='function'&&!sure(btn,'nfclear','Exc
 function nfRead(){nfList().forEach(n=>{if(nfMine(n))n.lida=true});save();render()}
 function nfGo(id){const n=db.notifs.find(x=>x.id===id);if(!n)return;bellOpen=false;const [k,v]=(n.link||'').split(':');
 if(k==='project'){nav('project',v)}else if(k==='acli'){nav('project',v);ptab='vg';render()} /* marco na visão geral */else if(k==='conv'){cvSel=v;cvMarkRead(v);save();nav('conv')}else render()} /* etapa 4: abrir conversa considera lida; demais notificacoes seguem a regra da etapa 1 */
-function mentionScan(t,old){const tx=t.obs||'';if(tx.indexOf('@')<0)return;const de=ME()||'Alguém';
-people().forEach(n=>{if(n===de)return;const f=n.split(' ')[0],re=new RegExp('@('+escRe(n)+'|'+escRe(f)+')(?![\\p{L}])','iu');
-if(re.test(tx)&&!re.test(old||''))notify(n,de+' te mencionou em “'+t.txt+'”: '+tx.slice(0,90),t.pid,t.pid?'project:'+t.pid:'')})}
-function batOpen(id,btn){const t=tk_(id);if(!t)return;const r=btn.getBoundingClientRect();pops={id,kind:'b'};
-$('#pop').innerHTML=`<div class="ptt" style="cursor:default;font-size:15px">Passar bastão</div><small style="display:block;color:var(--muted);margin:-4px 0 10px">${esc(t.txt)}</small><div class="ppr"><span>Para</span><select id="bt_p" style="grid-column:2/4"><option value="">Escolha…</option>${people().filter(n=>n!==t.resp).map(n=>`<option>${esc(n)}</option>`).join('')}</select></div><div class="ppr"><span>Status</span><select id="bt_s" style="grid-column:2/4">${opts(ST,t.status)}</select></div><textarea id="bt_m" class="ci" style="width:100%;min-height:70px;margin-bottom:10px" placeholder="Ex.: terminei a revisão do 3D, pode seguir pro render"></textarea><div class="ppa"><button class="btn ghost" onclick="popClose()">Cancelar</button><button class="btn" onclick="batGo()">Passar bastão</button></div>`;popPlace(r)}
-function batGo(){if(!pops||pops.kind!=='b')return;const t=tk_(pops.id),g=i=>(document.getElementById(i)||{}).value||'',p=g('bt_p'),m=g('bt_m').trim();if(!t)return;if(!p){toast('Escolha para quem passar o bastão.');return}
-const de=ME()||'Alguém',st=g('bt_s');t.resp=p;if(st)t.status=st;t.obs=((t.obs||'')+(t.obs?'\n':'')+'↪ '+de+' → '+p+(m?': '+m:'')).trim();
-notify(p,de+' passou o bastão: “'+t.txt+'”'+(m?' — '+m:''),t.pid,t.pid?'project:'+t.pid:'');save();popClose();render();toast('Bastão passado para '+p+'.')}
 /* ---- conversas ---- */
 /* etapa 4: nao lida = notificacoes da conversa ainda nao lidas + marca manual (c.naoLida=[nomes], no proprio doc) */
 const cvUnread=id=>{const c=db.convs.find(x=>x.id===id),n=db.notifs.filter(x=>!x.lida&&nfMine(x)&&x.link==='conv:'+id).length;return Math.max(n,c&&(c.naoLida||[]).includes(ME())?1:0)};

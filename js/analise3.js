@@ -391,99 +391,35 @@ function aprRegistro(p,a,st,nome,tx){
 }
 const aprQuandoTxt=a=>a&&a.rts?arqQuando(new Date(a.rts).toISOString()):'';
 
-/* ================= 6) avisos por e-mail (fila pronta) =================
-   Site estático não envia e-mail sozinho do navegador, e fingir que envia
-   seria pior. O que fica pronto aqui: preferência sino/e-mail por pessoa
-   e por tipo de aviso, e a fila db.emailFila (sincroniza como as outras
-   coleções, coll 'emailFila' na tabela docs do Supabase) gerada a partir
-   das notificações de quem ligou o e-mail, sem duplicar (id derivado da
-   notificação). O envio em si é uma Edge Function no Supabase com SMTP
-   próprio ou provedor de e-mail: código e passo a passo em
-   supabase/functions/enviar-avisos/ e supabase/README-avisos-email.md.
-   O serviço padrão do Supabase limita os e-mails de autenticação
-   (convite e senha) a 2 por hora no projeto todo: não usar esse caminho
-   para avisos, e não testar em rajada. */
-const NF_TIPOS=[['conversa','Mensagens e convites das Conversas'],['cliente','Respostas do cliente no portal'],['mencao','Menções em tarefas'],['bastao','Passagem de bastão'],['outro','Outros avisos']];
+/* ================= 6) avisos no sino =================
+   Só o sino dentro do sistema. A preferência de sino por pessoa e por
+   tipo continua salva no cadastro de cada pessoa (nfPref[tipo].sino);
+   a preferência antiga global (nfOff) continua valendo como sino
+   desligado para quem nunca mexeu na tela nova. */
+const NF_TIPOS=[['conversa','Mensagens e convites das Conversas'],['cliente','Respostas do cliente no portal'],['outro','Outros avisos']];
 const nfPessoaDe=para=>para==='@owner'
   ?db.people.find(p=>p.papel==='Proprietária')
   :db.people.find(p=>p.nome===para);
-function nfPrefDe(para,tipo){
+function nfSinoDe(para,tipo){
   const p=nfPessoaDe(para),pref=p&&p.nfPref&&p.nfPref[tipo];
-  if(pref)return {sino:pref.sino!==false,email:!!pref.email};
-  /* preferência antiga global (nfOff) continua valendo como sino desligado */
-  return {sino:!((db.look||{}).nfOff||[]).includes(tipo),email:false};
+  if(pref)return pref.sino!==false;
+  return !((db.look||{}).nfOff||[]).includes(tipo);
 }
-function nfPrefSet(personId,tipo,canal,on){
+function nfSinoSet(personId,tipo,on){
   const p=db.people.find(x=>x.id===personId);if(!p)return;
   p.nfPref=p.nfPref||{};
-  const atual=nfPrefDe(p.nome,tipo);
-  atual[canal]=!!on;p.nfPref[tipo]=atual;
+  const atual=p.nfPref[tipo]||{};
+  atual.sino=!!on;p.nfPref[tipo]=atual;
   save();render();
-  if(canal==='email'&&on&&!p.email)toast('E-mail ligado para '+p.nome+', mas falta o endereço dela na lista acima. Sem endereço, o aviso entra na fila como sem destinatário.');
 }
-function emailFilaDaNotif(n){
-  if(!n||!n.id)return null;
-  db.emailFila=db.emailFila||[];
-  const id='em-'+n.id;
-  if(db.emailFila.some(x=>x.id===id||x.notifId===n.id))return null; /* sem duplicar */
-  const pref=nfPrefDe(n.para,n.tipo||'outro');
-  if(!pref.email)return null;
-  const pessoa=nfPessoaDe(n.para),email=((pessoa&&pessoa.email)||'').trim();
-  const rotulo=(NF_TIPOS.find(t=>t[0]===(n.tipo||'outro'))||[])[1]||'Aviso';
-  const item={id,notifId:n.id,para:pessoa?pessoa.nome:n.para,paraEmail:email,
-    tipo:n.tipo||'outro',assunto:'Aviso do escritório · '+rotulo,
-    corpo:n.txt+(n.pid&&pn(n.pid)?'\n\nProjeto: '+pn(n.pid):'')+'\n\nAbrir o sistema: '+(typeof location!=='undefined'?location.origin+location.pathname:''),
-    pid:n.pid||'',link:n.link||'',status:email?'pendente':'sem-destinatario',
-    tentativas:0,criadoEm:new Date().toISOString()};
-  db.emailFila.push(item);
-  return item;
-}
-/* gera a fila das notificações não lidas de quem ligou o e-mail agora;
-   quem já está na fila não duplica, e sem-destinatário ganha o endereço
-   se ele foi cadastrado depois. Nenhum envio acontece aqui. */
-function emailFilaGerar(){
-  db.emailFila=db.emailFila||[];let novos=0,atualizados=0;
-  (db.notifs||[]).filter(n=>!n.lida).forEach(n=>{
-    const ja=db.emailFila.find(x=>x.notifId===n.id);
-    if(ja){
-      if(ja.status==='sem-destinatario'){
-        const pessoa=nfPessoaDe(n.para),email=((pessoa&&pessoa.email)||'').trim();
-        if(email){ja.paraEmail=email;ja.status='pendente';atualizados++}
-      }
-      return;
-    }
-    if(emailFilaDaNotif(n))novos++;
-  });
-  save();render();
-  toast(novos||atualizados
-    ?'Fila atualizada: '+novos+' novo(s) e '+atualizados+' com endereço completado. O envio depende da Edge Function no Supabase.'
-    :'Nada novo para a fila: ou o e-mail está desligado, ou as notificações não lidas já estão na fila.');
-}
-function emailFilaCancelar(id,btn){
-  const x=(db.emailFila||[]).find(y=>y.id===id);if(!x)return;
-  if(btn&&typeof sure==='function'&&!sure(btn,'emf'+id,'Cancelar este e-mail?'))return;
-  x.status='cancelado';save();render();
-}
-function emailPrefsHtml(){
-  const fila=db.emailFila||[];
-  const conta=s=>fila.filter(x=>x.status===s).length;
+function sinoPrefsHtml(){
   const pessoas=db.people.slice().sort((a,b)=>(b.papel==='Proprietária')-(a.papel==='Proprietária')||a.nome.localeCompare(b.nome));
-  const cab=`<div class="tcard"><h3 style="margin-top:0">Sino e e-mail, por pessoa e por tipo de aviso</h3>
-  <p class="more" style="margin:0 0 12px">A preferência fica salva no cadastro de cada pessoa. <b>O navegador não envia e-mail sozinho</b>: com o e-mail ligado, cada aviso novo entra numa <b>fila de e-mails pendentes</b> aqui no sistema, sem duplicar. Para a fila virar e-mail de verdade, falta ligar o envio no Supabase (SMTP próprio ou Edge Function com provedor de e-mail); o passo a passo está em <b>supabase/README-avisos-email.md</b>, junto dos arquivos do sistema. Cuidado: o serviço padrão do Supabase limita os e-mails de convite e senha a <b>2 por hora</b> no projeto todo, então esse caminho não serve para avisos e teste em rajada queima o limite dos convites.</p>
-  <div class="tctop" style="margin:0 0 6px"><span class="chip">fila: ${conta('pendente')} pendente(s)</span><span class="chip">${conta('sem-destinatario')} sem destinatário</span><span class="chip">${conta('enviada')} enviada(s)</span><span class="chip">${conta('erro')} com erro</span>
-  <button class="btn ghost" onclick="emailFilaGerar()">Gerar fila das notificações não lidas</button></div></div>`;
+  const cab=`<div class="tcard"><h3 style="margin-top:0">Sino, por pessoa e por tipo de aviso</h3>
+  <p class="more" style="margin:0">Escolha o que chega no sino de cada pessoa dentro do sistema. A preferência fica salva no cadastro de cada pessoa.</p></div>`;
   const lista=pessoas.length?pessoas.map(p=>`<div class="tcard">
-    <div class="tctop" style="justify-content:space-between;margin:0 0 8px"><b>${esc(p.nome)}${p.papel==='Proprietária'?' <span class="chip">proprietária</span>':''}</b>
-    <span style="display:flex;gap:6px;align-items:center"><label style="margin:0">E-mail</label>
-    <input class="ci" style="width:240px" type="email" value="${esc(p.email||'')}" placeholder="endereço para os avisos" onchange="ed('people','${p.id}','email',this.value)"></span></div>
-    ${NF_TIPOS.map(([k,l])=>{const pref=nfPrefDe(p.nome,k);return `<div class="row" style="align-items:center"><span>${esc(l)}</span>
-      <span style="white-space:nowrap"><label style="margin:0 14px 0 0;display:inline-flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" style="width:auto"${pref.sino?' checked':''} onchange="nfPrefSet('${p.id}','${k}','sino',this.checked)"> sino</label>
-      <label style="margin:0;display:inline-flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" style="width:auto"${pref.email?' checked':''} onchange="nfPrefSet('${p.id}','${k}','email',this.checked)"> e-mail</label></span></div>`}).join('')}
+    <div class="tctop" style="justify-content:space-between;margin:0 0 8px"><b>${esc(p.nome)}${p.papel==='Proprietária'?' <span class="chip">proprietária</span>':''}</b></div>
+    ${NF_TIPOS.map(([k,l])=>`<div class="row" style="align-items:center"><span>${esc(l)}</span>
+      <span style="white-space:nowrap"><label style="margin:0;display:inline-flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" style="width:auto"${nfSinoDe(p.nome,k)?' checked':''} onchange="nfSinoSet('${p.id}','${k}',this.checked)"> sino</label></span></div>`).join('')}
   </div>`).join(''):'<p class="empty">Cadastre a equipe na aba Equipe para definir as preferências de aviso.</p>';
-  const recentes=fila.slice().sort((a,b)=>String(b.criadoEm).localeCompare(String(a.criadoEm))).slice(0,12);
-  const filaHtml=recentes.length?`<div class="tcard"><h3 style="margin-top:0">Fila de e-mails</h3>
-    ${recentes.map(x=>`<div class="row" style="align-items:center"><span><b>${esc(x.para)}</b> · ${esc(x.assunto)}<small>${esc(x.corpo.split('\n')[0].slice(0,110))} · ${esc(arqQuando(x.criadoEm))}</small></span>
-    <span style="white-space:nowrap"><span class="chip">${esc(x.status)}</span>${x.status==='pendente'||x.status==='sem-destinatario'?` <button class="btn ghost" onclick="emailFilaCancelar('${x.id}',this)">Cancelar</button>`:''}</span></div>`).join('')}
-    <p class="more" style="margin:10px 0 0">Pendente aqui significa aguardando a Edge Function no Supabase enviar. Quando ela enviar, o status muda para enviada nesta lista.</p></div>`:'';
-  return cab+lista+filaHtml;
+  return cab+lista;
 }
