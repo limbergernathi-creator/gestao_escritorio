@@ -66,10 +66,9 @@ const ESC_CSS=`
 .esc-tbl thead th:last-child{border-radius:0 9px 9px 0}
 .esc-tbl tbody td{border:0;border-bottom:1px solid #e7e3db;padding:14px 12px;vertical-align:top;font-size:14.5px;line-height:1.45;color:#262626}
 .esc-tbl tbody tr:last-child td{border-bottom:1px solid #e7e3db}
-.esc-box{display:inline-block;width:17px;height:17px;border:1.5px solid #b9b4aa;border-radius:4px;vertical-align:top;margin-top:2px;background:#fff}
-.esc-box.feito{background:#141414;border-color:#141414;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.5 5 9 9.5 3' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");background-size:12px;background-position:center;background-repeat:no-repeat}
-input.esc-box{appearance:none;-webkit-appearance:none;cursor:pointer;padding:0;margin-top:2px}
-input.esc-box:checked{background:#141414;border-color:#141414;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.5 5 9 9.5 3' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");background-size:12px;background-position:center;background-repeat:no-repeat}
+.esc-box{display:inline-block;width:19px;height:19px;box-sizing:border-box;border:1.5px solid #b79c8b;border-radius:50%;vertical-align:top;margin-top:2px;background:#fff}
+.esc-box.feito{background-color:#815d46;border-color:#815d46;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.5 5 9 9.5 3' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-size:12px;background-position:center;background-repeat:no-repeat}
+input.esc-box{margin-top:2px}
 .esc-serv.feito{color:#8a8378;text-decoration:line-through}
 .esc-foto-ref{color:#9a5b33;font-weight:600;white-space:nowrap}
 .esc-tag{display:inline-block;border-radius:6px;padding:3px 9px;font-size:11px;font-weight:700;letter-spacing:.07em;white-space:nowrap}
