@@ -216,7 +216,74 @@ function vOpp(){
     const l=db.opp.filter(o=>crmEtapaDe(o).id===e.id&&qm('op',oppNome(o),o.nome,o.tipo,o.origem,o.prox));
     return `<div class="kc" ondragover="event.preventDefault()" ondragenter="this.classList.add('ov')" ondragleave="this.classList.remove('ov')" ondrop="this.classList.remove('ov');dropO(event,'${e.id}')"><h3 class="kh">${esc(e.nome.toUpperCase())}<span>${l.length}</span></h3>${l.map(card).join('')||'<small class="more">Nenhuma oportunidade</small>'}</div>`;
   }).join('')}</div>
-  <p class="more" style="margin-top:14px">${abertas.length} oportunidade${abertas.length===1?'':'s'} aberta${abertas.length===1?'':'s'} · Em aberto: <b>${brl(tot)}</b></p>`;
+  <p class="more" style="margin-top:14px">${abertas.length} oportunidade${abertas.length===1?'':'s'} aberta${abertas.length===1?'':'s'} · Em aberto: <b>${brl(tot)}</b></p>
+  ${crmResumoHtml()}`;
+}
+
+/* ===== resumo de oportunidades (abaixo do funil) =====
+   Dados reais do CRM: chamaram pela data da oportunidade, propostas
+   pelo envio, contratos fechados e valor pela criação do contrato. */
+let crmResPeriodo='ano',crmResAno=new Date().getFullYear(),crmResTipo='';
+function crmResSet(f,v){if(f==='periodo')crmResPeriodo=v;else if(f==='ano')crmResAno=Number(v)||new Date().getFullYear();else if(f==='tipo')crmResTipo=v;render()}
+function crmResumoHtml(){
+  const hoje=new Date(),ano=crmResAno;
+  let meses=[];
+  if(crmResPeriodo==='mes')meses=[hoje.getMonth()];
+  else if(crmResPeriodo==='tri'){const q=Math.floor(hoje.getMonth()/3)*3;meses=[q,q+1,q+2]}
+  else meses=[0,1,2,3,4,5,6,7,8,9,10,11];
+  const noPeriodo=d=>{if(!d)return false;const dt=typeof d==='number'?new Date(d):new Date(String(d).slice(0,10)+'T12:00:00');return dt.getFullYear()===ano&&meses.includes(dt.getMonth())};
+  const mesDe=d=>{const dt=typeof d==='number'?new Date(d):new Date(String(d).slice(0,10)+'T12:00:00');return dt.getMonth()};
+  const tipoOk=t=>!crmResTipo||(t||'')===crmResTipo;
+  const opps=(db.opp||[]).filter(o=>tipoOk(o.tipo));
+  const props=(db.prop||[]).filter(p=>tipoOk(p.tipo));
+  const contrs=(db.contr||[]).filter(c=>{const p=c.propId?propF(c.propId):null;return tipoOk(p?p.tipo:'')});
+  const chamaram=opps.filter(o=>noPeriodo(o.ts));
+  const enviadas=props.filter(p=>noPeriodo(p.enviadoEm));
+  const fechados=contrs.filter(c=>noPeriodo(c.criadoEm||c.data));
+  const valorFechado=fechados.reduce((a,c)=>a+(Number(c.valor)||0),0);
+  const mediaDiv=crmResPeriodo==='ano'?12:crmResPeriodo==='tri'?3:1;
+  const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
+  const MES=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+  const porMes=meses.map(m=>({
+    m,rot:MES[m],
+    ch:chamaram.filter(o=>mesDe(o.ts)===m).length,
+    pr:enviadas.filter(p=>mesDe(p.enviadoEm)===m).length,
+    fe:fechados.filter(c=>mesDe(c.criadoEm||c.data)===m).length,
+    vl:fechados.filter(c=>mesDe(c.criadoEm||c.data)===m).reduce((a,c)=>a+(Number(c.valor)||0),0)
+  }));
+  const maxN=Math.max(1,...porMes.flatMap(x=>[x.ch,x.pr,x.fe]));
+  const maxV=Math.max(1,...porMes.map(x=>x.vl));
+  const origens={};chamaram.forEach(o=>{const k=(o.origem||'').trim()||'Não informado';origens[k]=(origens[k]||0)+1});
+  const origLista=Object.entries(origens).sort((a,b)=>b[1]-a[1]);
+  const maxO=Math.max(1,...origLista.map(x=>x[1]));
+  const anos=[...new Set([hoje.getFullYear(),...opps.map(o=>o.ts?new Date(o.ts).getFullYear():null),...props.map(p=>p.enviadoEm?Number(String(p.enviadoEm).slice(0,4)):null)].filter(Boolean))].sort((a,b)=>b-a);
+  const tipos=[...new Set([...opps.map(o=>o.tipo),...props.map(p=>p.tipo)].filter(Boolean))].sort();
+  const barra=(n,cor,rot)=>`<div class="crm-res-bar" title="${rot}: ${n}"><span>${n||''}</span><i style="height:${Math.max(n?6:0,n/maxN*100)}%;background:${cor}"></i></div>`;
+  return `<section class="crm-res">
+  <div class="crm-res-h"><div><h2>Resumo de oportunidades</h2><p class="mu">Mês a mês, com o que já está cadastrado no CRM.</p></div>
+    <div class="tctop" style="margin:0">
+      ${[['ano','Ano'],['tri','Trimestre'],['mes','Mês']].map(([v,r])=>`<button class="btn ${crmResPeriodo===v?'':'ghost'}" onclick="crmResSet('periodo','${v}')">${r}</button>`).join('')}
+      <select class="ci" aria-label="Ano" onchange="crmResSet('ano',this.value)">${anos.map(a=>`<option ${a===ano?'selected':''}>${a}</option>`).join('')}</select>
+      <select class="ci" aria-label="Tipo de projeto" onchange="crmResSet('tipo',this.value)"><option value="">Todos os tipos</option>${tipos.map(t=>`<option ${t===crmResTipo?'selected':''}>${esc(t)}</option>`).join('')}</select>
+    </div></div>
+  <div class="crm-res-kpis">
+    <div><small>Chamaram</small><b>${chamaram.length}</b><span>média ${(chamaram.length/mediaDiv).toLocaleString('pt-BR',{maximumFractionDigits:1})} por mês</span></div>
+    <div><small>Propostas enviadas</small><b>${enviadas.length}</b><span>${pct(enviadas.length,chamaram.length)} de quem chamou</span></div>
+    <div><small>Contratos fechados</small><b>${fechados.length}</b><span>${pct(fechados.length,enviadas.length)} das propostas</span></div>
+    <div><small>Valor fechado</small><b>${brl(valorFechado)}</b><span>ticket médio ${fechados.length?brl(valorFechado/fechados.length):'—'}</span></div>
+  </div>
+  <div class="crm-res-card"><h3>Chamaram, propostas e contratos por mês</h3>
+    <div class="crm-res-leg"><span><i style="background:#ddd0ba"></i>Chamaram</span><span><i style="background:#a8b09a"></i>Propostas enviadas</span><span><i style="background:#815d46"></i>Fechados</span></div>
+    <div class="crm-res-chart">${porMes.map(x=>`<div class="crm-res-mes"><div class="crm-res-bars">${barra(x.ch,'#ddd0ba','Chamaram')}${barra(x.pr,'#a8b09a','Propostas enviadas')}${barra(x.fe,'#815d46','Fechados')}</div><small>${x.rot}</small></div>`).join('')}</div>
+  </div>
+  <div class="crm-res-grid">
+    <div class="crm-res-card"><h3>Taxa de conversão</h3><p class="mu">Fechados ÷ propostas enviadas no período</p><b class="crm-res-big">${pct(fechados.length,enviadas.length)}</b><p class="mu">${fechados.length} fechado${fechados.length===1?'':'s'} de ${enviadas.length} proposta${enviadas.length===1?'':'s'} enviada${enviadas.length===1?'':'s'} · propostas ÷ chamaram: ${pct(enviadas.length,chamaram.length)}</p></div>
+    <div class="crm-res-card"><h3>Valor fechado por mês</h3><p class="mu">Mês em que o contrato fechou</p>
+      <div class="crm-res-chart crm-res-chart-v">${porMes.map(x=>`<div class="crm-res-mes"><div class="crm-res-bars"><div class="crm-res-bar" title="${x.rot}: ${brl(x.vl)}"><span>${x.vl?Math.round(x.vl/1000)+'k':''}</span><i style="height:${Math.max(x.vl?6:0,x.vl/maxV*100)}%;background:#815d46"></i></div></div><small>${x.rot}</small></div>`).join('')}</div></div>
+    <div class="crm-res-card"><h3>De onde vieram</h3><p class="mu">Quem chamou no período</p>
+      ${origLista.length?origLista.map(([k,n])=>`<div class="crm-res-orig"><span>${esc(k)}</span><i><b style="width:${n/maxO*100}%"></b></i><em>${n} · ${pct(n,chamaram.length)}</em></div>`).join(''):'<p class="empty">Ninguém chamou no período.</p>'}</div>
+  </div>
+</section>`;
 }
 
 /* ================= proposta ================= */
@@ -243,7 +310,7 @@ const PROP_DEF={
   obs:'',
   validadeDias:15
 };
-const PROP_TXT=['titulo','subtitulo','intro','apresentacaoTitulo','apresentacao','processoTitulo','processo','condicoes','prazoTitulo','prazo','aceiteTitulo','aceite','obs'];
+const PROP_TXT=['titulo','subtitulo','intro','ambientes','apresentacaoTitulo','apresentacao','processoTitulo','processo','tempoLista','op1Titulo','op1Desc','op2Titulo','op2Desc','condicoes','prazoTitulo','prazo','faqTitulo','faq','fechamentoTitulo','fechamento','aceiteTitulo','aceite','obs'];
 /* Explicação de cada etapa em linguagem de cliente. Entra como detalhe
    do item quando a proposta nasce do orçamento; ela edita no documento. */
 const PROP_ETAPA_TXT={
@@ -255,17 +322,87 @@ const PROP_ETAPA_TXT={
   'Orçamentos':'Lista do que precisa ser comprado e contratado, com indicação de fornecedores e comparação de valores pra fechar dentro do previsto.',
   'Obra':'Acompanhamento da execução com visitas, conferência do que foi projetado e resolução de dúvidas que aparecem no caminho.'
 };
-const propModelo=()=>{
-  const m=Object.assign({},PROP_DEF,LK().propModelo||{});
-  m.etapaTxt=Object.assign({},PROP_ETAPA_TXT,(LK().propModelo||{}).etapaTxt||{});
+
+/* Modelo por tipo, transcrito das 30 páginas da apresentação dela
+   (arquitetônico, interiores residencial e interiores comercial).
+   Editável em Configurações > Modelos, um tipo de cada vez. XXX das
+   imagens vira o valor da precificação; opção 02 tem valor editável. */
+const PROP_TEMPO_NOTA='Os prazos apresentados consideram a elaboração e entrega inicial de cada etapa do projeto. Eventuais revisões e ajustes decorrentes de solicitações do cliente não estão incluídos nessas estimativas, podendo impactar o cronograma conforme a natureza e complexidade das alterações.\n\nDevolutivas do cliente em até 7 dias corridos por etapa. Após esse período, o cronograma poderá ser ajustado.';
+const PROP_FAQ_ALTERAR='E se eu quiser alterar o projeto?\nSerão realizadas quantas alterações forem necessárias pelo cliente, desde que não afetem etapas já aprovadas. Nesse caso, novos valores e prazos serão acordados.\n\nO que não está incluso?\n';
+const PROP_FECH={fechamentoTitulo:'Será um prazer desenvolver esse projeto ao seu lado.',fechamento:'Ficou alguma dúvida? Fale comigo',faqTitulo:'Perguntas frequentes',validadeDias:7,condicoes:'forma de pagamento a definir'};
+const PROP_TIPO_DEF={
+  arq:Object.assign({},PROP_FECH,{rotulo:'Arquitetônico',titulo:'Proposta de serviço | Projeto arquitetônico',
+    intro:'Seu orçamento foi baseado nos seguintes itens:',
+    apresentacaoTitulo:'Projeto arquitetônico',
+    apresentacao:'Um projeto arquitetônico vai além da definição de paredes e aberturas, ele organiza o espaço de forma estratégica para responder à rotina, às necessidades e às expectativas de quem vai vivê-lo.\n\nDesenvolvo projetos que equilibram técnica, funcionalidade e identidade, considerando o contexto do terreno, condicionantes legais e qualidade espacial, para criar soluções coerentes e viáveis para execução. Cada decisão é tomada buscando eficiência no uso do espaço e conforto no dia a dia.\n\nO acompanhamento de um arquiteto envolve mais do que a concepção do espaço. Um projeto bem conduzido favorece decisões assertivas, organização de recursos e maior previsibilidade durante a obra, ajudando a evitar retrabalhos, imprevistos e desgaste ao longo do processo. A orientação técnica ao longo das etapas traz clareza nas escolhas e mais tranquilidade durante a execução.',
+    processoTitulo:'Etapas de projeto',
+    processo:'Após definição do projeto arquitetônico, caso seja de interesse, podemos apresentar uma proposta de projeto de interiores, para que a obra, quando executada, já seja pensada de forma a atender os dois tipos de projeto (arquitetônico e interiores) simultaneamente, evitando assim retrabalho, ou falta de planejamento para a etapa de interiores.',
+    prazoTitulo:'Tempo de desenvolvimento',
+    prazo:PROP_TEMPO_NOTA+'\n\nPrazos de projetos complementares dependem dos profissionais contratados.\n\nO tempo de aprovação em órgãos públicos não está incluído nas estimativas.',
+    tempoLista:'01 Briefing/levantamento — 1 semana\n02 Estudo preliminar — 3 semanas\n03 Projeto 3D — 3 semanas\n04 Projetos complementares — Conforme profissional contratado\n05 Projeto legal — 3 semanas (não contempla tempo de aprovação)\n06 Projeto executivo — 3 semanas',
+    op1Titulo:'Projeto de customização',op1Desc:'Fase 1 a 3 [Briefing, levantamento, layout, projeto executivo prévio]',
+    op2Titulo:'Projeto de customização',op2Desc:'Fase 1 a 3 [Briefing, levantamento, layout, projeto executivo prévio]',
+    faq:PROP_FAQ_ALTERAR+'_Projetos complementares (estrutural, elétrico, hidrossanitário, gás, climatização, entre outros), que devem ser desenvolvidos por profissionais especializados\n_Execução da obra, gerenciamento, cronograma ou compras\n_Responsabilidade técnica pela execução\n_Aprovação junto à prefeitura, taxas, emolumentos, registros e impostos\n_Laudos técnicos ou estudos específicos exigidos por órgãos públicos\n_Projeto de interiores, mobiliário ou ambientação (podendo ser contratado à parte)\n_Levantamentos topográficos ou serviços técnicos externos\n_Planilhas orçamentárias detalhadas\n_Impressões, cópias e plotagens\n_Deslocamentos ou visitas além do previsto em contrato',
+    etapaTxt:{
+      'Levantamento':'01 Briefing e levantamento\nUm levantamento detalhado e um briefing bem estruturado garantem que o projeto seja baseado em informações precisas e nas reais necessidades do cliente. Isso reduz retrabalhos e permite que o projeto esteja alinhado desde o início, resultando em menos idas e vindas e em uma entrega mais eficiente. Essa etapa inclui:\n_Visita ao local para reconhecimento do terreno\n_Estudo do entorno e leis, compreensão do terreno e suas orientações\n_Briefing em formato de reunião ou formulário para levantamento de necessidades e avaliação de imagens de referências',
+      'Estudo preliminar':'02 Estudo preliminar\nA etapa de estudo preliminar tem como objetivo transformar as diretrizes iniciais do projeto em soluções espaciais e volumétricas, permitindo visualizar a organização geral da edificação e sua relação com o terreno. São desenvolvidas propostas de implantação, planta baixa e estudos iniciais de volumetria, considerando aspectos funcionais, legislação aplicável e condicionantes do local. Essa fase possibilita avaliar alternativas antes do aprofundamento técnico, garantindo decisões mais seguras nas etapas seguintes. Inclui:\n_Lançamento de planta baixa e layout inicial dos ambientes\n_Estudos de implantação e organização espacial\n_Análises iniciais de volumetria\n_Ajustes e refinamentos conforme alinhamentos',
+      'Projeto criativo':'03 Projeto 3D\nA etapa de projeto 3D proporciona uma visualização clara e realista da proposta arquitetônica, permitindo compreender volumetria, proporções e organização espacial antes da consolidação técnica do projeto. A modelagem tridimensional auxilia na validação das soluções adotadas e na tomada de decisões, contribuindo para um processo mais seguro e assertivo. Inclui:\n_Consolidação da planta baixa e desenvolvimento do modelo 3D da edificação, contemplando volumetria, organização espacial, aberturas e representação ilustrativa de materiais e elementos arquitetônicos, a partir das definições do estudo preliminar\n_Ajustes, se necessário',
+      'Projeto legal':'05 Projeto legal\nA etapa de projeto legal consiste na adequação e organização das informações do projeto conforme as exigências dos órgãos municipais, visando a aprovação da edificação junto à prefeitura. São desenvolvidos os desenhos e documentos necessários para protocolo, considerando parâmetros urbanísticos e normativos aplicáveis ao terreno e à tipologia da edificação. Essa etapa inclui:\n_Desenvolvimento das pranchas técnicas conforme padrão exigido para aprovação\n_Adequação do projeto aos parâmetros legais e urbanísticos\n_Preparação dos arquivos necessários para protocolo\n_Ajustes decorrentes de eventuais apontamentos do órgão competente',
+      'Projeto executivo':'06 Projeto executivo\nA etapa de projeto executivo consolida e detalha tecnicamente todas as definições aprovadas, fornecendo as informações necessárias para a execução da obra com maior precisão e segurança. São desenvolvidos os desenhos técnicos e especificações que orientam a construção, possibilitando orçamentação mais assertiva, alinhamento entre profissionais envolvidos e redução de dúvidas durante a execução. Inclui:\n_Plantas baixas cotadas com layout simplificado\n_Cortes e fachadas detalhadas\n_Posicionamento de ar-condicionado, pontos elétricos e hidráulicos (base para o projeto hidrossanitário)\n_Especificação de esquadrias\n_Detalhamentos construtivos essenciais\n_Desenho de piscina (exceto cálculo estrutural)\n_Zoneamento de paisagismo (sem detalhamentos técnicos)\n\n06.1 Compatibilização de projetos: verificação do alinhamento entre o projeto arquitetônico e os projetos complementares fornecidos, com o objetivo de identificar possíveis interferências e garantir coerência com a proposta arquitetônica.\n\n04 Projetos complementares: após a definição arquitetônica, é necessária a contratação de profissionais especializados (estrutural, elétrico, hidrossanitário, gás, climatização, prevenção contra incêndio e outros específicos). Esses projetos são elaborados por terceiros e não fazem parte do escopo deste serviço, sendo fundamentais para a continuidade do processo. A contratação e coordenação desses serviços é realizada diretamente pelo cliente junto aos profissionais responsáveis.',
+      'Orçamentos':'Orçamentação e comparação de valores dos itens do projeto, para fechar dentro do previsto.',
+      'Obra':'07 Assessoria de obra\nDisponibilizo suporte ao longo da execução para esclarecimento de dúvidas relacionadas ao projeto, auxiliando na interpretação das informações técnicas e orientando decisões quando necessário.\n\nEsse acompanhamento tem caráter consultivo e não contempla gestão, coordenação ou fiscalização da obra. Serviços de gerenciamento ou administração devem ser contratados diretamente com profissional responsável por essa atividade.'}}),
+  intres:Object.assign({},PROP_FECH,{rotulo:'Interiores residencial',titulo:'Proposta de serviço | Projeto de interiores residencial',
+    intro:'Seu orçamento foi baseado nos seguintes itens:',
+    apresentacaoTitulo:'Projeto de interiores',
+    apresentacao:'Um ambiente vai além da composição de móveis e acabamentos, ele influencia a forma como você vive, descansa, trabalha e se relaciona no dia a dia.\n\nDesenvolvo projetos que traduzem sua identidade e rotina em soluções personalizadas, equilibrando estética, funcionalidade e conforto. Cada escolha é pensada para facilitar o cotidiano, valorizar o espaço e criar ambientes coerentes com suas necessidades reais. O objetivo é transformar o interior em um lugar que acolhe, organiza e favorece bem-estar, tornando a experiência de viver o espaço mais fluida e significativa.\n\nMais do que a concepção do espaço, um projeto bem conduzido favorece decisões assertivas, organização de recursos e maior previsibilidade durante a obra, ajudando a evitar retrabalhos, imprevistos e desgaste ao longo do processo. A orientação técnica ao longo das etapas traz clareza nas escolhas e mais tranquilidade durante a execução.',
+    processoTitulo:'Etapas de projeto',processo:'',
+    prazoTitulo:'Tempo de desenvolvimento',prazo:PROP_TEMPO_NOTA,
+    tempoLista:'01 Briefing/levantamento — 1 semana\n02 Estudo preliminar — 3 semanas\n03 Projeto 3D — 3 semanas\n04 Projeto executivo — 3 semanas',
+    op1Titulo:'Projeto de interiores',op1Desc:'Fase 1 a 4 [Briefing, levantamento, layout, projeto 3d e projeto executivo]',
+    op2Titulo:'Projeto de interiores + orçamentação',op2Desc:'Fase 1 a 4 [Briefing, levantamento, layout, projeto 3d, projeto executivo e orçamentação técnica]',
+    faq:PROP_FAQ_ALTERAR+'_Projetos complementares (estrutural, elétrico, hidrossanitário, gás, climatização, entre outros), quando aplicável, devem ser desenvolvidos por profissionais especializados\n_Execução da obra, gerenciamento, cronograma ou compras\n_Responsabilidade técnica pela execução\n_Aprovação junto à prefeitura, taxas, emolumentos, registros e impostos\n_Laudos técnicos ou estudos específicos exigidos por órgãos públicos\n_Planilhas orçamentárias detalhadas\n_Impressões, cópias e plotagens\n_Deslocamentos ou visitas além do previsto em contrato',
+    etapaTxt:{
+      'Levantamento':'01 Briefing e levantamento\nUm levantamento detalhado e um briefing bem estruturado garantem que o projeto seja baseado em informações precisas e nas reais necessidades do cliente. Isso reduz retrabalhos e permite que o projeto esteja alinhado desde o início, resultando em menos idas e vindas e em uma entrega mais eficiente. Essa etapa inclui:\n_Visita ao local para levantamento de medidas\n_Briefing em formato de reunião ou formulário para levantamento de necessidades e avaliação de imagens de referências',
+      'Estudo preliminar':'02 Estudo preliminar\nA apresentação de opções de layout permite ao cliente visualizar diferentes possibilidades de disposição dos ambientes, garantindo uma escolha que melhor atende às suas expectativas. Essa etapa ajuda a evitar ajustes futuros mais complexos e assegura um uso eficiente do espaço. Inclui:\n_Estudos e apresentação de opções de Layout [disposição de mobiliário] para escolha a critério do cliente\n_Ajustes de Layout, se necessário',
+      'Projeto criativo':'03 Projeto 3D\nA etapa do projeto 3D oferece uma visualização realista e imersiva dos ambientes, seja por meio de tour virtual ou imagens. Isso facilita a tomada de decisões, permitindo ajustes antes de partir para a execução e aumentando a segurança do cliente quanto ao resultado final. Inclui:\n_Desenvolvimento do projeto 3D de todo o projeto com proposições de marcenaria, marmoraria, móveis soltos, luminárias, revestimentos e todos os demais itens para composição do projeto, em formato de tour virtual 360 graus ou imagens realistas para completa visualização dos ambientes\n_Ajustes no 3D, caso necessário',
+      'Projeto executivo':'04 Projeto executivo\nCom o executivo, todos os detalhes técnicos do projeto são refinados, incluindo especificações de marcenaria, acabamentos e itens complementares. Isso garante que a obra seja realizada com clareza, reduzindo dúvidas e minimizando problemas durante a execução.\n_Desenvolvimento do projeto executivo civil de obra completo: arquitetônico, layout, demolição, construção, realocação de pontos elétricos, hidráulicos e gás, paginação de pisos e revestimentos, pintura, acabamentos, forro e demais projetos necessários para execução dos itens que ficaram em aberto\n_Detalhamento de marcenaria, marmoraria, serralheria, vidraçaria com todos os detalhes técnicos necessários para execução e tabela de móveis soltos, eletrodomésticos, cortinas, tapetes, louças e metais',
+      'Projeto legal':'Documentação e desenhos para aprovação, quando aplicável ao projeto.',
+      'Orçamentos':'05 Orçamentação técnica\nA orçamentação técnica ajuda o cliente a ter uma visão clara dos custos da obra, comparando propostas de diferentes fornecedores e garantindo o melhor custo-benefício. Além disso, visitas acompanhadas e análise de orçamentos asseguram qualidade e transparência. Inclui:\n_Orçamentação técnica das disciplinas de obra [todas as disciplinas para que a obra seja realizada] e itens de marcenaria, marmoraria, serralheria, móveis soltos, louças, metais etc. 3 orçamentos por disciplina\n_Curadoria técnica às lojas com clientes para escolha de materiais, acabamentos, móveis, iluminação etc. 3 períodos de curadoria\n_Análise e Equalização de preços e orçamentos [garantir que todos os fornecedores estão oferecendo o mesmo produto em termos de qualidade/quantidade etc]. Tabela de orçamentação de obra',
+      'Obra':'06 Assessoria de obra\nDisponibilizo suporte ao longo da execução para esclarecimento de dúvidas relacionadas ao projeto, auxiliando na interpretação das informações técnicas e orientando decisões quando necessário.\n\nEsse acompanhamento tem caráter consultivo e não contempla gestão, coordenação ou fiscalização da obra. Serviços de gerenciamento ou administração devem ser contratados diretamente com profissional responsável por essa atividade.'}}),
+  intcom:null
+};
+PROP_TIPO_DEF.intcom=Object.assign({},PROP_TIPO_DEF.intres,{rotulo:'Interiores comercial',titulo:'Proposta de serviço | Projeto de interiores comercial',
+  apresentacaoTitulo:'Projeto comercial',
+  apresentacao:'Um projeto de interiores comercial vai além da estética, ele estrutura o espaço para proporcionar uma experiência coerente ao cliente e comunicar com clareza os valores e a identidade da marca.\n\nDesenvolvo soluções que organizam fluxos, qualificam o ambiente e apoiam a operação cotidiana, contribuindo para espaços mais funcionais, eficientes e alinhados à proposta do negócio. Cada decisão considera percepção do usuário, conforto ambiental e consistência visual, fortalecendo a presença da empresa no espaço físico.\n\nO planejamento do ambiente contribui para consolidar a imagem da marca, valorizar o negócio e criar uma experiência positiva para quem interage com o espaço, seja cliente, colaborador ou visitante.\n\nA orientação técnica ao longo do processo favorece escolhas assertivas e melhor aproveitamento de recursos, reduzindo retrabalhos e proporcionando maior previsibilidade durante a implementação.',
+  etapaTxt:Object.assign({},PROP_TIPO_DEF.intres.etapaTxt,{'Levantamento':'01 Briefing e levantamento\nA etapa inicial reúne informações sobre o negócio, funcionamento e expectativas para o espaço, além do levantamento das condições existentes. Esse processo orienta o projeto para que as soluções atendam à operação cotidiana, reforcem a identidade da marca e qualifiquem a experiência do cliente. Inclui:\n_Visita ao local para levantamento de medidas\n_Briefing em formato de reunião ou formulário para levantamento de necessidades e avaliação de imagens de referências\n_Análise de fluxos e operação'})});
+const propTipoKey=t=>{const x=String(t||'');if(/comercial/i.test(x))return 'intcom';if(/interiores/i.test(x))return 'intres';if(/arquitet/i.test(x))return 'arq';return ''};
+const propTipoNorm=k=>k==='int'?'intres':k;
+let propModeloTipoSel='arq';
+function propModeloTipoSelSet(k){propModeloTipoSel=k;render()}
+const propModelo=(tipoKey)=>{
+  const base=LK().propModelo||{};
+  const m=Object.assign({},PROP_DEF,base);
+  m.etapaTxt=Object.assign({},PROP_ETAPA_TXT,base.etapaTxt||{});
+  tipoKey=propTipoNorm(tipoKey);
+  if(tipoKey&&PROP_TIPO_DEF[tipoKey]){
+    const salvo=((LK().propModeloTipos||{})[tipoKey]||(tipoKey==='intres'?(LK().propModeloTipos||{}).int:undefined))||{};
+    Object.assign(m,PROP_TIPO_DEF[tipoKey],salvo);
+    m.etapaTxt=Object.assign({},m.etapaTxt,PROP_TIPO_DEF[tipoKey].etapaTxt||{},salvo.etapaTxt||{});
+    delete m.rotulo;
+  }
   return m;
 };
-function propModeloSet(f,v){LK().propModelo=Object.assign(propModelo(),{[f]:f==='validadeDias'?Math.max(1,Math.floor(Number(v)||15)):v});save();render()}
+function propModeloSet(f,v,tipoKey){
+  const valor=f==='validadeDias'?Math.max(1,Math.floor(Number(v)||15)):v;
+  if(tipoKey){const todos=LK().propModeloTipos||{};todos[tipoKey]=Object.assign({},todos[tipoKey]||{},{[f]:valor});LK().propModeloTipos=todos}
+  else LK().propModelo=Object.assign(propModelo(),{[f]:valor});
+  save();render();
+}
 /* Proposta antiga, criada antes do documento: completa os textos que
    faltam a partir do modelo, sem apagar o que ela já editou. */
 function propEnsure(p){
   if(!p)return p;
-  const m=propModelo();let mudou=false;
+  const m=propModelo(p.tipoKey||propTipoKey(p.tipo));let mudou=false;
   PROP_TXT.forEach(f=>{if(p[f]===undefined){p[f]=m[f];mudou=true}});
   if(p.validadeDias===undefined){p.validadeDias=m.validadeDias;mudou=true}
   (p.itens||[]).forEach(i=>{
@@ -279,7 +416,7 @@ const propF=id=>(db.prop||[]).find(p=>p.id===id);
 const propDeOrc=orcId=>(db.prop||[]).find(p=>p.orcId===orcId);
 const propTotal=p=>(p.itens||[]).reduce((a,i)=>a+(Number(i.valor)||0),0);
 function propTokenNovo(){return 'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
-function propItensDoOrcamento(o){
+function propItensDoOrcamento(o,tipoKey){
   const k=calcO(o),porEtapa={};
   (o.acts||[]).forEach(a=>{
     let h=Number(a.h||0);
@@ -298,7 +435,7 @@ function propItensDoOrcamento(o){
     const ultimo=i===etapas.length-1;
     const valor=ultimo?Math.round((k.fin-soma)*100)/100:Math.round(k.fin*porEtapa[e].h/totalH*100)/100;
     soma+=valor;
-    return {id:rid(),desc:e,detalhe:[propModelo().etapaTxt[e]||'',porEtapa[e].desc.length?'Inclui: '+porEtapa[e].desc.join(', ')+'.':''].filter(Boolean).join(' '),horas:Math.round(porEtapa[e].h*k.cx*10)/10,valor};
+    return {id:rid(),desc:e,detalhe:[propModelo(tipoKey||propTipoKey(o.tipo)).etapaTxt[e]||'',porEtapa[e].desc.length?'Inclui: '+porEtapa[e].desc.join(', ')+'.':''].filter(Boolean).join(' '),horas:Math.round(porEtapa[e].h*k.cx*10)/10,valor};
   });
   return itens;
 }
@@ -307,15 +444,16 @@ function propCriar(orcId){
   const existente=propDeOrc(orcId);if(existente)return existente;
   const opp=db.opp.find(x=>x.orc===orcId);
   const c=o.cid?db.clients.find(x=>x.id===o.cid):null;
-  const m=propModelo();
+  const tipoKey=propTipoKey(o.tipo||(opp&&opp.tipo)||'');
+  const m=propModelo(tipoKey);
   const p={
     id:uid(),orcId,oppId:opp?opp.id:'',cid:o.cid||'',token:propTokenNovo(),
-    status:'Rascunho',titulo:m.titulo,subtitulo:m.subtitulo,intro:m.intro,apresentacaoTitulo:m.apresentacaoTitulo,apresentacao:m.apresentacao,processoTitulo:m.processoTitulo,processo:m.processo,condicoes:m.condicoes,prazoTitulo:m.prazoTitulo,prazo:m.prazo,aceiteTitulo:m.aceiteTitulo,aceite:m.aceite,
+    status:'Rascunho',...Object.fromEntries(PROP_TXT.map(f=>[f,m[f]||''])),ambientes:(o.amb||[]).join('\n'),op2Valor:'',
     validadeDias:m.validadeDias,validadeData:'',obs:m.obs||'',
     clienteNome:(c&&c.nome)||(opp&&opp.nome)||o.cn||'',
     contato:{tel:(opp&&opp.tel)||(c&&c.tel)||'',email:(opp&&opp.email)||(c&&c.email)||'',cidade:(opp&&opp.cidade)||(c&&c.cidade)||''},
-    tipo:o.tipo||(opp&&opp.tipo)||'',area:o.area||'',
-    itens:propItensDoOrcamento(o),criadoEm:iso(new Date()),enviadoEm:'',resposta:null,convertido:null
+    tipo:o.tipo||(opp&&opp.tipo)||'',tipoKey,area:o.area||'',
+    itens:propItensDoOrcamento(o,tipoKey),criadoEm:iso(new Date()),enviadoEm:'',resposta:null,convertido:null
   };
   db.prop=db.prop||[];db.prop.push(p);save();
   return p;
@@ -326,8 +464,8 @@ function propAbrir(orcId){propCriar(orcId);propOpenFor=orcId;oc=orcId;ot='list';
 const PROP_MODELO_ID='__modelo_prop__',CONTR_MODELO_ID='__modelo_contr__';
 function propSet(id,f,v,semRender){
   if(id===PROP_MODELO_ID){
-    if(f==='validadeData'){const dias=Math.round((new Date(v+'T12:00:00')-new Date(iso(new Date())+'T12:00:00'))/864e5);if(dias>0)propModeloSet('validadeDias',dias);return}
-    if(PROP_TXT.includes(f)||f==='validadeDias')propModeloSet(f,v);
+    if(f==='validadeData'){const dias=Math.round((new Date(v+'T12:00:00')-new Date(iso(new Date())+'T12:00:00'))/864e5);if(dias>0)propModeloSet('validadeDias',dias,propModeloTipoSel);return}
+    if(PROP_TXT.includes(f)||f==='validadeDias')propModeloSet(f,v,propModeloTipoSel);
     return;
   }
   const p=propF(id);if(!p)return;p[f]=v;save();if(!semRender)render()
@@ -338,7 +476,8 @@ function propItemSet(id,iid,f,v,semRender){
     if(f!=='detalhe')return;
     const etapa=Object.keys(PROP_ETAPA_TXT)[Number(String(iid).replace('metapa',''))];
     if(!etapa)return;
-    const m=propModelo();m.etapaTxt[etapa]=v;LK().propModelo=m;save();return;
+    const todos=LK().propModeloTipos||{};const salvo=Object.assign({},todos[propModeloTipoSel]||{});
+    salvo.etapaTxt=Object.assign({},salvo.etapaTxt||{},{[etapa]:v});todos[propModeloTipoSel]=salvo;LK().propModeloTipos=todos;save();return;
   }
   const p=propF(id),i=p&&(p.itens||[]).find(x=>x.id===iid);if(i){i[f]=v;save();if(!semRender)render()}
 }
@@ -351,8 +490,8 @@ function propRecalcular(id,btn){
 }
 function propAplicarModelo(id,btn){
   const p=propF(id);if(!p||!sure(btn,'pam'+id,'Confirmar: aplicar modelo padrão'))return;
-  const m=propModelo();PROP_TXT.forEach(f=>{p[f]=m[f]});p.validadeDias=m.validadeDias;
-  save();render();toast('Modelo padrão aplicado nesta proposta.');
+  const m=propModelo(p.tipoKey||propTipoKey(p.tipo));PROP_TXT.forEach(f=>{p[f]=m[f]});p.validadeDias=m.validadeDias;
+  save();render();toast('Modelo padrão '+(PROP_TIPO_DEF[p.tipoKey||propTipoKey(p.tipo)]?PROP_TIPO_DEF[p.tipoKey||propTipoKey(p.tipo)].rotulo.toLowerCase()+' ':'')+'aplicado nesta proposta.');
 }
 function propValidade(p){
   if(p.validadeData)return p.validadeData;
@@ -366,7 +505,7 @@ function propSnapshot(p){
   return {v:2,id:p.id,token:p.token,titulo:p.titulo,subtitulo:p.subtitulo,cliente:p.clienteNome,
     escritorio:lk.idNome||'Nathália Limberger · Arquitetura e Interiores',
     telEscritorio:lk.idTel||'',emailEscritorio:lk.idEmail||'',cidadeEscritorio:lk.idCidade||'',
-    intro:p.intro,apresentacaoTitulo:p.apresentacaoTitulo,apresentacao:p.apresentacao,processoTitulo:p.processoTitulo,processo:p.processo,prazoTitulo:p.prazoTitulo,prazo:p.prazo,aceiteTitulo:p.aceiteTitulo,aceite:p.aceite,itens:(p.itens||[]).map(i=>({desc:i.desc,detalhe:i.detalhe,horas:i.horas,valor:Number(i.valor)||0})),
+    intro:p.intro,ambientes:p.ambientes,apresentacaoTitulo:p.apresentacaoTitulo,apresentacao:p.apresentacao,processoTitulo:p.processoTitulo,processo:p.processo,tempoLista:p.tempoLista,op1Titulo:p.op1Titulo,op1Desc:p.op1Desc,op2Titulo:p.op2Titulo,op2Desc:p.op2Desc,op2Valor:p.op2Valor,prazoTitulo:p.prazoTitulo,prazo:p.prazo,faqTitulo:p.faqTitulo,faq:p.faq,fechamentoTitulo:p.fechamentoTitulo,fechamento:p.fechamento,aceiteTitulo:p.aceiteTitulo,aceite:p.aceite,itens:(p.itens||[]).map(i=>({desc:i.desc,detalhe:i.detalhe,horas:i.horas,valor:Number(i.valor)||0})),
     total:Math.round(propTotal(p)*100)/100,condicoes:p.condicoes,obs:p.obs,
     validadeData:propValidade(p),data:p.enviadoEm||iso(new Date()),tipo:p.tipo,area:p.area};
 }
@@ -493,23 +632,45 @@ function propRespApply(){
 
 /* ================= contrato (minuta editável) ================= */
 const CONTR_DEF=[
-  {titulo:'Objeto',texto:'A contratada prestará ao contratante os serviços de {tipo} referentes ao projeto {projeto}, conforme a proposta aceita em {dataAceite}, que faz parte deste contrato.'},
-  {titulo:'Escopo',texto:'Estão incluídas as etapas e entregas listadas na proposta: {itens}. Serviços fora desta lista, como projetos complementares, acompanhamento de obra e alterações de escopo, serão orçados à parte.'},
-  {titulo:'Valor e pagamento',texto:'Pelos serviços, o contratante pagará o total de {valor}. Condições: {condicoes}'},
-  {titulo:'Prazos e aprovações',texto:'Os prazos de cada etapa contam a partir da entrega das informações e aprovações do contratante. Atraso nas aprovações prorroga os prazos na mesma medida.'},
-  {titulo:'Obrigações das partes',texto:'A contratada executará os serviços com zelo técnico e manterá o contratante informado do andamento. O contratante fornecerá as informações, documentos e acessos necessários e fará os pagamentos nas datas combinadas.'},
-  {titulo:'Alterações',texto:'Alterações pedidas depois da aprovação de uma etapa podem gerar novo orçamento e novo prazo, combinados por escrito antes da execução.'},
-  {titulo:'Rescisão',texto:'Qualquer das partes pode rescindir este contrato por escrito. Serão pagos os serviços já executados até a data da rescisão.'},
-  {titulo:'Disposições gerais',texto:'Este contrato é assinado em {cidade}, em {data}. Dúvidas sobre este documento devem ser tratadas entre as partes antes da assinatura.'}
+  {titulo:'Objeto',texto:'O presente contrato tem por objeto a execução, pela CONTRATADA, dos serviços contidos na Cláusula Segunda, subsequente, relacionados com a referência do presente contrato: {tipo} do projeto {projeto}, conforme a proposta aceita em {dataAceite}, que faz parte deste contrato.'},
+  {titulo:'Serviços e etapas',texto:'Os serviços a serem executados pela CONTRATADA consistem na elaboração do projeto, dividido em etapas distintas, conforme seguem:\nI – A 1ª ETAPA será de Levantamento e consiste em:\n- Levantamento de necessidades a ser definido na reunião inicial;\n- Realizar estudos preparatórios, relatórios, desenhos esquemáticos e a obtenção de demais documentos para a compreensão do problema e a definição dos critérios e diretrizes conceituais para o desenvolvimento do trabalho;\n- Levantamento técnico das medidas, baseado nos documentos fornecidos, identificação das paredes, aberturas, mobiliário existente que será mantido e pontos de infraestrutura relevantes para o projeto. Medidas finais in loco deverão ser realizadas por fornecedores contratados.\nII – A 2ª ETAPA será de Projeto 3D, realizada após a aprovação da fase anterior e consiste nos seguintes resultados a serem apresentados ao CONTRATANTE pela CONTRATADA:\n- Elaboração do layout com planta dos ambientes, distribuição dos espaços e mobiliários pertinentes;\n- Entrega do documento com principais alterações de obra;\n- Criação e modelagem do projeto em 3D envolvendo as preferências de cores, revestimentos e demais detalhes informados pelo cliente na reunião de briefing;\n- Seleção de padrões de móveis de marcenaria, pedras das bancadas, revestimentos de parede, papéis de parede e pintura onde couber;\n- Sugestões de eletrodomésticos (tamanhos gerais, marcas e modelos ficam a cargo do cliente), louças, metais e acessórios para composição dos ambientes;\n- Sugestões de mobiliário solto e decoração, através de projeto em 3D, demonstrando a harmonia dos ambientes com a adequação de sofás, poltronas, tapetes, cortinas e demais peças e/ou partes decorativas;\n- Sugestão de iluminação do ambiente;\n- Apresentação da maquete de forma eletrônica, com imagens 3D para aprovação pelo CONTRATANTE;\n- Entrega de caderno em formato PDF com layout dos ambientes e especificações descritas acima definidas, perspectivas ilustradas com o conceito final.\nIII – A 3ª ETAPA será de Projeto Executivo e Detalhamento. Os projetos dos ambientes serão apresentados pela CONTRATADA ao CONTRATANTE em documento de forma digital no formato PDF e apresentarão os seguintes itens:\n- Resultados e definições entregues na 1ª e 2ª etapa;\n- Detalhamento do mobiliário fixo a ser construído, abrangendo os serviços de marcenaria, bancadas, vidraçaria e dos acessórios para os móveis;\n- Projeto executivo com relocação dos pontos elétricos, hidráulicos e de climatização;\n- Projeto de paginação de pisos e revestimentos, pinturas e acabamentos;\n- Elaboração de desenhos técnicos com paginação de revestimentos de piso e parede;\n- Se necessário, desenhos técnicos do projeto de forro, seguindo definições da etapa anterior;\n- Desenhos técnicos do projeto de pontos de iluminação de acordo com a etapa anterior.\nA etapa inicia após a entrega pelo CONTRATANTE do termo de aprovação do Projeto 3D 100% aprovado.\n§ 1º. Será fornecida cópia de forma digital em PDF, via formato eletrônico. Cópias impressas terão custo à parte ao CONTRATANTE.\n§ 2º. A interesse do CONTRATANTE, a CONTRATADA se obriga a realizar as alterações necessárias nos projetos, sem adicional de custo, desde que as mesmas não interfiram em etapas aprovadas. Se aprovadas, considerar-se-á o valor da hora trabalhada combinado entre as partes e novos prazos.\n§ 3º. A CONTRATADA não se responsabiliza por atrasos que não sejam exclusivamente do projeto, ressalvando-se que qualquer elemento necessário à elaboração do mesmo deverá ser providenciado, quando solicitado, pelo CONTRATANTE.\n§ 4º. Durante o recesso de fim de ano da CONTRATADA, dúvidas e entregas relativas aos serviços contratados serão sanadas e realizadas apenas em casos urgentes, sendo a urgência julgada pela CONTRATADA.\n§ 5º. Em caso de doença ou condição médica com atestado médico, exame ou impossibilidade de realização de tarefa por enfermidade, os prazos serão redefinidos entre CONTRATANTE e CONTRATADA.\n§ 6º. O descumprimento de prazos por parte do CONTRATANTE dará à CONTRATADA o direito de alterar seus prazos aqui pactuados, não necessariamente na mesma proporção, mas conforme seja possível dentro de seu cronograma e dinâmica interna.'},
+  {titulo:'Dúvidas durante a obra',texto:'Enquanto for realizada a execução da obra, a CONTRATADA estará disponível para solução de dúvidas, que deverá ocorrer de forma remota e em horário comercial (09:00 às 12:00 e 14:00 às 18:00, de segunda a sexta, exceto feriados e recesso), das questões que surgirem na execução do projeto.\nCaso exista a necessidade de visitas na obra para a etapa de execução dos projetos ou visitas às lojas, será cobrado o valor por visita em instrumento à parte.'},
+  {titulo:'O que não está incluído',texto:'Não constitui objeto da contratação o fornecimento de arquivos abertos ou editáveis (AutoCAD, SketchUp, ArchiCAD, Illustrator, Revit e afins); nenhum tipo de projeto relacionado à engenharia (estrutural, hidrossanitário, topográfico, bombeiro, segurança, monitoramento); execução de obra e responsabilidade técnica pela execução da obra; cronograma, compra, controle de entrega/recebimento dos produtos; visitas às lojas; orçamento completo detalhado; especificação de itens de decoração; hospedagens; projeto luminotécnico; especificações de fiação, tomadas, conduítes e itens referentes a projeto elétrico, bem como análise e redimensionamento de cargas elétricas; projeto de refrigeração; projeto de exaustão; projeto de paisagismo; estudo de impacto de vizinhança, licenças ambientais, bombeiro e de qualquer projeto complementar, registro na prefeitura, taxas, emolumentos, impostos, matrícula no INSS e impostos referentes à aprovação de projeto e emissão de alvará, fotografias e cópias heliográficas e xerográficas, solicitação de habite-se, “as built” no final da obra, fornecimento de mobiliários, decisão de eletrodomésticos e equipamentos.'},
+  {titulo:'Responsabilidades do contratante',texto:'Será de responsabilidade exclusiva do CONTRATANTE:\n- A realização de contato com os fornecedores, composição de valores e o pagamento dos produtos;\n- A contratação de engenheiro, caso seja necessário para a execução dos projetos;\n- Se necessário, arcar com os custos de projetos complementares de instalações hidráulicas, sanitárias, elétricas, movelarias exclusivas, estrutural, laudos técnicos etc.'},
+  {titulo:'Aprovações e andamento',texto:'O andamento do projeto será condicionado à aprovação de cada etapa pelo CONTRATANTE e, sem a aprovação e/ou participação do CONTRATANTE nas datas solicitadas pela CONTRATADA, o projeto não poderá ser desenvolvido, ficando parado na etapa dependente de sua aprovação.\n§ 1º. As etapas de elaboração dos projetos e de aprovação OBRIGATÓRIA pelo CONTRATANTE e respectivas porcentagens proporcionais à sua execução seguem o seguinte planejamento:\nI – 1ª ETAPA:\n- Reunião de briefing e levantamento de dados da obra: 10% (dez por cento);\nII – 2ª ETAPA:\n- Layout do projeto: 10% (dez por cento);\n- Criação da proposta do projeto em 3D e apresentação do projeto: 55% (cinquenta e cinco por cento);\nIII – 3ª ETAPA:\n- Projetos executivos mobiliários: 15% (quinze por cento);\n- Projetos executivos civis: 10% (dez por cento).\n§ 2º. A partir da aprovação de cada etapa do projeto pelo CONTRATANTE, está implícito automaticamente o avanço da etapa posterior do projeto pela CONTRATADA.\n§ 3º. O pagamento parcelado não caracteriza prestação de serviço mensal, sendo os valores devidos independentemente dos prazos de execução.'},
+  {titulo:'Valor e pagamento',texto:'Pelos serviços previstos no presente contrato, o CONTRATANTE pagará à CONTRATADA os honorários de {valor}, da seguinte forma: {condicoes}\n§ Único. O pagamento dos valores poderá ser feito em forma de boleto, transferência bancária ou Pix, conforme opção do CONTRATANTE. Se a opção for por boleto, compromete-se a CONTRATADA a enviá-los por e-mail diretamente ao CONTRATANTE. Se optar por transferência bancária ou Pix, os dados bancários serão informados pela CONTRATADA.'},
+  {titulo:'Divulgação do projeto',texto:'O CONTRATANTE autoriza a CONTRATADA a divulgar as imagens em 3D e fotografias do projeto em suas redes sociais, site e portfólio profissional digital ou impresso, desde que não mencione o endereço do projeto e dados pessoais do CONTRATANTE. Ao final do processo, se o CONTRATANTE não autorizar fotografias e filmagens para o portfólio do arquiteto, o cliente se compromete a pagar o valor de 15% sobre o custo de projeto.'},
+  {titulo:'Documentos fornecidos',texto:'O CONTRATANTE deve fornecer projetos executivos de arquitetura já existentes e, se necessário, projetos complementares de fundações, estruturas, instalações hidrossanitárias, elétrica, comunicação e outras instalações especiais necessários à realização da obra. Todos os documentos entregues pelo CONTRATANTE são de responsabilidade e considerados como validados pelo mesmo. Em caso de inexistência dos documentos e sendo necessário para continuidade do projeto, deverão ser contratados profissionais responsáveis para realização de laudos técnicos.'},
+  {titulo:'Fornecedores',texto:'Não há obrigatoriedade na contratação dos fornecedores sugeridos, caso sejam, bem como não há responsabilidade da CONTRATADA perante os serviços, prazos e erros executados pelos profissionais.'},
+  {titulo:'Validade',texto:'O presente contrato terá validade máxima de 6 meses a contar da data de sua assinatura, podendo ser renovado mediante formalização e aprovação entre ambas as partes em até 60 dias do período do vencimento.'},
+  {titulo:'Rescisão',texto:'Este contrato não gera qualquer vínculo empregatício entre as partes e poderá ser rescindido a qualquer tempo, de forma unilateral e mediante aviso prévio de 30 (trinta) dias, não cabendo a nenhuma das partes qualquer tipo de indenização ou qualquer penalidade pela rescisão do contrato, nas seguintes condições:\n- Na ocorrência de descumprimento de qualquer das obrigações contratuais, por qualquer uma das partes, exceto se resultar de caso fortuito ou força maior devidamente comprovada;\n- Em caso de inércia no projeto superior a 30 (trinta) dias, por falta de resposta ou de aprovação de etapas pelo CONTRATANTE;\n- Por falta de interesse da CONTRATADA;\n- Por inadimplência por parte do CONTRATANTE.\n§ 1º. Se a rescisão contratual se der por culpa do CONTRATANTE, o projeto deverá ser entregue pela CONTRATADA na etapa que estiver em desenvolvimento e considerada executada e aprovada, cabendo ao CONTRATANTE realizar o pagamento à CONTRATADA pelos serviços prestados, no percentual pactuado até aquela etapa, facultando à CONTRATADA o direito de rescindir ou não o contrato, sem qualquer penalidade ou ônus às partes.\n§ 2º. Em caso de inadimplência, a CONTRATADA poderá rescindir unilateralmente o contrato, ficando desobrigada de finalizar ou entregar a etapa que se encontra em desenvolvimento, responsabilizando-se a CONTRATADA de enviar por e-mail ao CONTRATANTE apenas os projetos de etapas já aprovadas, ficando obrigado o CONTRATANTE a quitar integralmente até a referida etapa de trabalho, conforme percentual pactuado neste contrato.\n§ 3º. Será de responsabilidade exclusiva do CONTRATANTE qualquer alteração no projeto durante a fase de execução da obra e que estiver em desacordo com os serviços contratados e a legislação em vigor.'},
+  {titulo:'Atraso no pagamento',texto:'Em caso de falta de pagamento, no vencimento, das verbas honorárias, os valores serão acrescidos de juros de mora no percentual de 1,0% (um ponto percentual) ao mês pro rata dia e multa de 10,00% (dez pontos percentuais).'},
+  {titulo:'Sigilo',texto:'As partes, sob as penas da lei, manterão o mais completo e absoluto sigilo sobre quaisquer dados, materiais, pormenores, documentos, especificações técnicas e comerciais de produtos e de informações das demais partes que venham a ter conhecimento ou acesso quando necessário.'},
+  {titulo:'Mediação e foro',texto:'As partes, através de suas livres manifestações de vontade, decidem que qualquer conflito resultante do presente contrato ou relacionado a ele será tentada a solução, inicialmente por mediação extrajudicial, e caso não obtenham solução por mediação extrajudicial, as partes de comum acordo elegem o Fórum da Comarca de {cidade}, para dirimir qualquer lide oriunda do presente contrato, com renúncia expressa de qualquer outro por mais privilegiado que seja.'}
 ];
 const CONTR_TXT_DEF={
-  titulo:'Contrato de prestação de serviços',
+  titulo:'Prestação de Serviços de Projeto',
   subtitulo:'arquitetura e interiores, com tudo combinado por escrito',
-  preambulo:'Pelo presente instrumento, de um lado {cliente}, doravante chamado de contratante, e de outro {escritorio}, doravante chamada de contratada, têm entre si justo e contratado o seguinte:',
-  fechamento:'E, por estarem de acordo, as partes assinam este contrato em {cidade}, em {data}.'
+  preambulo:'As partes acima qualificadas têm, entre si, justo e acertado o presente Contrato de Prestação de Serviços, que se regerá pelas cláusulas seguintes e pelas condições descritas no presente.',
+  fechamento:'E por estarem assim justas e contratadas, as partes assinam o presente contrato em 2 (duas) vias de igual teor e forma, para os mesmos fins e efeitos de direito, juntamente com as testemunhas abaixo.'
 };
 const CONTR_TXT=['titulo','subtitulo','preambulo','fechamento'];
-const contrModelo=()=>{
+
+/* Modelo salvo com as 8 cláusulas genéricas antigas, sem edição dela,
+   migra uma vez pras cláusulas do modelo em Word que ela enviou. */
+const CONTR_ANTIGOS=['Objeto','Escopo','Valor e pagamento','Prazos e aprovações','Obrigações das partes','Alterações','Rescisão','Disposições gerais'];
+function contrModeloMigra(){
+  const m=LK().contrModelo;if(!m||m.clausulasWord)return;
+  const titulos=(Array.isArray(m.clausulas)?m.clausulas:[]).map(c=>c.titulo);
+  if(!m.clausulas||(titulos.length===CONTR_ANTIGOS.length&&titulos.every((t,i)=>t===CONTR_ANTIGOS[i]))){
+    m.clausulas=CONTR_DEF.map(c=>Object.assign({},c));
+    if(m.titulo==='Contrato de prestação de serviços')m.titulo=CONTR_TXT_DEF.titulo;
+    if(m.preambulo&&m.preambulo.indexOf('Pelo presente instrumento')===0)m.preambulo=CONTR_TXT_DEF.preambulo;
+    if(m.fechamento&&m.fechamento.indexOf('E, por estarem de acordo')===0)m.fechamento=CONTR_TXT_DEF.fechamento;
+  }
+  m.clausulasWord=1;save();
+}
+const contrModelo=()=>{contrModeloMigra();
   const m=LK().contrModelo||{};
   return Object.assign({},CONTR_TXT_DEF,m,{
     clausulas:(Array.isArray(m.clausulas)&&m.clausulas.length?m.clausulas:CONTR_DEF).map(c=>Object.assign({},c))
@@ -536,12 +697,27 @@ function contrSubs(c){
 const contrTroca=(c,t)=>Object.entries(contrSubs(c)).reduce((a,[k,v])=>a.split(k).join(v),t||'');
 /* Contrato antigo, de antes do documento: completa os textos que faltam
    a partir do modelo, sem apagar o que ela já editou. */
+const CONTR_PARTES_DEF={contratante:[['nome','Nome'],['nacionalidade','Nacionalidade'],['profissao','Profissão'],['estadoCivil','Estado civil'],['documentos','Documentos'],['endereco','Endereço']],contratada:[['nome','Nome da empresa'],['documento','CNPJ / CPF'],['endereco','Endereço'],['representante','Representante']]};
+function contrPartes(c){
+  c.partes=c.partes||{};
+  ['contratante','contratada'].forEach(k=>{c.partes[k]=c.partes[k]||{}});
+  if(!c.partes.contratante.nome)c.partes.contratante.nome=c.contratante||'';
+  if(!c.partes.contratada.nome)c.partes.contratada.nome=c.contratada||'';
+  return c.partes;
+}
+function contrParteSet(id,quem,f,v){
+  const alvo=id===CONTR_MODELO_ID?contrModeloEdit():contrF(id);if(!alvo)return;
+  contrPartes(alvo)[quem][f]=v;
+  if(f==='nome'&&id!==CONTR_MODELO_ID)alvo[quem]=v;
+  save();
+}
 function contrEnsure(c){
   if(!c)return c;
   const m=contrModelo();let mudou=false;
   CONTR_TXT.forEach(f=>{if(c[f]===undefined){c[f]=contrTroca(c,m[f]);mudou=true}});
   if(!Array.isArray(c.clausulas)){c.clausulas=[];mudou=true}
   c.clausulas.forEach(cl=>{if(!cl.id){cl.id=rid();mudou=true}});
+  const antes=JSON.stringify(c.partes||null);contrPartes(c);if(JSON.stringify(c.partes)!==antes)mudou=true;
   if(mudou)save();
   return c;
 }
@@ -555,9 +731,11 @@ function contrGerar(propId){
     contratante:p.clienteNome||'',contratada:lk.idNome||'Nathália Limberger · Arquitetura e Interiores',
     cidade:lk.idCidade||(p.contato||{}).cidade||'',data:iso(new Date()),
     valor:Math.round(propTotal(p)*100)/100,status:'Minuta',assinadoEm:'',
-    clausulas:[],criadoEm:iso(new Date())
+    clausulas:[],partes:JSON.parse(JSON.stringify(contrPartes(m))),criadoEm:iso(new Date())
   };
   CONTR_TXT.forEach(f=>{c[f]=contrTroca(c,m[f])});
+  c.partes.contratante.nome=c.contratante;c.partes.contratada.nome=c.contratada;
+  Object.keys(c.partes).forEach(k=>Object.keys(c.partes[k]).forEach(f=>{c.partes[k][f]=contrTroca(c,c.partes[k][f])}));
   c.clausulas=m.clausulas.map(x=>({id:rid(),titulo:contrTroca(c,x.titulo),texto:contrTroca(c,x.texto)}));
   db.contr=db.contr||[];db.contr.push(c);save();render();
   toast('Contrato gerado da proposta aceita, já como documento. Clique nos textos pra editar antes de enviar.');
@@ -566,7 +744,7 @@ function contrGerar(propId){
 /* Modelo do contrato materializado com ids estáveis nas cláusulas,
    pra editar direto no documento em Configurações > Modelos. */
 function contrModeloEdit(){
-  const m=contrModelo();
+  const m=contrModelo();contrPartes(m);
   m.clausulas=m.clausulas.map(c=>({id:c.id||rid(),titulo:c.titulo,texto:c.texto}));
   LK().contrModelo=m;return m;
 }
@@ -598,6 +776,8 @@ function contrAplicarModelo(id,btn){
   const c=contrF(id);if(!c||!sure(btn,'cam'+id,'Confirmar: aplicar modelo padrão, substituindo textos e cláusulas deste contrato'))return;
   const m=contrModelo();
   CONTR_TXT.forEach(f=>{c[f]=contrTroca(c,m[f])});
+  c.partes.contratante.nome=c.contratante;c.partes.contratada.nome=c.contratada;
+  Object.keys(c.partes).forEach(k=>Object.keys(c.partes[k]).forEach(f=>{c.partes[k][f]=contrTroca(c,c.partes[k][f])}));
   c.clausulas=m.clausulas.map(x=>({id:rid(),titulo:contrTroca(c,x.titulo),texto:contrTroca(c,x.texto)}));
   save();render();toast('Modelo padrão aplicado neste contrato, já com os dados dele preenchidos.');
 }
@@ -617,52 +797,72 @@ function contrAssinar(id){
 function contrDoc(c,mode){
   if(!c.__modelo)contrEnsure(c);
   const ed=mode==='edit',modelo=!!c.__modelo,lk=LK();
-  const contato=[lk.idNome||'Nathália Limberger · Arquitetura e Interiores',lk.idTel,lk.idEmail,lk.idCidade].filter(Boolean).join(' · ');
+  const partes=contrPartes(c);
+  const escritorio=lk.idNome||'Nathália Limberger · Arquitetura e Interiores';
+  const contato=[lk.idEmail,lk.idTel].filter(Boolean).join(' · ');
+  const cidade=c.cidade||lk.idCidade||'';
+  const dataTxt=c.data?new Date(c.data+'T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'}):'';
   const txt=(f,ph)=>ed
     ?`<textarea class="prop-in" rows="1" placeholder="${esc(ph||'')}" onchange="contrSet('${c.id}','${f}',this.value,true)" aria-label="${esc(ph||f)}">${esc(c[f]||'')}</textarea>`
     :(c[f]?`<p>${esc(c[f])}</p>`:'');
-  const tit=(f,ph)=>ed
-    ?`<input class="prop-in" placeholder="${esc(ph||'')}" value="${esc(c[f]||'')}" onchange="contrSet('${c.id}','${f}',this.value,true)" aria-label="${esc(ph||f)}">`
+  const tit=(f,ph,cls)=>ed
+    ?`<input class="prop-in ${cls||''}" placeholder="${esc(ph||'')}" value="${esc(c[f]||'')}" onchange="contrSet('${c.id}','${f}',this.value,true)" aria-label="${esc(ph||f)}">`
     :esc(c[f]||'');
-  const infoLinha=(rotulo,valorHtml)=>valorHtml?`<tr><th>${rotulo}</th><td>${valorHtml}</td></tr>`:'';
+  const ORD=['Primeira','Segunda','Terceira','Quarta','Quinta','Sexta','Sétima','Oitava','Nona','Décima','Décima primeira','Décima segunda','Décima terceira','Décima quarta','Décima quinta','Décima sexta','Décima sétima','Décima oitava','Décima nona','Vigésima'];
+  const parteCard=(quem,rotulo)=>{
+    const linhas=CONTR_PARTES_DEF[quem].map(([f,rot])=>{
+      const v=partes[quem][f]||'';
+      if(ed)return `<div class="contr-parte-l"><b>${rot}:</b> <input class="prop-in" style="width:auto;flex:1" placeholder="${quem==='contratante'&&f==='nome'?'{cliente}':quem==='contratada'&&f==='nome'?'{escritório}':'preencher'}" value="${esc(v)}" onchange="contrParteSet('${c.id}','${quem}','${f}',this.value)" aria-label="${rotulo} ${rot}"></div>`;
+      return v?`<div class="contr-parte-l"><b>${rot}:</b> ${esc(v)}</div>`:'';
+    }).join('');
+    return `<div class="contr-parte"><span class="contr-parte-tag">${rotulo}</span>${linhas||'<div class="contr-parte-l" style="color:#8a7a68">A preencher</div>'}</div>`;
+  };
   const clausulas=c.clausulas.map((cl,i)=>{
-    if(ed)return `<section class="contr-cl">
-      <div class="contr-cl-h"><span class="contr-cl-n">${i+1}.</span>
+    const cab=`<div class="contr-cl-h"><span class="contr-cl-n">Cláusula ${ORD[i]||(i+1)+'ª'}</span>`;
+    if(ed)return `<section class="contr-cl">${cab}
         <input class="prop-in contr-cl-t" placeholder="Título da cláusula" value="${esc(cl.titulo||'')}" onchange="contrClSet('${c.id}','${cl.id}','titulo',this.value)" aria-label="Título da cláusula ${i+1}">
         <button class="prop-act" ${i===0?'disabled':''} onclick="contrClMover('${c.id}','${cl.id}',-1)" aria-label="Mover cláusula para cima">↑</button>
         <button class="prop-act" ${i===c.clausulas.length-1?'disabled':''} onclick="contrClMover('${c.id}','${cl.id}',1)" aria-label="Mover cláusula para baixo">↓</button>
         <button class="prop-act" onclick="contrClDel('${c.id}','${cl.id}',this)" aria-label="Excluir cláusula">×</button></div>
       <textarea class="prop-in" rows="1" placeholder="Texto da cláusula…" onchange="contrClSet('${c.id}','${cl.id}','texto',this.value)" aria-label="Texto da cláusula ${i+1}">${esc(cl.texto||'')}</textarea>
     </section>`;
-    return `<section class="contr-cl"><div class="contr-cl-h"><span class="contr-cl-n">${i+1}.</span><span class="contr-cl-t">${esc(cl.titulo||'')}</span></div>${cl.texto?`<p>${esc(cl.texto)}</p>`:''}</section>`;
+    return `<section class="contr-cl">${cab}<span class="contr-cl-t">${esc(cl.titulo||'')}</span></div>${cl.texto?`<p>${esc(cl.texto)}</p>`:''}</section>`;
   }).join('');
-  return `<div class="prop-doc${mode==='pdf'?' prop-pdf':''}">
-  <header class="prop-hd">
-    <div class="prop-hdl"><div class="prop-logo" role="img" aria-label="Logo ${esc(lk.idNome||'Nathália Limberger')}"></div></div>
-    <div class="prop-hdr">
-      <div class="prop-tit">${tit('titulo','Título do contrato')}</div>
-      ${ed?`<div class="prop-sub">${tit('subtitulo','Frase de abertura')}</div>`:(c.subtitulo?`<div class="prop-sub">${esc(c.subtitulo)}</div>`:'')}
+  const clienteNome=modelo?'{cliente}':(partes.contratante.nome||c.contratante||'');
+  return `<div class="prop-doc contr-doc${mode==='pdf'?' prop-pdf':''}">
+  <div class="contr-capa">
+    <div class="contr-topo">
+      <div class="contr-logo" role="img" aria-label="Logo ${esc(escritorio)}"></div>
+      <div class="contr-topo-r">${ed&&!modelo?`<input class="prop-in" style="text-align:right;width:180px" placeholder="Cidade" value="${esc(c.cidade||'')}" onchange="contrSet('${c.id}','cidade',this.value,true)" aria-label="Cidade">`:esc(cidade)}<br><span>${modelo?'{mês e ano}':esc(dataTxt)}</span></div>
     </div>
-  </header>
-  <div class="prop-corpo">
-    <table class="prop-info">
-      ${infoLinha('Contratante',modelo?'<span style="color:#8a7a68">{cliente}</span>':ed?`<input class="prop-in" placeholder="Nome do cliente" value="${esc(c.contratante||'')}" onchange="contrSet('${c.id}','contratante',this.value,true)" aria-label="Contratante">`:esc(c.contratante||''))}
-      ${infoLinha('Contratada',modelo?'<span style="color:#8a7a68">{escritório}</span>':ed?`<input class="prop-in" placeholder="Nome do escritório" value="${esc(c.contratada||'')}" onchange="contrSet('${c.id}','contratada',this.value,true)" aria-label="Contratada">`:esc(c.contratada||''))}
-      ${infoLinha('Valor',modelo?'<span style="color:#8a7a68">{valor da proposta}</span>':ed?`<span style="display:flex;align-items:center;gap:4px">R$ <input type="number" min="0" step="0.01" class="prop-in" style="width:130px;font-weight:700" placeholder="0,00" value="${c.valor||''}" onchange="contrSet('${c.id}','valor',Number(this.value)||0,true)" aria-label="Valor do contrato"></span>`:brl(c.valor))}
-      ${infoLinha('Cidade',modelo?'<span style="color:#8a7a68">{cidade}</span>':ed?`<input class="prop-in" placeholder="Cidade da assinatura" value="${esc(c.cidade||'')}" onchange="contrSet('${c.id}','cidade',this.value,true)" aria-label="Cidade">`:esc(c.cidade||''))}
-      ${infoLinha('Data',modelo?'<span style="color:#8a7a68">{data}</span>':ed?`<input type="date" class="prop-in" style="width:160px" value="${c.data||''}" onchange="contrSet('${c.id}','data',this.value,true)" aria-label="Data do contrato">`:fd(c.data))}
-    </table>
+    <div class="contr-capa-meio">
+      <div class="contr-kicker">C O N T R A T O</div>
+      <div class="contr-regua"></div>
+      <div class="contr-titulo">${tit('titulo','Título do contrato')}</div>
+      ${ed?`<div class="contr-sub">${tit('subtitulo','Frase de abertura')}</div>`:(c.subtitulo?`<div class="contr-sub">${esc(c.subtitulo)}</div>`:'')}
+      <div class="contr-cliente-rot">C L I E N T E</div>
+      <div class="contr-cliente">${ed&&!modelo?`<input class="prop-in" style="text-align:center" placeholder="Nome do cliente" value="${esc(c.contratante||'')}" onchange="contrParteSet('${c.id}','contratante','nome',this.value);render()" aria-label="Nome do cliente">`:esc(clienteNome)}</div>
+      ${!modelo?`<div class="contr-valor">${ed?`Valor do contrato: R$ <input type="number" min="0" step="0.01" class="prop-in" style="width:130px;font-weight:700" placeholder="0,00" value="${c.valor||''}" onchange="contrSet('${c.id}','valor',Number(this.value)||0,true)" aria-label="Valor do contrato">`:'Valor do contrato: <b>'+brl(c.valor)+'</b>'}</div>`:'<div class="contr-valor">Valor do contrato: {valor da proposta}</div>'}
+    </div>
+    <div class="contr-capa-ft"><b>${esc(escritorio)}</b><br>${esc([cidade,dataTxt].filter(Boolean).join(' · '))}${contato?'<br>'+esc(contato):''}</div>
+  </div>
+  <div class="prop-corpo contr-corpo">
+    <h3 class="contr-sec">Das partes</h3>
+    ${parteCard('contratante','Contratante')}
+    ${parteCard('contratada','Contratada')}
     ${txt('preambulo','Abertura do contrato, apresentando as partes')}
-    <h3 class="prop-sec">Cláusulas</h3>
+    <h3 class="contr-sec">Cláusulas</h3>
     ${clausulas||'<p style="color:#8a7a68">Nenhuma cláusula ainda.</p>'}
     ${ed?`<button class="prop-add" onclick="contrClAdd('${c.id}')">+ cláusula</button>`:''}
     ${txt('fechamento','Fechamento, antes das assinaturas')}
+    <p class="contr-local">${esc(cidade)}${c.data?', '+fd(c.data):''}.</p>
     <div class="contr-assin">
-      <div>${modelo?'<span style="color:#8a7a68">{cliente}</span>':esc(c.contratante||'')}<br><small>Contratante</small></div>
-      <div>${modelo?'<span style="color:#8a7a68">{escritório}</span>':esc(c.contratada||'')}<br><small>Contratada</small></div>
+      <div>${esc(modelo?'{cliente}':(partes.contratante.nome||c.contratante||''))}<br><small>Contratante</small></div>
+      <div>${esc(modelo?'{escritório}':(partes.contratada.nome||c.contratada||''))}<br><small>Contratada</small></div>
     </div>
+    <div class="contr-test"><span>Testemunhas:</span><div></div><div></div></div>
   </div>
-  <footer class="prop-ft">${esc(contato)}<br><span class="contr-aviso">Minuta editável gerada pelo sistema. Não substitui revisão jurídica antes da assinatura.</span></footer>
+  <footer class="prop-ft contr-ft">${esc(escritorio)} · Contrato${clienteNome?' · '+esc(clienteNome):''}<br><span class="contr-aviso">Minuta editável gerada pelo sistema. Não substitui revisão jurídica antes da assinatura.</span></footer>
 </div>`;
 }
 function contrPdf(id){
@@ -704,7 +904,7 @@ const PROP_CSS=`
 .prop-itens td{border:0;border-bottom:1px solid #e3d8c6;padding:11px 12px;font-size:13px;vertical-align:top}
 .prop-det{color:#8a7a68;font-size:12.5px;line-height:1.55;margin-top:3px;white-space:pre-wrap}
 .prop-tot{display:flex;justify-content:space-between;align-items:center;background:#6e5f54;color:#f6f1e8;padding:14px 18px;border-radius:10px;font-size:16px;margin:4px 0 8px}
-.prop-ft{margin:26px 34px 24px;padding-top:14px;border-top:1px solid #e3d8c6;font-size:11.5px;color:#8a7a68;line-height:1.6}
+.prop-ola{font:600 34px/1.15 'Playfair Display',Georgia,serif;color:#4a3a2e;margin:4px 0 10px}.prop-tempo{border-left:2px solid #d8c9ae;margin:14px 0 14px 26px;padding-left:0}.prop-tempo-l{display:flex;align-items:center;gap:14px;margin:0 0 14px -27px}.prop-tempo-n{flex:none;width:52px;height:52px;border-radius:50%;background:#815d46;color:#f6f1e8;display:flex;align-items:center;justify-content:center;font:600 17px 'Playfair Display',Georgia,serif}.prop-ops{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:22px 0 14px}@media(max-width:640px){.prop-ops{grid-template-columns:1fr}}.prop-op{border:1px solid #c9b896;border-radius:14px;padding:26px 20px 18px;text-align:center;position:relative;background:#fffdf8}.prop-op-r{position:absolute;top:-16px;left:50%;transform:translateX(-50%);background:#815d46;color:#f6f1e8;border-radius:999px;padding:7px 34px;letter-spacing:.12em;text-transform:uppercase;font-size:13px;white-space:nowrap}.prop-op-t{font:600 19px/1.3 'Playfair Display',Georgia,serif;text-transform:uppercase;color:#4a3a2e;margin-bottom:8px}.prop-op-t input{text-align:center;text-transform:uppercase}.prop-op p{text-align:center}.prop-op-v{border-top:1px solid #d8c9ae;margin-top:12px;padding-top:12px;font-size:21px;font-weight:700;color:#4a3a2e}.prop-op-c{color:#8a7a68;margin-top:4px}.prop-fech{background:#f3ead9;border-radius:14px;padding:24px;margin-top:28px}.prop-fech-t{font:600 26px/1.25 'Playfair Display',Georgia,serif;color:#4a3a2e;margin-bottom:8px}.prop-ft{margin:26px 34px 24px;padding-top:14px;border-top:1px solid #e3d8c6;font-size:11.5px;color:#8a7a68;line-height:1.6}
 .prop-in{border:0;background:transparent;font:inherit;color:inherit;width:100%;padding:2px 5px;margin:-2px -5px;border-radius:6px;box-sizing:border-box}
 .prop-in:hover{background:rgba(129,93,70,.10)}
 .prop-in:focus{background:rgba(129,93,70,.10);outline:1px solid #d8c9ae}
@@ -725,17 +925,58 @@ input.contr-cl-t{font:600 16px/1.3 'Playfair Display',Georgia,serif}
 .contr-assin{display:grid;grid-template-columns:1fr 1fr;gap:44px;margin:58px 0 10px}
 .contr-assin div{border-top:1px solid #6e5f54;padding-top:8px;font-size:12.5px;text-align:center;line-height:1.5}
 .contr-aviso{opacity:.75}
+
+.contr-doc{max-width:794px;background:#fffdf8}
+.contr-capa{min-height:980px;display:flex;flex-direction:column;padding:46px 58px 40px}
+.contr-topo{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;border-bottom:2px solid #6e5f54;padding-bottom:16px}
+.contr-logo{background:var(--logo) no-repeat left center/contain;width:260px;max-width:55%;aspect-ratio:560/90}
+.contr-topo-r{text-align:right;font-size:13px;color:#3b3028;line-height:1.5}
+.contr-topo-r span{color:#8a7a68;text-transform:capitalize}
+.contr-capa-meio{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px 0}
+.contr-kicker{letter-spacing:.55em;font-size:14px;color:#815d46;font-weight:600;text-indent:.55em}
+.contr-regua{width:74px;height:3px;background:#815d46;margin:18px 0 30px;border-radius:2px}
+.contr-titulo{font:700 42px/1.2 'Playfair Display',Georgia,serif;color:#6e4a32;max-width:560px}
+.contr-titulo input{text-align:center;font:700 42px/1.2 'Playfair Display',Georgia,serif;color:#6e4a32}
+.contr-sub{font:600 26px/1.2 'Caveat',cursive;color:#815d46;margin-top:14px}
+.contr-sub input{text-align:center;font:600 26px/1.2 'Caveat',cursive;color:#815d46}
+.contr-cliente-rot{letter-spacing:.5em;font-size:12px;color:#8a7a68;margin-top:64px;text-indent:.5em}
+.contr-cliente{font:500 30px/1.3 'Montserrat','DM Sans',sans-serif;color:#3b3028;margin-top:10px}
+.contr-cliente input{font:500 30px/1.3 'Montserrat','DM Sans',sans-serif}
+.contr-valor{margin-top:26px;font-size:14px;color:#6e5f54;background:#f3ead9;border-radius:999px;padding:9px 20px}
+.contr-capa-ft{text-align:center;font-size:12.5px;color:#8a7a68;line-height:1.7}
+.contr-capa-ft b{color:#3b3028;font-size:13.5px}
+.contr-corpo{padding:34px 58px 8px}
+.contr-sec{font:700 21px/1.25 'Montserrat','DM Sans',sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#6e4a32;border-bottom:2px solid #815d46;padding-bottom:8px;margin:30px 0 26px}
+.contr-parte{position:relative;border:1.6px solid #b08a68;border-radius:16px;padding:24px 26px 18px;margin:0 0 30px;background:#fff}
+.contr-parte-tag{position:absolute;top:-14px;left:26px;background:#6e4a32;color:#fff;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;padding:6px 18px;border-radius:999px}
+.contr-parte-l{display:flex;gap:6px;font-size:13.5px;line-height:1.65;margin:0 0 7px;align-items:baseline}
+.contr-parte-l b{white-space:nowrap}
+.contr-doc .contr-cl{margin:0 0 22px}
+.contr-doc .contr-cl-h{display:flex;align-items:baseline;gap:10px;border-bottom:1px solid #e8ddcb;padding-bottom:6px;margin:0 0 10px}
+.contr-doc .contr-cl-n{font:700 13px 'Montserrat',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#815d46;white-space:nowrap}
+.contr-doc .contr-cl-t{font:600 18px/1.3 'Playfair Display',Georgia,serif;color:#3b3028}
+.contr-doc input.contr-cl-t{font:600 18px/1.3 'Playfair Display',Georgia,serif}
+.contr-doc .contr-cl p,.contr-doc .contr-corpo>p{font-size:13.5px;line-height:1.75;text-align:justify}
+.contr-local{margin-top:26px}
+.contr-test{display:grid;grid-template-columns:auto 1fr 1fr;gap:34px;align-items:end;margin:44px 0 16px;font-size:13px}
+.contr-test div{border-top:1px solid #6e5f54;height:34px}
+.contr-ft{margin:26px 58px 30px}
+@media (max-width:760px){.contr-capa{padding:28px 22px 26px;min-height:640px}.contr-corpo{padding:24px 22px 4px}.contr-titulo,.contr-titulo input{font-size:30px}.contr-cliente{font-size:23px}.contr-ft{margin:22px}.contr-test{grid-template-columns:1fr}.contr-test div{height:26px}}
 .prop-bar{max-width:860px;margin:0 auto 12px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-@media (max-width:760px){.prop-corpo{padding:20px 18px 4px}.prop-ft{margin:22px 18px 20px}.prop-hd{flex-wrap:wrap}.prop-hdl{width:100%;border-right:0;border-bottom:1px solid rgba(255,255,255,.35)}.prop-tit{font-size:24px}}
+@media (max-width:760px){.prop-corpo{padding:20px 18px 4px}.prop-ola{font:600 34px/1.15 'Playfair Display',Georgia,serif;color:#4a3a2e;margin:4px 0 10px}.prop-tempo{border-left:2px solid #d8c9ae;margin:14px 0 14px 26px;padding-left:0}.prop-tempo-l{display:flex;align-items:center;gap:14px;margin:0 0 14px -27px}.prop-tempo-n{flex:none;width:52px;height:52px;border-radius:50%;background:#815d46;color:#f6f1e8;display:flex;align-items:center;justify-content:center;font:600 17px 'Playfair Display',Georgia,serif}.prop-ops{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:22px 0 14px}@media(max-width:640px){.prop-ops{grid-template-columns:1fr}}.prop-op{border:1px solid #c9b896;border-radius:14px;padding:26px 20px 18px;text-align:center;position:relative;background:#fffdf8}.prop-op-r{position:absolute;top:-16px;left:50%;transform:translateX(-50%);background:#815d46;color:#f6f1e8;border-radius:999px;padding:7px 34px;letter-spacing:.12em;text-transform:uppercase;font-size:13px;white-space:nowrap}.prop-op-t{font:600 19px/1.3 'Playfair Display',Georgia,serif;text-transform:uppercase;color:#4a3a2e;margin-bottom:8px}.prop-op-t input{text-align:center;text-transform:uppercase}.prop-op p{text-align:center}.prop-op-v{border-top:1px solid #d8c9ae;margin-top:12px;padding-top:12px;font-size:21px;font-weight:700;color:#4a3a2e}.prop-op-c{color:#8a7a68;margin-top:4px}.prop-fech{background:#f3ead9;border-radius:14px;padding:24px;margin-top:28px}.prop-fech-t{font:600 26px/1.25 'Playfair Display',Georgia,serif;color:#4a3a2e;margin-bottom:8px}.prop-ft{margin:22px 18px 20px}.prop-hd{flex-wrap:wrap}.prop-hdl{width:100%;border-right:0;border-bottom:1px solid rgba(255,255,255,.35)}.prop-tit{font-size:24px}}
 `;
 const PROP_PRINT_CSS=`
-@page{margin:13mm 12mm 17mm;@bottom-right{content:"Página " counter(page) " de " counter(pages);font-family:'Montserrat',sans-serif;font-size:11px;color:#8a7a68}}
+@page{size:A4;margin:13mm 12mm 17mm;@bottom-right{content:"Página " counter(page) " de " counter(pages);font-family:'Montserrat',sans-serif;font-size:11px;color:#8a7a68}}
 .lpr.prop-print{padding:0;background:#fff}
 .prop-doc.prop-pdf{border:0;border-radius:0;max-width:none}
 .prop-doc.prop-pdf .prop-itens tr,.prop-doc.prop-pdf .prop-tot,.prop-doc.prop-pdf .prop-pills{break-inside:avoid}
 .prop-doc.prop-pdf .prop-sec{break-after:avoid}
 .prop-doc.prop-pdf .contr-cl-h{break-after:avoid}
 .prop-doc.prop-pdf .contr-assin{break-inside:avoid}
+.prop-doc.prop-pdf .contr-capa{min-height:245mm;break-after:page;padding:10mm 8mm 6mm}
+.prop-doc.prop-pdf .contr-corpo{padding:4mm 8mm 0}
+.prop-doc.prop-pdf .contr-parte{break-inside:avoid}
+.prop-doc.prop-pdf .contr-cl{break-inside:auto}
 `;
 function propCssInject(){
   if(typeof document==='undefined'||document.getElementById('prop-css'))return;
@@ -772,6 +1013,12 @@ function propDoc(p,mode){
       <td style="width:104px">${i.horas?esc(i.horas)+' h':'—'}</td>
       <td style="width:150px"><b>${brl(i.valor)}</b></td></tr>`;
   }).join('');
+  const tempoLinhas=String(p.tempoLista||'').split('\n').map(x=>x.trim()).filter(Boolean);
+  const opCard=(rotulo,fTit,fDesc,valorHtml)=>`<div class="prop-op"><div class="prop-op-r">${rotulo}</div>
+    <div class="prop-op-t">${tit(fTit,'Título da opção')}</div>
+    ${ed?txt(fDesc,'O que entra nesta opção'):(p[fDesc]?`<p>${esc(p[fDesc])}</p>`:'')}
+    <div class="prop-op-v">${valorHtml}</div>
+    <div class="prop-op-c">${esc(p.condicoes||'forma de pagamento a definir')}</div></div>`;
   return `<div class="prop-doc${mode==='pdf'?' prop-pdf':''}">
   <header class="prop-hd">
     <div class="prop-hdl"><div class="prop-logo" role="img" aria-label="Logo ${esc(lk.idNome||'Nathália Limberger')}"></div></div>
@@ -781,6 +1028,10 @@ function propDoc(p,mode){
     </div>
   </header>
   <div class="prop-corpo">
+    <div class="prop-ola">Olá, ${modelo?'{cliente}':esc(p.clienteNome||'')}</div>
+    ${txt('intro','Seu orçamento foi baseado nos seguintes itens:')}
+    <p><b>${modelo?'{tipo do projeto}':esc(p.tipo||'Projeto')} incluindo:</b></p>
+    ${ed?txt('ambientes','Um ambiente por linha: living integrado, quarto, sala…'):(p.ambientes?`<p>${esc(p.ambientes)}</p>`:'')}
     <table class="prop-info">
       ${infoLinha('Cliente',modelo?'<span style="color:#8a7a68">{nome do cliente}</span>':ed?`<input class="prop-in" placeholder="Nome do cliente" value="${esc(p.clienteNome||'')}" onchange="propSet('${p.id}','clienteNome',this.value,true)" aria-label="Nome do cliente">`:esc(p.clienteNome||''))}
       ${infoLinha('Data',fd(p.enviadoEm||iso(new Date())))}
@@ -788,22 +1039,34 @@ function propDoc(p,mode){
       ${infoLinha('Tipo',modelo?'<span style="color:#8a7a68">{tipo do projeto}</span>':ed?`<input class="prop-in" placeholder="Ex.: Interiores residencial" value="${esc(p.tipo||'')}" onchange="propSet('${p.id}','tipo',this.value,true)" aria-label="Tipo de projeto">`:esc(p.tipo||''))}
       ${infoLinha('Área',modelo?'<span style="color:#8a7a68">{área} m²</span>':ed?`<span style="display:flex;align-items:center;gap:4px"><input type="number" min="0" step="0.1" class="prop-in" style="width:90px" placeholder="—" value="${p.area||''}" onchange="propSet('${p.id}','area',this.value,true)" aria-label="Área em metros quadrados"> m²</span>`:(p.area?esc(p.area)+' m²':''))}
     </table>
-    ${txt('intro','Texto de abertura')}
     ${sec('Apresentação','apresentacaoTitulo','apresentacao')}
-    ${sec('Processo','processoTitulo','processo')}
+    <h3 class="prop-sec">Etapas de projeto</h3>
     ${(p.itens||[]).length?`<div class="prop-pills">${p.itens.map((i,n)=>`<span><b>${n+1}</b>${esc(i.desc||'Etapa')}</span>`).join('')}</div>`:''}
-    <h3 class="prop-sec">Etapas e investimento</h3>
     <table class="prop-itens"><tr><th>Etapa</th><th style="width:104px">Horas est.</th><th style="width:150px">Valor</th>${ed?'<th style="width:30px"></th>':''}</tr>
     ${itens||`<tr><td colspan="${ed?4:3}" style="color:#8a7a68">Nenhuma etapa ainda.</td></tr>`}
     </table>
     ${ed&&!modelo?`<button class="prop-add" onclick="propItemAdd('${p.id}')">+ etapa ou item</button>`:''}
-    <div class="prop-tot"><span>Investimento total</span><b>${modelo?'{valor da precificação}':brl(tot)}</b></div>
+    ${(ed||p.processo)?`<h3 class="prop-sec">Observação</h3>${txt('processo','Observação sobre as etapas (opcional)')}`:''}
+    <h3 class="prop-sec">${ed?tit('prazoTitulo','Tempo de desenvolvimento'):esc(p.prazoTitulo||'Tempo de desenvolvimento')}</h3>
+    ${ed?txt('tempoLista','Uma etapa por linha: 01 Briefing/levantamento — 1 semana'):(tempoLinhas.length?`<div class="prop-tempo">${tempoLinhas.map(l=>{const m=l.match(/^(\d+(?:\.\d+)?)\s+(.*)$/);return `<div class="prop-tempo-l"><span class="prop-tempo-n">${m?esc(m[1]):'•'}</span><span>${esc(m?m[2]:l)}</span></div>`}).join('')}</div>`:'')}
+    ${txt('prazo','Notas sobre prazos')}
+    <h3 class="prop-sec">Investimento</h3>
+    <div class="prop-ops">
+      ${opCard('Opção 01','op1Titulo','op1Desc',modelo?'{valor da precificação}':brl(tot))}
+      ${opCard('Opção 02','op2Titulo','op2Desc',modelo?'{valor da opção 02}':ed?`<input type="number" min="0" step="0.01" class="prop-in prop-num" style="font-weight:700;text-align:center" placeholder="valor da opção 02" value="${p.op2Valor||''}" onchange="propSet('${p.id}','op2Valor',this.value)" aria-label="Valor da opção 02">`:(p.op2Valor?brl(p.op2Valor):'a definir'))}
+    </div>
+    <div class="prop-tot"><span>Investimento total (opção 01)</span><b>${modelo?'{valor da precificação}':brl(tot)}</b></div>
     <h3 class="prop-sec">Condições</h3>
-    ${txt('condicoes','Condições de pagamento e combinados')}
-    ${sec('Prazos','prazoTitulo','prazo')}
-    <p>Esta proposta é válida até <b>${fd(propValidade(p))}</b>.</p>
+    ${txt('condicoes','forma de pagamento a definir')}
+    <p>Proposta válida por <b>${Number(p.validadeDias)||7} dias</b>, até <b>${fd(propValidade(p))}</b>.</p>
+    ${sec('Perguntas frequentes','faqTitulo','faq')}
     ${(ed||p.obs)?`<h3 class="prop-sec">Observações</h3>${txt('obs','Observações (opcional)')}`:''}
     ${sec('Aceite','aceiteTitulo','aceite')}
+    <div class="prop-fech">
+      <div class="prop-fech-t">${tit('fechamentoTitulo','Será um prazer desenvolver esse projeto ao seu lado.')}</div>
+      ${txt('fechamento','Ficou alguma dúvida? Fale comigo')}
+      <p><b>WhatsApp</b> ${esc(lk.idTel||'(51) 99666-5146')}<br><b>Instagram</b> ${esc(lk.idInsta||'@arqnathalialimberger')}</p>
+    </div>
   </div>
   <footer class="prop-ft">${esc(contato)}</footer>
 </div>`;
@@ -826,8 +1089,8 @@ function propPdf(id){
    O documento-modelo é o mesmo desenho do cliente, com os campos de
    cada proposta/contrato como {campo}. Editar aqui muda o padrão das
    próximas; no CRM fica só o botão de aplicar o modelo. */
-function propModeloDoc(){
-  const m=propModelo();
+function propModeloDoc(tipoKey){
+  const m=propModelo(tipoKey||propModeloTipoSel);
   const p={id:PROP_MODELO_ID,__modelo:true,clienteNome:'',tipo:'',area:'',
     validadeDias:m.validadeDias,validadeData:'',enviadoEm:iso(new Date()),
     itens:Object.keys(PROP_ETAPA_TXT).map((e,i)=>({id:'metapa'+i,desc:e,detalhe:m.etapaTxt[e]||'',horas:'',valor:''}))};
@@ -843,12 +1106,12 @@ function contrModeloDoc(){
 }
 function modelosPropHtml(){
   propCssInject();
-  const m=propModelo();
-  return `<p class="more" style="margin:0 0 12px">Textos que já vêm preenchidos nas próximas propostas. Clique nos textos do documento pra editar, igual ao que o cliente recebe. Nome, tipo, área, horas e valores entram de cada orçamento.</p>
-  ${propDoc(propModeloDoc(),'edit')}
-  <div class="tctop" style="margin:14px 0 0"><span>Validade padrão</span>
-    <input type="number" min="1" step="1" class="ci" style="width:80px" value="${m.validadeDias||15}" onchange="propModeloSet('validadeDias',this.value)" aria-label="Validade padrão em dias"><span>dias</span>
-    <small class="mu">Também dá pra ajustar pela data de validade no documento.</small></div>`;
+  const m=propModelo(propModeloTipoSel);
+  return `<p class="more" style="margin:0 0 12px">Um modelo pra cada tipo de projeto. A proposta nasce com o modelo do tipo escolhido no orçamento. Clique nos textos do documento pra editar, igual ao que o cliente recebe.</p>
+  <div class="tctop" style="margin:0 0 14px">${Object.entries(PROP_TIPO_DEF).map(([k,v])=>`<button class="btn ${propModeloTipoSel===k?'':'ghost'}" onclick="propModeloTipoSelSet('${k}')">${v.rotulo}</button>`).join('')}</div>
+  ${propDoc(propModeloDoc(propModeloTipoSel),'edit')}
+  <div class="tctop" style="margin:14px 0 0"><span>Validade padrão (${PROP_TIPO_DEF[propModeloTipoSel].rotulo.toLowerCase()})</span>
+    <input type="number" min="1" step="1" class="ci" style="width:80px" value="${m.validadeDias||15}" onchange="propModeloSet('validadeDias',this.value,propModeloTipoSel)" aria-label="Validade padrão em dias"><span>dias</span></div>`;
 }
 function modelosContrHtml(){
   propCssInject();
@@ -863,46 +1126,53 @@ function propPanel(o){
   const aberto=propOpenFor===o.id;
   const head=`<div class="cfb" id="prop-panel" style="margin-top:26px"><div class="cfh"><button class="cfq" onclick="propOpenFor=propOpenFor==='${o.id}'?'':'${o.id}';render()"><span class="chv${aberto?' o':''}">›</span><span><b>Proposta para o cliente</b><small>${p?esc(p.status)+' · '+brl(propTotal(p))+' · validade '+fd(propValidade(p)):'gerada deste orçamento, com link de aceite'}</small></span></button></div>`;
   if(!aberto)return head+'</div>';
-  if(!p)return head+`<div class="cfx"><p class="more" style="margin:0 0 12px">A proposta nasce dos itens e do valor deste orçamento, já como documento de apresentação: abertura, apresentação do escritório, como funciona, etapas explicadas, investimento, condições, prazo e aceite. Tu edita direto no documento, igual ao escopo, e o PDF e o link de aceite saem iguais.</p><button class="btn" onclick="propCriar('${o.id}');render()">Criar proposta deste orçamento</button></div></div>`;
+  if(!p){
+    const tk=propTipoKey(o.tipo);
+    return head+`<div class="cfx"><p class="more" style="margin:0 0 12px">A proposta nasce deste orçamento${tk?' com o modelo de '+PROP_TIPO_DEF[tk].rotulo.toLowerCase():''}, já como documento. Tu edita direto nele e o PDF e o link de aceite saem iguais.</p><button class="btn" onclick="propCriar('${o.id}');render()">Criar proposta deste orçamento</button></div></div>`;
+  }
   propCssInject();propEnsure(p);
   const k=calcO(o),tot=propTotal(p),dif=Math.round((tot-k.fin)*100)/100;
   const contr=contrDeProp(p.id);
   const resp=p.resposta;
   return head+`<div class="cfx">
-  <div class="tctop" style="margin:0 0 12px"><span class="pill" style="background:var(--chip);color:var(--ink)">${esc(p.status)}</span>
-    ${p.enviadoEm?`<small class="mu">enviada em ${fd(p.enviadoEm)}</small>`:''}
-    ${resp?`<small class="mu">${resp.tipo==='Aceita'?'aceita':'recusada'} por ${esc(resp.nome)} em ${fd(resp.data)} (${esc(resp.origem)})</small>`:''}
-    ${p.convertido?`<button class="btn ghost" onclick="nav('project','${p.convertido.pid}')">Abrir projeto criado</button>`:''}
+  <div class="tctop" style="margin:0 auto 12px;max-width:860px;justify-content:space-between">
+    <span><span class="pill" style="background:var(--chip);color:var(--ink)">${esc(p.status)}</span>
+    ${p.enviadoEm?`<small class="mu"> enviada em ${fd(p.enviadoEm)}</small>`:''}
+    ${resp?`<small class="mu"> ${resp.tipo==='Aceita'?'aceita':'recusada'} por ${esc(resp.nome)} em ${fd(resp.data)}</small>`:''}</span>
+    ${ajuda('Clique nos textos do documento pra editar. É assim que ele sai no PDF e no link de aceite. O link abre sem login, com aceite e recusa pedindo o nome. Se a resposta não voltar sozinha, a página do cliente entrega um código pra colar em Registrar resposta. Ao registrar o aceite, o contato vira cliente sem duplicar e o projeto é criado uma vez só.','Como funciona a proposta')}
   </div>
-  <div class="prop-bar"><span class="mu" style="font-size:13px">Clique nos textos do documento pra editar. É assim que ele sai no PDF e no link de aceite.</span></div>
   ${propDoc(p,'edit')}
-  <p class="more" style="margin:14px auto 0;max-width:860px">Valor da precificação deste orçamento: ${brl(k.fin)}.${dif!==0?' A proposta está '+(dif>0?brl(dif)+' acima':brl(-dif)+' abaixo')+' desse valor, pelo que foi editado nas etapas.':' As etapas batem com a precificação.'}</p>
-  <div class="ofg" style="margin-top:16px">
-    <div><label>WhatsApp do contato</label><input value="${esc((p.contato||{}).tel||'')}" onchange="propContatoSet('${p.id}','tel',this.value)"></div>
-    <div><label>E-mail do contato</label><input value="${esc((p.contato||{}).email||'')}" onchange="propContatoSet('${p.id}','email',this.value)"></div>
-    <div><label>Cidade do contato</label><input value="${esc((p.contato||{}).cidade||'')}" onchange="propContatoSet('${p.id}','cidade',this.value)"></div>
-    <div><label>Validade padrão (dias, se apagar a data do documento)</label><input type="number" min="1" step="1" value="${p.validadeDias||15}" onchange="propSet('${p.id}','validadeDias',Math.max(1,Math.floor(Number(this.value)||15)))"></div>
-  </div>
-  <div class="tctop" style="margin:16px 0 0">
+  <div class="tctop" style="margin:16px auto 0;max-width:860px">
     <button class="btn" onclick="propPdf('${p.id}')">Gerar PDF</button>
     <button class="btn" onclick="propCopiarLink('${p.id}')">Copiar link de aceite</button>
     <button class="btn ghost" onclick="propWhats('${p.id}')">Enviar no WhatsApp</button>
-    <button class="btn ghost" onclick="propRecalcular('${p.id}',this)">Refazer etapas pelo orçamento</button>
-    <button class="btn ghost" onclick="propAplicarModelo('${p.id}',this)">Aplicar modelo padrão</button>
-    ${p.status==='Rascunho'?`<button class="btn ghost" onclick="propEnviar(propF('${p.id}'));render()">Marcar como enviada</button>`:''}
+    ${p.convertido?`<button class="btn ghost" onclick="nav('project','${p.convertido.pid}')">Abrir projeto</button>`:''}
   </div>
-  <p class="more" style="margin:10px 0 0">O link abre a proposta sem login, com aceite e recusa pedindo o nome. Se a resposta não voltar sozinha para o sistema, a página do cliente entrega um código para colar aqui embaixo.</p>
-  ${p.status!=='Aceita'?`<h3 class="sec">Registrar resposta</h3>
-  <div class="ofg">
-    <div><label>Nome de quem respondeu</label><input id="prop-resp-nome" value="${esc(p.clienteNome)}"></div>
-    <div><label>Data da resposta</label><input id="prop-resp-data" type="date" value="${iso(new Date())}"></div>
-  </div>
-  <div class="tctop" style="margin:10px 0">
-    <button class="btn" onclick="propRegistrarManual('${p.id}','Aceita')">Registrar aceite</button>
-    <button class="btn ghost" onclick="propRegistrarManual('${p.id}','Recusada')">Registrar recusa</button>
-  </div>
-  <div class="tctop" style="margin:0"><input id="prop-codigo" class="ci" style="flex:1;min-width:220px" placeholder="Colar código de resposta do cliente"><button class="btn ghost" onclick="propCodigoColar('${p.id}')">Aplicar código</button></div>
-  <p class="more" style="margin:10px 0 0">Ao registrar o aceite, o contato vira cliente (sem duplicar quem já existe) e o projeto é criado uma vez só, com tarefas padrão, horas previstas e parcelas das condições do orçamento.</p>`:''}
+  <details class="prop-mais"><summary>Opções da proposta</summary>
+    <p class="more" style="margin:10px 0">Precificação deste orçamento: ${brl(k.fin)}.${dif!==0?' A proposta está '+(dif>0?brl(dif)+' acima':brl(-dif)+' abaixo')+' desse valor, pelo que foi editado nas etapas.':' As etapas batem com a precificação.'}</p>
+    <div class="ofg">
+      <div><label>WhatsApp do contato</label><input value="${esc((p.contato||{}).tel||'')}" onchange="propContatoSet('${p.id}','tel',this.value)"></div>
+      <div><label>E-mail do contato</label><input value="${esc((p.contato||{}).email||'')}" onchange="propContatoSet('${p.id}','email',this.value)"></div>
+      <div><label>Cidade do contato</label><input value="${esc((p.contato||{}).cidade||'')}" onchange="propContatoSet('${p.id}','cidade',this.value)"></div>
+      <div><label>Validade padrão (dias)</label><input type="number" min="1" step="1" value="${p.validadeDias||15}" onchange="propSet('${p.id}','validadeDias',Math.max(1,Math.floor(Number(this.value)||15)))"></div>
+    </div>
+    <div class="tctop" style="margin:14px 0 0">
+      <button class="btn ghost" onclick="propRecalcular('${p.id}',this)">Refazer etapas pelo orçamento</button>
+      <button class="btn ghost" onclick="propAplicarModelo('${p.id}',this)">Aplicar modelo padrão</button>
+      ${p.status==='Rascunho'?`<button class="btn ghost" onclick="propEnviar(propF('${p.id}'));render()">Marcar como enviada</button>`:''}
+    </div>
+  </details>
+  ${p.status!=='Aceita'?`<details class="prop-mais"><summary>Registrar resposta do cliente</summary>
+    <div class="ofg" style="margin-top:12px">
+      <div><label>Nome de quem respondeu</label><input id="prop-resp-nome" value="${esc(p.clienteNome)}"></div>
+      <div><label>Data da resposta</label><input id="prop-resp-data" type="date" value="${iso(new Date())}"></div>
+    </div>
+    <div class="tctop" style="margin:12px 0">
+      <button class="btn" onclick="propRegistrarManual('${p.id}','Aceita')">Registrar aceite</button>
+      <button class="btn ghost" onclick="propRegistrarManual('${p.id}','Recusada')">Registrar recusa</button>
+    </div>
+    <div class="tctop" style="margin:0"><input id="prop-codigo" class="ci" style="flex:1;min-width:220px" placeholder="Colar código de resposta do cliente"><button class="btn ghost" onclick="propCodigoColar('${p.id}')">Aplicar código</button></div>
+  </details>`:''}
   ${contrPanel(p,contr)}
   </div></div>`;
 }
@@ -911,20 +1181,25 @@ function contrPanel(p,contr){
   const aberto=contrOpenFor===p.id;
   const head=`<div class="cfb" style="margin-top:14px"><div class="cfh"><button class="cfq" onclick="contrOpenFor=contrOpenFor==='${p.id}'?'':'${p.id}';render()"><span class="chv${aberto?' o':''}">›</span><span><b>Contrato</b><small>${contr?esc(contr.status)+(contr.assinadoEm?' em '+fd(contr.assinadoEm):'')+' · documento editável':'gerar da proposta aceita'}</small></span></button></div>`;
   if(!aberto)return head+'</div>';
-  if(!contr)return head+`<div class="cfx"><p class="more" style="margin:0 0 12px">O contrato nasce da proposta aceita, já como documento na tua identidade, com cliente, projeto, valor e condições preenchidos. Tu edita direto no documento, igual à proposta, e o PDF sai igual.</p><button class="btn" onclick="contrGerar('${p.id}')">Gerar contrato</button></div></div>`;
+  if(!contr)return head+`<div class="cfx"><p class="more" style="margin:0 0 12px">O contrato nasce da proposta aceita, em formato A4 com capa, partes e cláusulas, já com cliente, valor e condições preenchidos. Tu edita direto no documento e o PDF sai igual.</p><button class="btn" onclick="contrGerar('${p.id}')">Gerar contrato</button></div></div>`;
   const c=contr;contrEnsure(c);propCssInject();
   return head+`<div class="cfx">
-  <div class="tctop" style="margin:0 0 12px"><span class="pill" style="background:var(--chip);color:var(--ink)">${esc(c.status)}</span>
-    ${c.assinadoEm?`<small class="mu">assinado em ${fd(c.assinadoEm)}</small>`:''}
-    <small class="mu">Minuta editável, não substitui revisão jurídica.</small></div>
-  <div class="prop-bar"><span class="mu" style="font-size:13px">Clique nos textos e nas cláusulas do documento pra editar. É assim que ele sai no PDF.</span></div>
-  ${contrDoc(c,'edit')}
-  <div class="tctop" style="margin:16px 0 0">
-    <button class="btn" onclick="contrPdf('${c.id}')">Gerar PDF do contrato</button>
-    <button class="btn ghost" onclick="contrAplicarModelo('${c.id}',this)">Aplicar modelo padrão</button>
+  <div class="tctop" style="margin:0 auto 12px;max-width:794px;justify-content:space-between">
+    <span><span class="pill" style="background:var(--chip);color:var(--ink)">${esc(c.status)}</span>
+    ${c.assinadoEm?`<small class="mu"> assinado em ${fd(c.assinadoEm)}</small>`:''}</span>
+    ${ajuda('Clique nos textos, nas partes e nas cláusulas pra editar. É assim que ele sai no PDF A4. Minuta editável: não substitui revisão jurídica antes da assinatura.','Como funciona o contrato')}
   </div>
-  ${c.status!=='Assinado'?`<div class="tctop" style="margin:16px 0 0"><span>Assinado em</span><input id="contr-ass-data" type="date" class="ci" value="${iso(new Date())}"><button class="btn ghost" onclick="contrAssinar('${c.id}')">Marcar como assinado</button></div>`
-    :`<p class="more" style="margin:16px 0 0">Assinado em ${fd(c.assinadoEm)}. A data também ficou no projeto.</p>`}
+  ${contrDoc(c,'edit')}
+  <div class="tctop" style="margin:16px auto 0;max-width:794px">
+    <button class="btn" onclick="contrPdf('${c.id}')">Gerar PDF do contrato</button>
+  </div>
+  <details class="prop-mais"><summary>Opções do contrato</summary>
+    <div class="tctop" style="margin:12px 0 0">
+      <button class="btn ghost" onclick="contrAplicarModelo('${c.id}',this)">Aplicar modelo padrão</button>
+    </div>
+    ${c.status!=='Assinado'?`<div class="tctop" style="margin:14px 0 0"><span>Assinado em</span><input id="contr-ass-data" type="date" class="ci" value="${iso(new Date())}"><button class="btn ghost" onclick="contrAssinar('${c.id}')">Marcar como assinado</button></div>`
+      :`<p class="more" style="margin:14px 0 0">Assinado em ${fd(c.assinadoEm)}. A data também ficou no projeto.</p>`}
+  </details>
   </div></div>`;
 }
 
