@@ -309,7 +309,7 @@ return `${bare?'':`<div class="top" style="align-items:flex-end"><div><p class="
 const fpL=pid=>db.fpag.filter(x=>x.pid===pid);
 const fpT=c=>c.parc.reduce((a,x)=>a+(Number(x.v)||0),0),fpP=c=>c.parc.filter(x=>x.pago).reduce((a,x)=>a+(Number(x.v)||0),0);
 const fpTiles=(t,p,a)=>`<div class="fpt"><div><div class="fph">Valor total contratado</div><div class="fpv g">${brl(t)}</div></div><div><div class="fph">Valor pago</div><div class="fpv v">${brl(p)}</div></div><div><div class="fph">Valor em aberto</div><div class="fpv r">${brl(a)}</div></div></div>`;
-function fpSet(cid,xid,f,v){const c=db.fpag.find(y=>y.id===cid),x=c&&c.parc.find(z=>z.id===xid);if(x){x[f]=f==='v'?(Number(v)||0):v;save();render()}}
+function fpSet(cid,xid,f,v){const c=db.fpag.find(y=>y.id===cid),x=c&&c.parc.find(z=>z.id===xid);if(x){x[f]=f==='v'?(Number(v)||0):v;if(f==='pago'&&c.quoteId&&typeof quoteSyncItensPago==='function')quoteSyncItensPago(c);save();render()}}
 function fpAddP(cid){const c=db.fpag.find(y=>y.id===cid);if(c){const u=c.parc[c.parc.length-1];c.parc.push({id:uid(),v:0,d:u&&u.d?addM(u.d,1):'',pago:false});save();render()}}
 function fpDelP(cid,xid){const c=db.fpag.find(y=>y.id===cid);if(c){c.parc=c.parc.filter(x=>x.id!==xid);save();render()}}
 function fpDelC(id,btn){if(!sure(btn,'fpc'+id))return;db.fpag=db.fpag.filter(x=>x.id!==id);save();$('#dlg').close();render()}
@@ -328,23 +328,200 @@ return Object.keys(g).sort((a,b)=>a==='—'?1:b==='—'?-1:a.localeCompare(b)).m
 return `<div class="tcard"><div class="tctop" style="justify-content:space-between;margin:0 0 6px"><h3 style="margin:0;text-transform:capitalize">${k==='—'?'Sem data definida':MESES[+k.slice(5,7)-1]+' '+k.slice(0,4)}</h3><span>${ab>0?`A pagar <b>${brl(ab)}</b>`:'<span class="mu">Tudo pago</span>'}<span class="mu"> · total ${brl(tt)}</span></span></div>${L.map(o=>`<div class="lrw"><div class="lrb"><b>${esc(fname(o.c.forn))}</b><small>${esc(o.c.desc)}${o.c.desc?' · ':''}parcela ${o.i+1}/${o.n}${o.x.d?' · vence '+fd(o.x.d):''}</small></div><span class="pill" style="background:${o.x.pago?'rgba(111,138,106,.28)':(o.x.d&&o.x.d<hoje?'rgba(164,73,61,.2)':'var(--chip)')};color:var(--ink);margin:0">${o.x.pago?'Pago':(o.x.d&&o.x.d<hoje?'Atrasada':'Em aberto')}</span><span class="lrv">${brl(o.x.v)}</span></div>`).join('')}</div>`}).join('')}
 function fpPorForn(l){const by={};l.forEach(c=>{const o=by[c.forn]=by[c.forn]||{t:0,p:0,n:0,tn:0,nx:''};c.parc.forEach(x=>{o.t+=Number(x.v)||0;o.tn++;if(x.pago)o.p+=Number(x.v)||0;else{o.n++;if(x.d&&(!o.nx||x.d<o.nx))o.nx=x.d}})});
 const e=Object.entries(by);return e.length?`<div class="tw"><table class="fpx"><tr><th>Fornecedor</th><th>Valor total</th><th>Valor pago</th><th>Valor em aberto</th><th>Parcelas em aberto</th></tr>${e.map(([f,o])=>`<tr><td><b>${esc(fname(f))}</b></td><td>${brl(o.t)}</td><td>${brl(o.p)}</td><td>${brl(o.t-o.p)}</td><td>${o.n} de ${o.tn}${o.nx?' · próxima '+fdS(o.nx):''}</td></tr>`).join('')}</table></div>`:''}
-/* Orçamento aprovado vira fechamento com fornecedor sozinho, uma vez só
-   (quoteId amarra). É dinheiro do cliente direto pro fornecedor, fora do
-   financeiro do projeto/escritório. Parcela nasce única e sem data:
-   ela ajusta valor, parcelas e vencimentos na própria tela. */
+/* Fluxo orcamento cobre itens (27/12/2026, aprovado por ela):
+   ao inserir o orcamento ela seleciona quais itens da lista ele
+   cobre (ambiente/categoria inteira de uma vez). Ao aprovar, o
+   fornecedor escolhido preenche automatico nesses itens e o status
+   vira Aprovado. Pagamentos puxa o VALOR DO ORCAMENTO aprovado
+   (fechamento quoteId), nao soma item a item dos cobertos. Item sem
+   orcamento aprovado, com fornecedor escolhido, continua entrando
+   pelo pedido (compra solta). Orcamento antigo sem itens
+   selecionados que ja estava representado na lista (mesmo
+   fornecedor/valor/descricao) trata aqueles itens como cobertos,
+   pra nao duplicar na troca de fonte. */
+const fpNorm=s=>typeof cpNorm==='function'?cpNorm(s):String(s||'').toLowerCase().trim();
+function fpQuoteNaLista(q){
+  if(!q||!q.pid||typeof cpFechado!=='function')return null;
+  const itens=(db.compras||[]).filter(x=>x.pid===q.pid&&cpFechado(x));
+  if(Array.isArray(q.itens)&&q.itens.length){const sel=itens.filter(x=>q.itens.includes(x.id));if(sel.length)return{items:sel,motivo:'itens selecionados'}}
+  if(q.compraId){const x=itens.find(z=>z.id===q.compraId);if(x)return{items:[x],motivo:'vinculado'}}
+  const fornDe=x=>(x.q[x.esc]||{}).f||'';
+  const mesmoForn=q.forn?itens.filter(x=>fornDe(x)===q.forn):[];
+  const valor=Number(q.valor)||0;
+  const fecha=v=>valor>0&&Math.abs(v-valor)<=0.01;
+  const desc=fpNorm([q.cat,q.desc].filter(Boolean).join(' '));
+  const bateDesc=x=>{const alvo=fpNorm([x.cat,x.item,x.spec].filter(Boolean).join(' '));
+    if(!desc||!alvo)return false;
+    const toks=t=>t.split(' ').filter(w=>w.length>3);
+    const dt=toks(desc),at=toks(alvo);
+    return dt.length&&dt.filter(w=>at.includes(w)).length>=Math.min(2,dt.length)};
+  if(mesmoForn.length&&fecha(mesmoForn.reduce((a,x)=>a+cpTot(x),0)))
+    return{items:mesmoForn,motivo:'pedido do fornecedor fecha o valor'};
+  const unico=mesmoForn.find(x=>fecha(cpTot(x))&&(bateDesc(x)||!desc||fpNorm(q.cat)===fpNorm(x.cat)));
+  if(unico)return{items:[unico],motivo:'item e valor iguais'};
+  const porDesc=mesmoForn.find(x=>bateDesc(x));
+  if(porDesc)return{items:[porDesc],motivo:'descricao igual'};
+  const semForn=itens.find(x=>fecha(cpTot(x))&&bateDesc(x));
+  if(semForn)return{items:[semForn],motivo:'item e valor iguais'};
+  return null;
+}
+/* Itens cobertos por orcamento aprovado: nao somam no pedido. */
+function fpCobertos(pid){
+  const cob=new Set();
+  (db.quotes||[]).filter(q=>q.pid===pid&&q.status==='Aprovado').forEach(q=>{
+    if(Array.isArray(q.itens)&&q.itens.length){q.itens.forEach(id=>cob.add(id));return}
+    const rep=fpQuoteNaLista(q);
+    if(rep)rep.items.forEach(x=>{if(!cob.has(x.id))cob.add(x.id)});
+  });
+  return cob;
+}
+function quoteItensDe(q){
+  if(!q||!Array.isArray(q.itens))return[];
+  return (db.compras||[]).filter(x=>x.pid===q.pid&&q.itens.includes(x.id));
+}
+/* Ajusta o total do fechamento pro valor do orcamento preservando
+   parcelas pagas: a diferenca vai pras parcelas em aberto (ultima
+   absorve o resto); tudo pago e valor maior cria parcela da
+   diferenca, valor menor reduz da ultima pra primeira. */
+function quoteAjustaTotal(c,total){
+  const alvo=Math.round((Number(total)||0)*100);
+  c.parc=Array.isArray(c.parc)&&c.parc.length?c.parc:[{id:uid(),v:0,d:'',pago:false}];
+  let atual=c.parc.reduce((a,x)=>a+Math.round((Number(x.v)||0)*100),0);
+  let dif=alvo-atual;
+  if(!dif)return c;
+  if(dif>0){
+    const abertas=c.parc.filter(x=>!x.pago);
+    if(abertas.length)abertas[abertas.length-1].v=(Math.round((Number(abertas[abertas.length-1].v)||0)*100)+dif)/100;
+    else c.parc.push({id:uid(),v:dif/100,d:'',pago:false});
+  }else{
+    let falta=-dif;
+    for(let i=c.parc.length-1;i>=0&&falta>0;i--){
+      const v=Math.round((Number(c.parc[i].v)||0)*100),tira=Math.min(v,falta);
+      c.parc[i].v=(v-tira)/100;falta-=tira;
+    }
+    c.parc=c.parc.filter(x=>Math.round((Number(x.v)||0)*100)>0||x.pago);
+    if(!c.parc.length)c.parc=[{id:uid(),v:0,d:'',pago:false}];
+  }
+  return c;
+}
+/* Aprovar: preenche fornecedor escolhido + status Aprovado nos
+   itens cobertos e cria/atualiza o fechamento com o valor do
+   orcamento, que e o que entra em Pagamentos. Item coberto por
+   outro orcamento aprovado sai dele, pra nao pagar duas vezes. */
 function quoteFechamento(q){
   if(!q||!q.pid)return null;
   db.fpag=db.fpag||[];
-  const ja=db.fpag.find(c=>c.quoteId===q.id);
-  if(ja)return ja;
-  const c={id:uid(),pid:q.pid,forn:q.forn||'',quoteId:q.id,vis:true,
-    desc:[q.cat,q.desc].filter(Boolean).join(' · ')||'Orçamento aprovado',
-    parc:[{id:uid(),v:Number(q.valor)||0,d:'',pago:false}]};
-  db.fpag.push(c);
-  if(typeof toast==='function')toast('Orçamento aprovado: fechamento com fornecedor criado em Orçamentos.');
+  q.itens=Array.isArray(q.itens)?[...new Set(q.itens)]:[];
+  const itens=quoteItensDe(q);
+  q.itens=itens.map(x=>x.id);
+  let tirou=0;
+  (db.quotes||[]).forEach(o=>{
+    if(o.id!==q.id&&o.status==='Aprovado'&&Array.isArray(o.itens)){
+      const antes=o.itens.length;
+      o.itens=o.itens.filter(id=>!q.itens.includes(id));
+      tirou+=antes-o.itens.length;
+    }
+  });
+  itens.forEach(x=>{
+    x.q=Array.isArray(x.q)&&x.q.length?x.q:[{f:'',v:''},{f:'',v:''},{f:'',v:''}];
+    if(q.forn){
+      let i=x.q.findIndex(z=>z&&z.f===q.forn);
+      if(i<0){i=x.q.findIndex(z=>!z||(!z.f&&!(Number(z.v)>0)));if(i<0)i=x.esc>=0?x.esc:0;x.q[i]={f:q.forn,v:(x.q[i]&&x.q[i].v)||''}}
+      x.esc=i;
+    }
+    x.quoteId=q.id;
+    if(x.status!=='Pago')x.status='Aprovado';
+  });
+  let c=db.fpag.find(z=>z.quoteId===q.id);
+  if(!c){
+    c={id:uid(),pid:q.pid,forn:q.forn||'',quoteId:q.id,vis:true,
+      desc:[q.cat,q.desc].filter(Boolean).join(' · ')||'Orçamento aprovado',
+      parc:[{id:uid(),v:Number(q.valor)||0,d:'',pago:false}]};
+    db.fpag.push(c);
+  }else{
+    c.pid=q.pid;c.forn=q.forn||c.forn||'';
+    c.desc=[q.cat,q.desc].filter(Boolean).join(' · ')||c.desc||'Orçamento aprovado';
+    quoteAjustaTotal(c,q.valor);
+  }
+  if(typeof toast==='function')toast('Orçamento aprovado: '+(itens.length?itens.length+' ite'+(itens.length===1?'m':'ns')+' da lista com fornecedor preenchido e ':'')+'valor entra em Pagamentos pelo orçamento, sem duplicar.'+(tirou?' Item que estava em outro orçamento aprovado saiu dele.':''));
   return c;
 }
+/* Desaprovar/recusar: fechamento sem parcela paga sai; itens
+   cobertos voltam pra Em aberto (Pago fica). Com parcela paga o
+   fechamento fica, pra nao apagar pagamento ja feito. */
+function quoteDesaprovar(q){
+  if(!q)return;
+  const c=(db.fpag||[]).find(z=>z.quoteId===q.id);
+  const temPago=c&&c.parc.some(x=>x.pago&&(Number(x.v)||0)>0);
+  if(c&&!temPago)db.fpag=db.fpag.filter(z=>z.id!==c.id);
+  quoteItensDe(q).forEach(x=>{
+    if(x.quoteId===q.id){delete x.quoteId;if(x.status==='Aprovado')x.status='Em aberto'}
+  });
+  if(typeof toast==='function')toast(temPago?'Orçamento saiu de aprovado, mas o fechamento ficou em Pagamentos porque já tem parcela paga.':'Orçamento saiu de aprovado: fechamento removido de Pagamentos e itens voltaram pra Em aberto.');
+}
+/* Editar orcamento aprovado (itens/fornecedor/valor): reaplica.
+   Item que saiu da selecao desvincula e volta pra Em aberto. */
+function quoteSyncAprovado(q,itensAntigos){
+  if(!q||q.status!=='Aprovado')return null;
+  const novos=Array.isArray(q.itens)?q.itens:[];
+  (itensAntigos||[]).filter(id=>!novos.includes(id)).forEach(id=>{
+    const x=(db.compras||[]).find(z=>z.id===id);
+    if(x&&x.quoteId===q.id){delete x.quoteId;if(x.status==='Aprovado')x.status='Em aberto'}
+  });
+  return quoteFechamento(q);
+}
+function quoteSyncItensPago(c){
+  const q=(db.quotes||[]).find(z=>z.id===c.quoteId);if(!q)return;
+  const itens=quoteItensDe(q);if(!itens.length)return;
+  const tudo=c.parc.length&&c.parc.every(x=>x.pago);
+  itens.forEach(x=>{if(tudo)x.status='Pago';else if(x.status==='Pago')x.status='Aprovado'});
+}
 function quoteFechamentoBtn(id){const q=db.quotes.find(x=>x.id===id);if(q){quoteFechamento(q);save();render()}}
+
+/* Selecao de itens cobertos no formulario do orcamento: marcar
+   ambiente ou categoria inteira de uma vez, ou item a item. */
+let quoteSelTmp=null;
+function quoteItemsHtml(pid,sel,quoteId){
+  const itens=(db.compras||[]).filter(x=>x.pid===pid);
+  if(!pid)return '<label>Itens da lista que este orçamento cobre</label><p class="more">Escolha o projeto primeiro pra selecionar os itens.</p>';
+  if(!itens.length)return '<label>Itens da lista que este orçamento cobre</label><p class="more">Este projeto ainda não tem itens na lista de compras. Sem selecionar nada, o orçamento aprovado entra em Pagamentos pelo valor dele, como serviço fechado fora da lista.</p>';
+  const selSet=new Set(sel||[]);
+  const ambDe=x=>(x.amb&&fpNorm(x.amb)!=='geral')?x.amb:'Geral';
+  const ambs=[...new Set(itens.map(ambDe))].sort((a,b)=>a==='Geral'?-1:b==='Geral'?1:a.localeCompare(b));
+  const cats=[...new Set(itens.map(x=>x.cat||'Outros'))].sort((a,b)=>a.localeCompare(b));
+  const grupo=(kind,val,n)=>`<label style="display:inline-flex;gap:6px;align-items:center;margin:0 14px 6px 0;color:var(--ink)"><input type="checkbox" class="qgrp" data-kind="${kind}" data-val="${esc(val)}" style="width:auto" onchange="quoteItemsGrupo(this)"> ${esc(val)} <span class="mu">(${n})</span></label>`;
+  const cobertoOutro=x=>(db.quotes||[]).find(o=>o.id!==quoteId&&o.pid===pid&&o.status==='Aprovado'&&Array.isArray(o.itens)&&o.itens.includes(x.id));
+  const linha=x=>{const outro=cobertoOutro(x),q=typeof cpQesc==='function'?cpQesc(x):null;
+    return `<label style="display:flex;gap:8px;align-items:flex-start;margin:0;padding:6px 0;border-bottom:1px solid var(--line);color:var(--ink)"><input type="checkbox" name="qitens" value="${esc(x.id)}" data-amb="${esc(ambDe(x))}" data-cat="${esc(x.cat||'Outros')}" style="width:auto;margin-top:3px"${selSet.has(x.id)?' checked':''} onchange="quoteItemsConta()"><span style="flex:1"><b>${esc(x.item||'Item sem nome')}</b> <span class="mu">${esc(x.cat||'Outros')} · ${esc(ambDe(x))} · ${esc(x.qtd==null?1:x.qtd)} ${esc(x.und||'un')}${x.status?' · '+esc(x.status):''}${q&&q.f?' · '+esc(fname(q.f)):''}${q&&Number(q.v)>0?' '+brl(cpTot(x)):''}</span>${x.spec?`<small class="mu" style="display:block">${esc(String(x.spec).replace(/\n+/g,' · '))}</small>`:''}${outro?`<small style="display:block;color:var(--late)">Já coberto por outro orçamento aprovado${outro.desc?' ('+esc(outro.desc)+')':''}: aprovar este tira o item de lá.</small>`:''}</span></label>`};
+  return `<label>Itens da lista que este orçamento cobre <span class="mu" id="qitens-n">${selSet.size} selecionado${selSet.size===1?'':'s'}</span></label>
+  <p class="more" style="margin:0 0 8px">Marca o ambiente ou a categoria inteira de uma vez, ou item a item. Ao aprovar, o fornecedor preenche nesses itens e Pagamentos puxa o valor do orçamento, sem somar os itens de novo.</p>
+  <div><b>Ambiente</b><div>${ambs.map(a=>grupo('amb',a,itens.filter(x=>ambDe(x)===a).length)).join('')}</div></div>
+  <div><b>Categoria</b><div>${cats.map(c=>grupo('cat',c,itens.filter(x=>(x.cat||'Outros')===c).length)).join('')}</div></div>
+  <div style="max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px 12px">${ambs.map(a=>`<div class="mu" style="margin-top:8px;text-transform:uppercase;font-size:11px;letter-spacing:.06em">${esc(a)}</div>${itens.filter(x=>ambDe(x)===a).map(linha).join('')}`).join('')}</div>`;
+}
+function quoteItemsConta(){
+  const boxes=[...document.querySelectorAll('#frm input[name=qitens]')];
+  const n=boxes.filter(b=>b.checked).length,el=document.getElementById('qitens-n');
+  if(el)el.textContent=n+' selecionado'+(n===1?'':'s');
+  document.querySelectorAll('#frm input.qgrp').forEach(g=>{
+    const alvo=boxes.filter(b=>b.dataset[g.dataset.kind]===g.dataset.val);
+    g.checked=alvo.length>0&&alvo.every(b=>b.checked);
+    g.indeterminate=alvo.some(b=>b.checked)&&!g.checked;
+  });
+}
+function quoteItemsGrupo(g){
+  document.querySelectorAll('#frm input[name=qitens]').forEach(b=>{
+    if(b.dataset[g.dataset.kind]===g.dataset.val)b.checked=g.checked;
+  });
+  quoteItemsConta();
+}
+function quoteItemsRefresh(pid){
+  const box=document.getElementById('qitens-box');if(!box)return;
+  const atual=[...document.querySelectorAll('#frm input[name=qitens]:checked')].map(b=>b.value);
+  quoteSelTmp=[...new Set([...(quoteSelTmp||[]),...atual])];
+  box.innerHTML=quoteItemsHtml(pid,quoteSelTmp,box.dataset.qid||'');
+  quoteItemsConta();
+}
 /* Pedido por fornecedor (27/12/2026): item com fornecedor escolhido
    (cadastrado ou avulso so do projeto) soma no pedido daquele
    fornecedor. Entrada e parcelas sao do pedido inteiro, configuradas
@@ -355,7 +532,8 @@ function quoteFechamentoBtn(id){const q=db.quotes.find(x=>x.id===id);if(q){quote
    estava dentro do item (parcPlan/parc) migra na primeira leitura. */
 function fpPedidos(pid){
   const by={};
-  (db.compras||[]).filter(x=>x.pid===pid&&typeof cpFechado==='function'&&cpFechado(x)).forEach(x=>{
+  const cobertos=fpCobertos(pid);
+  (db.compras||[]).filter(x=>x.pid===pid&&typeof cpFechado==='function'&&cpFechado(x)&&!cobertos.has(x.id)).forEach(x=>{
     const k=(x.q[x.esc]||{}).f||'';
     const g=by[k]=by[k]||{forn:k,items:[],total:0};
     g.items.push(x);g.total+=cpTot(x);
@@ -418,6 +596,11 @@ function fpPedidoPago(pid,key,idx,on){
 }
 /* status Pago marcado no item reflete no pedido do fornecedor */
 function fpPedidoPagoItem(x,status){
+  const cobQ=(db.quotes||[]).find(z=>z.pid===x.pid&&z.status==='Aprovado'&&Array.isArray(z.itens)&&z.itens.includes(x.id));
+  if(cobQ){const c=(db.fpag||[]).find(z=>z.quoteId===cobQ.id),itens=quoteItensDe(cobQ);
+    if(c&&itens.length){if(itens.every(z=>z.status==='Pago'))c.parc.forEach(par=>par.pago=true);
+      else if(c.parc.length&&c.parc.every(par=>par.pago))c.parc[c.parc.length-1].pago=false}
+    return}
   const q=typeof cpQesc==='function'?cpQesc(x):null;
   if(!q||!(Number(q.v)>0))return;
   const p=db.projects.find(z=>z.id===x.pid);if(!p)return;
@@ -436,7 +619,7 @@ function fpFluxo(pid,portal){
     fpPedidoParc(plan,g.total).forEach((par,i)=>out.push({fonte:'pedido',cid:pid,pkey:g.forn,pidx:i,forn:g.forn,
       desc:'Pedido · '+g.items.map(x=>x.item||'Item').join(', '),rot:par.rot,v:par.v,d:par.d||'',pago:!!par.pago}));
   });
-  const legados=fpL(pid).filter(c=>!portal||c.vis!==false);
+  const legados=fpL(pid).filter(c=>(!portal||c.vis!==false)&&!(c.quoteId&&!(db.quotes||[]).some(q=>q.id===c.quoteId&&q.status==='Aprovado')));
   legados.forEach(c=>c.parc.forEach((par,i)=>out.push({fonte:'antigo',cid:c.id,parcId:par.id,forn:c.forn,desc:c.desc||'Compra fechada',rot:(i+1)+'/'+c.parc.length,v:Number(par.v)||0,d:par.d||'',pago:!!par.pago,quoteId:c.quoteId||''})));
   (db.quotes||[]).filter(q=>q.pid===pid&&q.status==='Aprovado'&&!(db.fpag||[]).some(c=>c.quoteId===q.id))
     .forEach(q=>out.push({fonte:'orcamento',cid:q.id,parcId:'',forn:q.forn||'',desc:[q.cat,q.desc].filter(Boolean).join(' · ')||'Orçamento aprovado',rot:'À vista',v:Number(q.valor)||0,d:'',pago:false}));
@@ -477,12 +660,46 @@ function fpgHtml(p){
       <label style="display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" style="width:auto"${plan.vis!==false?' checked':''} onchange="fpPedidoSet('${p.id}','${k}','vis',this.checked)"> Mostrar parcelas no portal do cliente</label>
       <div style="margin-top:8px">${parc.map((par,ix)=>`<label style="display:inline-flex;gap:6px;align-items:center;margin:0 14px 6px 0;color:var(--ink)"><input type="checkbox" style="width:auto"${par.pago?' checked':''} onchange="fpPedidoPago('${p.id}','${k}',${ix},this.checked)"> ${esc(par.rot)} · ${brl(par.v)}${par.d?' · '+fd(par.d):''}</label>`).join('')}</div>
     </div>`};
-  return `<div class="top" style="margin-bottom:0"><h2 style="margin:0">Pagamentos a fornecedores</h2></div>
-  <p class="more" style="margin-top:6px">Item da lista de compras com fornecedor escolhido soma no pedido daquele fornecedor, cadastrado ou só do projeto. Entrada e parcelas são do pedido inteiro, configuradas aqui. Marcar a parcela paga reflete nos itens. O cliente vê no portal, na aba Pagamentos.</p>
+  const repQuotes=(db.quotes||[]).filter(q=>q.pid===p.id&&q.status==='Aprovado'&&Array.isArray(q.itens)&&q.itens.length);
+  return `<div class="top" style="margin-bottom:0;align-items:center"><h2 style="margin:0">Pagamentos a fornecedores</h2>${l.length?`<button class="btn ghost" onclick="fpPdf('${p.id}')">Relatório PDF pro cliente</button>`:''}</div>
+  <p class="more" style="margin-top:6px">Orçamento aprovado entra aqui pelo valor dele, cobrindo os itens selecionados da lista sem somar item a item. Item sem orçamento aprovado, com fornecedor escolhido, entra pelo pedido daquele fornecedor, e entrada e parcelas são do pedido inteiro, configuradas aqui. Marcar a parcela paga reflete nos itens. O cliente vê no portal, na aba Pagamentos, e o PDF sai só com o que está visível pra ele.</p>
+  ${repQuotes.length?`<p class="more">${repQuotes.length} orçamento${repQuotes.length===1?' aprovado cobre':'s aprovados cobrem'} itens da lista e ${repQuotes.length===1?'entra':'entram'} pelo valor do orçamento, sem somar os itens de novo: ${repQuotes.map(q=>esc([q.cat,q.desc].filter(Boolean).join(' · ')||'Orçamento')+' ('+q.itens.length+' ite'+(q.itens.length===1?'m':'ns')+')').join(', ')}.</p>`:''}
   ${pedidos.length?'<h3 class="sec">Pedidos por fornecedor</h3>'+pedidos.map(pedidoCard).join(''):''}
   ${l.length?fpTiles(t,pg,t-pg)+fpFluxoPorForn(l)+'<h3 class="sec">Pagamentos por mês</h3>'+fpFluxoMeses(l,true)
-    :'<p class="empty">Nada fechado ainda. Escolha o fornecedor e o valor num item da lista de compras e o pedido aparece aqui sozinho.</p>'}
-  ${antigos.length?`<h3 class="sec">Cadastros antigos</h3><p class="more">Compras cadastradas direto aqui antes do fluxo único. Continuam no fluxo acima, sem duplicar; edite ou exclua se for o caso.</p>${antigos.map(c=>`<div class="tcard"><div class="tctop" style="justify-content:space-between;margin:0"><div><b>${esc(fname(c.forn))}</b> <span class="mu">${esc(c.desc)}</span>${c.vis===false?' <span class="chip">oculto no portal</span>':''}</div><div><b>${brl(fpT(c))}</b> <span class="mu">· pago ${brl(fpP(c))}</span> <button class="btn ghost" onclick="fpOpen('${p.id}','${c.id}')\">Editar</button></div></div></div>`).join('')}`:''}`;
+    :'<p class="empty">Nada fechado ainda. Aprove um orçamento ou escolha o fornecedor e o valor num item da lista de compras e aparece aqui sozinho.</p>'}
+  ${antigos.length?`<h3 class="sec">Cadastros antigos</h3><p class="more">Compras cadastradas direto aqui antes do fluxo único. Continuam no fluxo acima, sem duplicar; edite ou exclua se for o caso.</p>${antigos.map(c=>`<div class="tcard"><div class="tctop" style="justify-content:space-between;margin:0"><div><b>${esc(fname(c.forn))}</b> <span class="mu">${esc(c.desc)}</span>${c.vis===false?' <span class="chip">oculto no portal</span>':''}${c.quoteId&&(db.quotes||[]).some(q=>q.id===c.quoteId&&q.status==='Aprovado'&&Array.isArray(q.itens)&&q.itens.length)?' <span class="chip">orçamento aprovado · itens cobertos fora do pedido</span>':''}</div><div><b>${brl(fpT(c))}</b> <span class="mu">· pago ${brl(fpP(c))}</span> <button class="btn ghost" onclick="fpOpen('${p.id}','${c.id}')\">Editar</button></div></div></div>`).join('')}`:''}`;
+}
+/* Relatorio PDF pro cliente (27/12/2026): mesmo padrao de impressao
+   do diario e da lista pra lojas. Sai so o visivel no portal, com
+   total, pago, em aberto, resumo por fornecedor e parcelas por mes. */
+function fpPdf(pid){
+  const p=db.projects.find(x=>x.id===pid);if(!p)return;
+  const l=fpFluxo(pid,true);
+  if(!l.length){toast('Nada visível pro cliente ainda pra gerar o relatório.');return}
+  const t=l.reduce((a,o)=>a+o.v,0),pg=l.filter(o=>o.pago).reduce((a,o)=>a+o.v,0),hoje=iso(new Date());
+  const by={};l.forEach(o=>{const k=o.forn||'';const b=by[k]=by[k]||{t:0,p:0};b.t+=o.v;if(o.pago)b.p+=o.v});
+  const meses={};l.forEach(o=>{const k=(o.d||'').slice(0,7)||'—';(meses[k]=meses[k]||[]).push(o)});
+  const d=document.createElement('div');d.className='lpr';
+  d.innerHTML=`<div class="pdq"><div class="pdh"><div class="pdl"><div class="brand" role="img" aria-label="Logo"></div></div><div class="pdt">Pagamentos a fornecedores</div></div>
+  <table class="pdi"><tr><th>Cliente</th><td>${esc(cn(p.cid))}${p.nome?' · '+esc(p.nome):''}</td></tr>
+  <tr><th>Endereço</th><td>${esc(p.endereco||p.cidade||'')||'&nbsp;'}</td></tr>
+  <tr><th>Escritório</th><td>${esc((db.look||{}).idNome||'Nathália Limberger · Arquitetura e Interiores')}</td></tr>
+  <tr><th>Emitido em</th><td>${fd(hoje)}</td></tr></table>
+  <div class="pdb">Resumo</div>
+  <table><tr class="pdc"><th>Valor total contratado</th><th>Valor pago</th><th>Valor em aberto</th></tr>
+  <tr class="pdr"><td><b>${brl(t)}</b></td><td><b>${brl(pg)}</b></td><td><b>${brl(t-pg)}</b></td></tr></table>
+  <div class="pdb">Por fornecedor</div>
+  <table><tr class="pdc"><th>Fornecedor</th><th>Valor total</th><th>Valor pago</th><th>Valor em aberto</th></tr>
+  ${Object.entries(by).map(([f,b])=>`<tr class="pdr"><td><b>${esc(fname(f)||'Fornecedor a definir')}</b></td><td>${brl(b.t)}</td><td>${brl(b.p)}</td><td>${brl(b.t-b.p)}</td></tr>`).join('')}</table>
+  <div class="pdb">Parcelas por mês</div>
+  ${Object.keys(meses).sort((a,b)=>a==='—'?1:b==='—'?-1:a.localeCompare(b)).map(k=>`<div class="pdb" style="text-transform:capitalize">${k==='—'?'Sem data definida':MESES[+k.slice(5,7)-1]+' '+k.slice(0,4)}</div>
+  <table><tr class="pdc"><th>Fornecedor</th><th>Descrição</th><th>Parcela</th><th>Vencimento</th><th>Situação</th><th>Valor</th></tr>
+  ${meses[k].map(o=>`<tr class="pdr"><td><b>${esc(fname(o.forn)||'Fornecedor a definir')}</b></td><td>${esc(o.desc)}</td><td>${esc(o.rot)}</td><td>${o.d?fd(o.d):'—'}</td><td>${o.pago?'Pago':(o.d&&o.d<hoje?'Atrasada':'Em aberto')}</td><td>${brl(o.v)}</td></tr>`).join('')}</table>`).join('')}
+  <p class="pdn">Valores pagos direto a cada fornecedor. Dúvida sobre alguma parcela, fala com o escritório.</p></div>`;
+  document.body.appendChild(d);document.body.classList.add('pl');
+  const done=()=>{d.remove();document.body.classList.remove('pl')};
+  const go=()=>{window.addEventListener('afterprint',done,{once:true});try{window.print()}catch(e){done();toast('Use Ctrl+P para salvar em PDF.')}};
+  go();
 }
 function fpgPortal(p){
   const l=fpFluxo(p.id,true),t=l.reduce((a,o)=>a+o.v,0),pg=l.filter(o=>o.pago).reduce((a,o)=>a+o.v,0);

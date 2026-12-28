@@ -60,16 +60,92 @@ save();render()}
    unidade, quantidade, observacao e prioridade sem abrir o item.
    O dialogo (botao discreto na linha) fica so pra comparar os 3
    orcamentos, foto, link e salvar na base. */
-function cpInline(id,f,v){const x=db.compras.find(y=>y.id===id);if(!x)return;x[f]=f==='qtd'?(Number(v)||0):v;save();render()}
+function cpInline(id,f,v){const x=db.compras.find(y=>y.id===id);if(!x)return;x[f]=f==='qtd'?(Number(v)||0):v;if(f==='item'||f==='spec')bsSyncDeCompra(x);save();render()}
+/* Especificacao com quebra de linha (27/12/2026): na linha da lista
+   e na linha nova, Shift+Enter quebra a linha e Enter continua
+   salvando (item existente) ou criando (linha nova). A quebra fica
+   guardada no texto e aparece na linha, na edicao do item (que ja
+   era textarea), na base e no PDF pra lojas. */
+const cpSpecLinhas=v=>Math.max(1,String(v||'').split('\n').length);
+function cpSpecCresce(el){el.rows=cpSpecLinhas(el.value);el.style.height='auto';el.style.height=el.scrollHeight+'px'}
+function cpSpecTecla(ev,el,id){if(ev.key!=='Enter'||ev.shiftKey)return;ev.preventDefault();cpInline(id,'spec',el.value)}
+function cpSpecNovaTecla(ev,el,pid,cat,amb,si){if(ev.key!=='Enter'||ev.shiftKey)return;ev.preventDefault();cpNewLine(pid,cat,amb,el,si)}
+function cpSpecBaseTecla(ev,el){if(ev.key!=='Enter'||ev.shiftKey)return;ev.preventDefault();el.blur()}
 const cpQesc=x=>(x.esc>=0&&x.q&&x.q[x.esc])||null;
 /* Fornecedor com busca conforme digita (27/12/2026): nao mostra a
    lista inteira de cadastrados, so os que batem com o texto (max 8).
    Enter sem correspondencia exata cria o fornecedor so neste projeto
    (nao entra no cadastro geral), igual na linha e na edicao do item. */
-const cpNorm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const cpNorm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 function cpFornTodos(pid){const p=db.projects.find(z=>z.id===pid)||{};return [...db.forn.map(x=>({id:x.id,nome:x.nome})),...(p.cpAvulsos||[]).map(av=>({id:'av:'+av.id,nome:av.nome}))]}
 function cpFornBusca(pid,termo,lim){const t=cpNorm(termo);if(!t)return[];return cpFornTodos(pid).filter(x=>cpNorm(x.nome).includes(t)).sort((a,b)=>(cpNorm(a.nome).startsWith(t)?0:1)-(cpNorm(b.nome).startsWith(t)?0:1)||a.nome.localeCompare(b.nome)).slice(0,lim||8)}
 function cpFornCriar(pid,nome){nome=String(nome||'').trim();if(!nome)return'';const ex=cpFornTodos(pid).find(x=>cpNorm(x.nome)===cpNorm(nome));if(ex)return ex.id;const p=db.projects.find(z=>z.id===pid);if(!p)return'';p.cpAvulsos=p.cpAvulsos||[];const av={id:uid(),nome};p.cpAvulsos.push(av);return 'av:'+av.id}
+/* Base de itens com link, fornecedor e menor valor (27/12/2026):
+   a base guarda link, nome do fornecedor do menor valor, o id dele
+   quando e cadastrado geral (loja de internet fica so pelo nome) e
+   o menor valor mais recente cadastrado nas listas de compras.
+   Ao puxar o item pra outro projeto, o orcamento 1 ja vem
+   preenchido com esse fornecedor e valor, escolhido, e o link vem
+   junto. Valor mudado depois numa lista atualiza a base pro menor
+   daquela lista (a mais recente), sem apagar o link. */
+function bsFindBase(x){if(!x||!(x.item||'').trim())return null;const ni=cpNorm(x.item),nc=cpNorm(x.cat),ns=cpNorm(x.spec);
+let r=db.base.filter(b=>cpNorm(b.item)===ni&&cpNorm(b.cat)===nc&&cpNorm(b.spec)===ns);
+if(r.length===1)return r[0];
+r=db.base.filter(b=>cpNorm(b.item)===ni&&cpNorm(b.spec)===ns);
+if(r.length===1)return r[0];
+r=db.base.filter(b=>cpNorm(b.item)===ni&&cpNorm(b.cat)===nc);
+return r.length===1?r[0]:null}
+function bsMenor(x){const qs=(x.q||[]).map((q,i)=>({q,i})).filter(z=>z.q&&Number(z.q.v)>0);
+if(!qs.length)return null;
+qs.sort((a,b)=>Number(a.q.v)-Number(b.q.v)||((b.i===x.esc)-(a.i===x.esc)));
+return qs[0].q}
+function bsGravaDeCompra(b,x){let ch=false;const m=bsMenor(x);
+if(m){const nome=m.f?fname(m.f):'',fid=m.f&&String(m.f).indexOf('av:')!==0?m.f:'';
+if(b.fornNome!==nome||b.fornId!==fid||Number(b.valor)!==Number(m.v)){b.fornNome=nome;b.fornId=fid;b.valor=Number(m.v);ch=true}
+b.valorEm=Date.now()}
+if((x.link||'').trim()&&b.link!==(x.link||'').trim()){b.link=(x.link||'').trim();ch=true}
+return ch}
+function bsSyncDeCompra(x){const b=bsFindBase(x);if(b)bsGravaDeCompra(b,x);return b}
+/* Item que ja estava na base antes desta funcao: busca nas listas o
+   menor valor mais recente (ultimo item correspondente na ordem das
+   listas) e o link, uma vez so. Depois quem manda e a mudanca na
+   lista ou a edicao manual na base, sem sobrescrever por tras. */
+function bsBackfill(){let ch=false;(db.base||[]).forEach(b=>{if(b.valorEm)return;
+let achou=false;(db.compras||[]).forEach(x=>{if(bsFindBase(x)===b){if(bsGravaDeCompra(b,x))ch=true;achou=true}});
+if(achou&&!b.valorEm){b.valorEm=Date.now();ch=true}});
+if(ch)save();return ch}
+function bsFornIdParaProjeto(b,pid){if(b.fornId&&db.forn.some(f=>f.id===b.fornId))return b.fornId;
+if((b.fornNome||'').trim())return cpFornCriar(pid,b.fornNome.trim());
+return ''}
+function bsAplicaNaCompra(x,b){x.baseId=b.id;if(b.link)x.link=b.link;
+if(Number(b.valor)>0){x.q=[{f:bsFornIdParaProjeto(b,x.pid),v:Number(b.valor)},{f:'',v:''},{f:'',v:''}];x.esc=0}
+return x}
+/* Atualizar a base a partir da lista (27/12/2026): item puxado da
+   base guarda a origem (baseId). Se ela alterar os dados na lista,
+   aparece o botao discreto atualizar na base; nada e sobrescrito
+   na base sem ela clicar. O menor valor continua atualizando
+   sozinho, como pedido antes. */
+function bsBaseDoItem(x){if(!x)return null;
+if(x.baseId){const b=db.base.find(z=>z.id===x.baseId);if(b)return b}
+return bsFindBase(x)}
+function bsDifereDaBase(x,b){b=b||bsBaseDoItem(x);if(!b)return false;
+const t=v=>String(v||'').trim();
+if(t(x.cat)!==t(b.cat)||t(x.item)!==t(b.item)||t(x.spec)!==t(b.spec)||t(x.und)!==t(b.und)||t(x.obs)!==t(b.obs)||(x.prio||'Média')!==(b.prio||'Média')||t(x.img)!==t(b.img))return true;
+if(x.baseId&&t(x.link)!==t(b.link))return true;
+const m=bsMenor(x);
+if(m&&(Number(m.v)!==Number(b.valor)||(m.f?fname(m.f):'')!==(b.fornNome||'')))return true;
+return false}
+function bsAtualizarNaBase(id,fechar){const x=db.compras.find(y=>y.id===id);if(!x)return;
+const b=bsBaseDoItem(x);if(!b){cpBase(id);return}
+Object.assign(b,{cat:x.cat,item:x.item,spec:x.spec,und:x.und,obs:x.obs,prio:x.prio||'Média',img:x.img||'',link:(x.link||'').trim()});
+bsGravaDeCompra(b,x);x.baseId=b.id;save();
+if(fechar&&typeof $==='function')$('#dlg').close();
+render();toast('Base atualizada a partir da lista.')}
+function bsEd(id,f,v){const b=db.base.find(y=>y.id===id);if(!b)return;
+if(f==='link')b.link=String(v||'').trim();
+else if(f==='fornNome'){b.fornNome=String(v||'').trim();const cad=db.forn.find(x=>cpNorm(x.nome)===cpNorm(b.fornNome));b.fornId=cad?cad.id:'';b.valorEm=Date.now()}
+else if(f==='valor'){b.valor=v===''?'':(Number(v)||0);b.valorEm=Date.now()}
+save();render()}
 function cpFornBox(pid,fid,o){o=o||{};const nome=fid?fname(fid):'';return `<span class="cpfbox" data-pid="${pid}" data-nome="${esc(nome)}"${o.item?` data-item="${o.item}"`:''}>${o.idx!=null?`<input type="hidden" name="f${o.idx}" value="${esc(fid||'')}">`:''}<input class="cpi2 cpf-in" value="${esc(nome)}" placeholder="${esc(o.ph||'Buscar fornecedor…')}" autocomplete="off" aria-label="Fornecedor" title="Digita pra buscar. Se não existir, Enter cria só neste projeto." oninput="cpFornDigita(this)" onkeydown="cpFornTecla(event,this)" onblur="cpFornBlur(this)"><span class="cpf-list" hidden></span></span>`}
 function cpFornFecha(inp){const l=inp.closest('.cpfbox').querySelector('.cpf-list');l.hidden=true;l.innerHTML='';inp.removeAttribute('data-hl')}
 function cpFornDigita(inp){const box=inp.closest('.cpfbox'),l=box.querySelector('.cpf-list'),termo=inp.value.trim();
@@ -99,7 +175,7 @@ x.q=Array.isArray(x.q)&&x.q.length?x.q:[{f:'',v:''},{f:'',v:''},{f:'',v:''}];
 if(!fid){x.esc=-1;save();render();return}
 let i=x.q.findIndex(q=>q.f===fid);
 if(i<0){const vAnt=cpQesc(x)?cpQesc(x).v:'';i=x.q.findIndex(q=>!q.f&&!(Number(q.v)>0));if(i<0)i=x.esc>=0?x.esc:0;x.q[i]={f:fid,v:(x.q[i]&&x.q[i].v)||vAnt||''}}
-x.esc=i;save();render()}
+x.esc=i;bsSyncDeCompra(x);save();render()}
 /* Fornecedor escolhido na linha (27/12/2026): se o item ja tem
    orcamentos comparados na edicao (ate 3), a linha mostra lista de
    selecao com essas opcoes pra escolher ali mesmo, com o valor de
@@ -114,7 +190,7 @@ return `<select class="cpi2" onchange="cpEscSel('${x.id}',this.value)" aria-labe
    escolha, cria a escolha vazia de fornecedor pra valor nao se perder. */
 function cpValor(id,v){const x=db.compras.find(y=>y.id===id);if(!x)return;x.q=Array.isArray(x.q)&&x.q.length?x.q:[{f:'',v:''},{f:'',v:''},{f:'',v:''}];
 if(x.esc<0||!x.q[x.esc])x.esc=Math.max(0,x.q.findIndex(q=>!q.f&&!(Number(q.v)>0)));
-x.q[x.esc].v=v===''?'':(Number(v)||0);save();render()}
+x.q[x.esc].v=v===''?'':(Number(v)||0);bsSyncDeCompra(x);save();render()}
 /* Arrastar item pra reordenar e trocar de ambiente (27/12/2026):
    soltar numa linha entra antes dela e assume o ambiente dela;
    soltar no cabecalho do ambiente (ou na linha nova dele) vai pro
@@ -133,27 +209,36 @@ function cpDropAmb(ev,amb){ev.preventDefault();const r=ev.dataTransfer.getData('
    especificacao, unidade, foto e prioridade sozinha. */
 function cpNewLine(pid,cat,amb,el,si){const tr=el.closest('tr');if(!tr)return;const g=f=>{const e=tr.querySelector('[data-f="'+f+'"]');return e?e.value.trim():''};
 const nome=g('item');if(!nome)return;
+bsBackfill();
 const base=db.base.find(b=>(b.item||'').trim().toLowerCase()===nome.toLowerCase());
-const x=cpNew(pid,cat,{amb:amb||'',item:nome,spec:g('spec')||(base?base.spec:''),und:g('und')||(base?base.und:'un'),
+const daBase=base&&(!g('spec')||cpNorm(g('spec'))===cpNorm(base.spec));
+const x=cpNew(pid,daBase?base.cat:cat,{amb:amb||'',item:nome,spec:g('spec')||(base?base.spec:''),und:daBase?base.und:(g('und')||'un'),
 qtd:Number(g('qtd'))||1,obs:g('obs')||(base?base.obs:''),img:base?(base.img||''):'',prio:base?(base.prio||'Média'):'Média'});
-db.compras.push(x);cpf=cat;save();render();
+/* puxou da base: link e orcamento 1 com fornecedor e menor valor
+   ja preenchidos, se a especificacao e a da base */
+if(daBase)bsAplicaNaCompra(x,base);
+db.compras.push(x);cpf=x.cat;save();render();
 setTimeout(()=>{const e=document.getElementById('cpnl-'+si);if(e)e.focus()},0)}
 /* Fornecedor selecionado no item soma em Pagamentos (27/12/2026):
    o pedido e por fornecedor, entrada e parcelas sao do pedido
    inteiro, configuradas na aba de pagamentos (administracao.js).
    Nao ha mais fechamento/parcelas dentro do item. */
 const cpFechado=x=>!!(x&&cpQesc(x)&&(Number(cpQesc(x).v)>0));
-function cpQ(id,i,f,v){const x=db.compras.find(y=>y.id===id);if(x){x.q[i][f]=v;save();render()}}
+function cpQ(id,i,f,v){const x=db.compras.find(y=>y.id===id);if(x){x.q[i][f]=v;bsSyncDeCompra(x);save();render()}}
 function cpEsc(id,i){const x=db.compras.find(y=>y.id===id);if(x){x.esc=x.esc===i?-1:i;save();render()}}
 function cpDel(id,btn){if(!sure(btn,'cp'+id))return;db.compras=db.compras.filter(x=>x.id!==id);save();render()}
-function cpBase(id){const x=db.compras.find(y=>y.id===id);if(!x)return;if(!x.item.trim()){toast('Dê um nome ao item antes de salvar na base.');return}if(!db.base.some(b=>b.cat===x.cat&&b.item===x.item))db.base.push({id:uid(),cat:x.cat,item:x.item,spec:x.spec,und:x.und,obs:x.obs,img:x.img||'',prio:x.prio||'Média'});save();toast('Item salvo na base.')}
-function cpFromBase(pid,bid){const b=db.base.find(x=>x.id===bid);if(b){const x=cpNew(pid,b.cat,{item:b.item,spec:b.spec,und:b.und,obs:b.obs,img:b.img||'',prio:b.prio||'Média'});db.compras.push(x);cpf=x.cat;save();render();cpOpen(x.id)}}
+function cpBase(id){const x=db.compras.find(y=>y.id===id);if(!x)return;if(!x.item.trim()){toast('Dê um nome ao item antes de salvar na base.');return}
+let b=bsFindBase(x)||db.base.find(z=>z.cat===x.cat&&z.item===x.item);const novo=!b;
+if(novo){b={id:uid(),cat:x.cat,item:x.item,spec:x.spec,und:x.und,obs:x.obs,img:x.img||'',prio:x.prio||'Média',link:'',fornNome:'',fornId:'',valor:''};db.base.push(b)}
+else{if(!b.spec&&x.spec)b.spec=x.spec;if(!b.img&&x.img)b.img=x.img;if(!b.obs&&x.obs)b.obs=x.obs}
+bsGravaDeCompra(b,x);x.baseId=b.id;save();toast(novo?'Item salvo na base, com link e menor valor.':'Base atualizada com o menor valor desta lista.')}
+function cpFromBase(pid,bid){bsBackfill();const b=db.base.find(x=>x.id===bid);if(b){const x=cpNew(pid,b.cat,{item:b.item,spec:b.spec,und:b.und,obs:b.obs,img:b.img||'',prio:b.prio||'Média'});bsAplicaNaCompra(x,b);db.compras.push(x);cpf=x.cat;save();render();cpOpen(x.id)}}
 function cpOpen(id){const x=db.compras.find(y=>y.id===id);if(!x)return;const ow=OW(),p=db.projects.find(z=>z.id===x.pid)||{},fo=db.forn.slice().sort((a,b)=>a.nome.localeCompare(b.nome));
 $('#frm').innerHTML=`<h2>Item da lista</h2><div class="cped-top"><div class="cped-foto" tabindex="0" title="Clica aqui e aperta Ctrl+V pra colar a foto copiada" onpaste="cpPaste(event,'${x.id}')"><span id="cpimgw">${cpImgHtml(x)}</span><label class="btn ghost" style="cursor:pointer;text-align:center">📷 Foto<input type="file" accept="image/*" style="display:none" onchange="cpPhoto('${x.id}',this)"></label><button type="button" class="btn ghost" onclick="cpPasteBtn('${x.id}')">📋 Colar foto</button><small class="mu">Ou Ctrl+V com o item aberto.</small></div><div class="cped-nome"><label>Item</label><input name="item" value="${esc(x.item)}" placeholder="Ex.: Sofá 3 lugares"><label>Especificação (uma informação por linha)</label><textarea name="spec" placeholder="Nome | Cor/Acabamento&#10;Dimensões&#10;Código | Marca">${esc(x.spec)}</textarea></div></div><div class="ofg"><div><label>Categoria</label><select name="cat">${opts(CATF,x.cat)}</select></div><div><label>Ambiente</label><input name="amb" list="cpal" value="${esc(x.amb)}"><datalist id="cpal">${(p.amb||[]).map(a=>`<option value="${esc(a)}">`).join('')}</datalist></div><div><label>Unidade</label><select name="und">${opts(['un','m','m²','vb'],x.und)}</select></div><div><label>Quantidade</label><input name="qtd" type="number" min="0" step="0.01" value="${x.qtd}"></div><div><label>Prioridade</label><select name="prio">${opts(['Baixa','Média','Alta'],x.prio)}</select></div></div><label>Observação</label><input name="obs" value="${esc(x.obs)}"><label>Link para compra na internet</label><input name="link" value="${esc(x.link||'')}" placeholder="https://…">
 ${ow?`<h3 class="sec" style="margin:20px 0 8px">Comparação de orçamentos</h3>${[0,1,2].map(i=>`<div class="qb${x.esc===i?' ch':''}" style="margin-bottom:8px"><div class="tctop" style="margin:0;flex-wrap:nowrap">${cpFornBox(p.id,x.q[i].f,{idx:i})}<input name="v${i}" type="number" min="0" step="0.01" placeholder="Valor unit." style="width:120px" value="${esc(x.q[i].v)}"><label style="margin:0;display:flex;gap:4px;align-items:center;color:var(--ink);white-space:nowrap"><input type="radio" name="esc" value="${i}"${x.esc===i?' checked':''} style="width:auto"> escolhido</label></div></div>`).join('')}<label style="display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="radio" name="esc" value="-1"${x.esc<0?' checked':''} style="width:auto"> Nenhum escolhido ainda</label><p class="more">Digita pra buscar o fornecedor. Se não existir, Enter cria só neste projeto, sem cadastrar a loja.</p><label>Status</label><select name="status">${opts(CPS,x.status)}</select>`:''}
-<div class="acts"><span><button type="button" class="btn ghost" onclick="cpDelD('${x.id}',this)">Excluir</button> <button type="button" class="btn ghost" onclick="cpBase('${x.id}')">★ Base</button></span><div><button type="button" class="btn ghost" onclick="$('#dlg').close()">Cancelar</button><button class="btn">Salvar</button></div></div>`;
+<div class="acts"><span><button type="button" class="btn ghost" onclick="cpDelD('${x.id}',this)">Excluir</button> ${bsDifereDaBase(x)?`<button type="button" class="btn ghost" title="Os dados diferem da base" onclick="bsAtualizarNaBase('${x.id}',true)">↻ Atualizar na base</button>`:`<button type="button" class="btn ghost" onclick="cpBase('${x.id}')">★ Base</button>`}</span><div><button type="button" class="btn ghost" onclick="$('#dlg').close()">Cancelar</button><button class="btn">Salvar</button></div></div>`;
 $('#frm').onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData($('#frm')));Object.assign(x,{item:d.item||'',cat:d.cat,amb:d.amb||'',und:d.und,qtd:Number(d.qtd)||0,prio:d.prio,spec:d.spec||'',obs:d.obs||'',link:(d.link||'').trim()});
-if(ow){x.q=[0,1,2].map(i=>({f:d['f'+i]||'',v:d['v'+i]||''}));x.esc=Number(d.esc);x.status=d.status||x.status;if(x.esc>=0&&!x.q[x.esc].f&&!(Number(x.q[x.esc].v)>0))x.esc=-1;}cpf=x.cat;save();$('#dlg').close();render()};
+if(ow){x.q=[0,1,2].map(i=>({f:d['f'+i]||'',v:d['v'+i]||''}));x.esc=Number(d.esc);x.status=d.status||x.status;if(x.esc>=0&&!x.q[x.esc].f&&!(Number(x.q[x.esc].v)>0))x.esc=-1;}bsSyncDeCompra(x);cpf=x.cat;save();$('#dlg').close();render()};
 $('#frm').onpaste=e=>cpPaste(e,x.id);$('#dlg').className='drw w';$('#dlg').showModal()}
 function cpDelD(id,btn){if(!sure(btn,'cpd'+id))return;db.compras=db.compras.filter(x=>x.id!==id);save();$('#dlg').close();render()}
 /* análise etapa 3: separar por prioridade é opcional e fica salvo no
@@ -185,7 +270,7 @@ const linhaItem=x=>{const q=cpQesc(x),un=q?Number(q.v||0):0;
 return `<tr class="cpr" ondragstart="event.dataTransfer.setData('text','cp:${x.id}')" ondragover="event.preventDefault();this.classList.add('dov')" ondragleave="this.classList.remove('dov')" ondragend="this.removeAttribute('draggable')" ondrop="this.classList.remove('dov');cpDrop(event,'${x.id}')" onpaste="cpPaste(event,'${x.id}')">
 <td class="cphd" title="Arrastar para reordenar ou trocar de ambiente" onmousedown="this.closest('tr').setAttribute('draggable','true')">⠿</td>
 <td class="cpi" tabindex="0" title="Clica aqui e aperta Ctrl+V pra colar a foto copiada">${x.img?`<img class="cpth" src="${esc(x.img)}" alt="">`:''}</td>
-<td><input class="cpi2" style="font-weight:600" value="${esc(x.item)}" placeholder="Item" onchange="cpInline('${x.id}','item',this.value)" aria-label="Item"><input class="cpi2" style="color:var(--muted);font-size:12.5px" value="${esc(x.spec)}" placeholder="Especificação" onchange="cpInline('${x.id}','spec',this.value)" aria-label="Especificação">${x.link?`<a class="cplk" href="${esc(safeUrl(x.link))}" target="_blank" rel="noopener noreferrer">🔗 link de compra</a>`:''}</td>
+<td><input class="cpi2" style="font-weight:600" value="${esc(x.item)}" placeholder="Item" onchange="cpInline('${x.id}','item',this.value)" aria-label="Item"><textarea class="cpi2 cpspec" rows="${cpSpecLinhas(x.spec)}" style="color:var(--muted);font-size:12.5px" placeholder="Especificação" title="Shift+Enter quebra a linha. Enter salva." onchange="cpInline('${x.id}','spec',this.value)" oninput="cpSpecCresce(this)" onkeydown="cpSpecTecla(event,this,'${x.id}')" aria-label="Especificação">${esc(x.spec)}</textarea>${x.link?`<a class="cplk" href="${esc(safeUrl(x.link))}" target="_blank" rel="noopener noreferrer">🔗 link de compra</a>`:''}${bsDifereDaBase(x)?`<button type="button" class="lnk" style="margin:4px 0 0;display:block" title="Os dados deste item diferem da base. Clica pra atualizar a base com os dados da lista." onclick="bsAtualizarNaBase('${x.id}')">↻ atualizar na base</button>`:''}</td>
 <td><select class="cpi2" onchange="cpInline('${x.id}','und',this.value)" aria-label="Unidade">${opts(['un','m','m²','vb'],x.und)}</select></td>
 <td><input class="cpi2 cpnum" type="number" min="0" step="0.01" value="${x.qtd}" onchange="cpInline('${x.id}','qtd',this.value)" aria-label="Quantidade"></td>
 <td class="cpo"><input class="cpi2" value="${esc(x.obs)}" placeholder="Observação" onchange="cpInline('${x.id}','obs',this.value)" aria-label="Observação"></td>
@@ -197,7 +282,7 @@ ${ow?`<td>${cpFornLinha(p,x)}</td>
 <td class="cpact"><button class="x" title="Comparar orçamentos, foto e link" onclick="cpOpen('${x.id}')" aria-label="Abrir item">⋯</button><button class="x" title="Excluir item" onclick="cpDel('${x.id}',this)" aria-label="Excluir item">×</button></td></tr>`};
 const linhaNova=(amb,si)=>`<tr class="cpnew" ondragover="event.preventDefault();this.classList.add('dov')" ondragleave="this.classList.remove('dov')" ondrop="this.classList.remove('dov');cpDropAmb(event,'${esc(amb).replace(/'/g,"\\'")}')">
 <td></td><td></td>
-<td><input id="cpnl-${si}" class="cpi2" data-f="item" list="cpbase-${p.id}" placeholder="+ Novo item (digita ou escolhe da base)…" onchange="cpNewLine('${p.id}','${esc(cpf).replace(/'/g,"\\'")}','${esc(amb).replace(/'/g,"\\'")}',this,${si})" onkeydown="if(event.key==='Enter'){event.preventDefault();cpNewLine('${p.id}','${esc(cpf).replace(/'/g,"\\'")}','${esc(amb).replace(/'/g,"\\'")}',this,${si})}" aria-label="Novo item"><input class="cpi2" data-f="spec" style="color:var(--muted);font-size:12.5px" placeholder="Especificação" aria-label="Especificação do novo item"></td>
+<td><input id="cpnl-${si}" class="cpi2" data-f="item" list="cpbase-${p.id}" placeholder="+ Novo item (digita ou escolhe da base)…" onchange="cpNewLine('${p.id}','${esc(cpf).replace(/'/g,"\\'")}','${esc(amb).replace(/'/g,"\\'")}',this,${si})" onkeydown="if(event.key==='Enter'){event.preventDefault();cpNewLine('${p.id}','${esc(cpf).replace(/'/g,"\\'")}','${esc(amb).replace(/'/g,"\\'")}',this,${si})}" aria-label="Novo item"><textarea class="cpi2 cpspec" data-f="spec" rows="1" style="color:var(--muted);font-size:12.5px" placeholder="Especificação" title="Shift+Enter quebra a linha. Enter cria o item." oninput="cpSpecCresce(this)" onkeydown="cpSpecNovaTecla(event,this,'${p.id}','${esc(cpf).replace(/'/g,"\\'")}','${esc(amb).replace(/'/g,"\\'")}',${si})" aria-label="Especificação do novo item"></textarea></td>
 <td><select class="cpi2" data-f="und" aria-label="Unidade do novo item">${opts(['un','m','m²','vb'],'un')}</select></td>
 <td><input class="cpi2 cpnum" data-f="qtd" type="number" min="0" step="0.01" value="1" aria-label="Quantidade do novo item"></td>
 <td><input class="cpi2" data-f="obs" placeholder="Observação" aria-label="Observação do novo item"></td>
@@ -209,9 +294,9 @@ const nome=amb||'Geral';
 const cab=`<tr class="cpg cpamb" ondragover="event.preventDefault();this.classList.add('dov')" ondragleave="this.classList.remove('dov')" ondrop="this.classList.remove('dov');cpDropAmb(event,'${esc(amb).replace(/'/g,"\\'")}')"><td colspan="${N}">${esc(nome)} <span class="cnt">${a.length} ite${a.length===1?'m':'ns'}${ow&&a.length?' · '+brl(cpSum(a)):''}</span></td></tr>`;
 return cab+a.map(linhaItem).join('')+linhaNova(amb,si)}).join('');
 const buscaVazia=Q.cp&&!daCat.some(x=>qm('cp',x.item,x.spec,x.amb,x.obs,x.cat));
-return head+sum+`<datalist id="cpbase-${p.id}">${db.base.map(b=>`<option value="${esc(b.item)}">${esc(b.cat)}${b.spec?' · '+esc(b.spec):''}</option>`).join('')}</datalist>`
+return head+sum+`<datalist id="cpbase-${p.id}">${db.base.map(b=>`<option value="${esc(b.item)}">${esc(b.cat)}${b.spec?' · '+esc(String(b.spec).replace(/\n+/g,' · ')):''}${b.fornNome?' · '+esc(b.fornNome):''}${Number(b.valor)>0?' · '+brl(Number(b.valor)):''}</option>`).join('')}</datalist>`
 +(buscaVazia?qnone('cp')+(l.some(x=>qm('cp',x.item,x.spec,x.amb,x.obs,x.cat))?'<p class="more">Tem item com esse nome em outra categoria, troca na pílula acima.</p>':'')
-:`<div class="tw cptw" style="margin-top:14px"><table class="cpt" style="min-width:${larguraTotal}px"><colgroup>${larguras.map(w=>`<col style="width:${w}px">`).join('')}</colgroup><tr class="cpb"><th colspan="${N}">Listagem · ${esc(cpf)}</th></tr><tr class="cph"><th></th><th>Imagem</th><th>Especificação</th><th>Und (un/m/m²)</th><th>Qtd</th><th>Observação</th>${sepPrio?'<th>Prioridade</th>':''}${ow?'<th>Fornecedor escolhido</th><th>Status</th><th class="cpn">Valor unit. final</th><th class="cpn">Valor total final</th>':''}<th></th></tr>${rows}</table></div><p class="more" style="margin-top:8px">Edita direto na linha. Arrasta pelo ⠿ pra reordenar ou trocar de ambiente.</p>`)}
+:`<div class="tw cptw" style="margin-top:14px"><table class="cpt" style="min-width:${larguraTotal}px"><colgroup>${larguras.map(w=>`<col style="width:${w}px">`).join('')}</colgroup><tr class="cpb"><th colspan="${N}">Listagem · ${esc(cpf)}</th></tr><tr class="cph"><th></th><th>Imagem</th><th>Especificação</th><th>Und (un/m/m²)</th><th>Qtd</th><th>Observação</th>${sepPrio?'<th>Prioridade</th>':''}${ow?'<th>Fornecedor escolhido</th><th>Status</th><th class="cpn">Valor unit. final</th><th class="cpn">Valor total final</th>':''}<th></th></tr>${rows}</table></div><p class="more" style="margin-top:8px">Edita direto na linha. Na especificação, Shift+Enter quebra a linha e Enter salva. Arrasta pelo ⠿ pra reordenar ou trocar de ambiente.</p>`)}
 function pdfLoja(pid,cat){const p=db.projects.find(x=>x.id===pid);if(!p)return;const l=db.compras.filter(x=>x.pid===pid&&(cat==='*'||x.cat===cat));if(!l.length){toast('Nenhum item para gerar.');return}const cs=CATF.filter(c=>l.some(x=>x.cat===c)),d=document.createElement('div'),lab=(t,v)=>`<tr><th>${t}</th><td>${v}</td></tr>`;d.className='lpr';
 d.innerHTML=`<div class="pdq"><div class="pdh"><div class="pdl"><div class="brand" role="img" aria-label="Logo"></div></div><div class="pdt">${cat==='*'?'Lista de compras':esc(cat)}</div></div><table class="pdi">${lab('Cliente',esc(cn(p.cid))+(p.nome?' · '+esc(p.nome):''))}${lab('Endereço',esc(p.endereco||p.cidade||'')||'&nbsp;')}${lab('Escritório',esc((db.look||{}).idNome||'Nathália Limberger · Arquitetura e Interiores'))}${lab('Obs.','Solicitação de orçamento · '+fd(iso(new Date())))}</table><div class="pdb">Listagem</div><table><tr class="pdc"><th style="width:15%">Imagem</th><th style="width:33%">Especificação</th><th>Und (un/m/m²)</th><th>Qtd</th><th>Observação</th></tr>${cs.map(c=>`<tr class="pdg"><td colspan="5">${esc(c)}</td></tr>${l.filter(x=>x.cat===c).map(x=>`<tr class="pdr"><td>${x.img?`<img src="${esc(x.img)}" alt="" style="max-width:96px;max-height:96px;object-fit:cover;border-radius:4px">`:''}</td><td><b>${esc(x.item)}</b><div class="pds">${esc(x.spec)}${x.amb?(x.spec?'\n':'')+'Ambiente: '+esc(x.amb):''}</div></td><td>${esc(x.und)}</td><td>${x.qtd}</td><td>${esc(x.obs)}</td></tr>`).join('')}`).join('')}</table><p class="pdn">Favor informar valor unitário, prazo de entrega e condições de pagamento.</p></div>`;
 document.body.appendChild(d);document.body.classList.add('pl');const done=()=>{d.remove();document.body.classList.remove('pl')},go=()=>{window.addEventListener('afterprint',done,{once:true});try{window.print()}catch(e){done();toast('Use Ctrl+P para salvar em PDF.')}},im=[...d.querySelectorAll('img')].filter(i=>!i.complete);if(!im.length)go();else Promise.race([Promise.all(im.map(i=>new Promise(r=>{i.onload=i.onerror=r}))),new Promise(r=>setTimeout(r,4000))]).then(go)}
@@ -228,13 +313,14 @@ const rows=fl.map(f=>`<tr><td><button class="nm" onclick="nav('fornpage','${f.id
    Categorias e cotacao (27/12/2026): pilula por categoria com
    contagem, so a aberta aparece, sem Todas. Categoria fora da lista
    padrao entra no fim. */
+bsBackfill();
 const usedB=[...CATF.filter(c=>db.base.some(b=>b.cat===c)),...[...new Set(db.base.map(b=>b.cat||'Outros'))].filter(c=>!CATF.includes(c))];
 if(usedB.length&&!usedB.includes(bcf))bcf=usedB[0];
-const cntB=c=>db.base.filter(b=>(b.cat||'Outros')===c).length,bs=db.base.filter(b=>(b.cat||'Outros')===bcf&&qm('bs',b.cat,b.item,b.spec,b.obs));
-const bsLinha=b=>`<tr onpaste="bsPaste(event,'${b.id}')"><td style="width:84px" tabindex="0" title="Clica aqui e aperta Ctrl+V pra colar a foto copiada">${b.img?`<img class="cpth" src="${esc(b.img)}" alt="">`:''}<label class="lnk" style="margin:4px 0 0;display:block;cursor:pointer">📷 foto<input type="file" accept="image/*" style="display:none" onchange="bsPhoto('${b.id}',this)"></label><button type="button" class="lnk" style="margin:2px 0 0;display:block" onclick="bsPasteBtn('${b.id}')">📋 colar</button></td><td><select class="ci" onchange="ed('base','${b.id}','cat',this.value)">${opts(CATF,b.cat)}</select></td><td><input class="ci" style="width:100%" value="${esc(b.item)}" onchange="ed('base','${b.id}','item',this.value)"></td><td><input class="ci" style="width:100%;min-width:220px" value="${esc(b.spec)}" onchange="ed('base','${b.id}','spec',this.value)"></td><td><select class="ci" onchange="ed('base','${b.id}','und',this.value)">${opts(['un','m','m²','vb'],b.und)}</select></td><td><button class="x" onclick="delRow('base','${b.id}',this)" aria-label="Excluir">×</button></td></tr>`;
+const cntB=c=>db.base.filter(b=>(b.cat||'Outros')===c).length,bs=db.base.filter(b=>(b.cat||'Outros')===bcf&&qm('bs',b.cat,b.item,b.spec,b.obs,b.fornNome,b.link));
+const bsLinha=b=>`<tr onpaste="bsPaste(event,'${b.id}')"><td style="width:84px" tabindex="0" title="Clica aqui e aperta Ctrl+V pra colar a foto copiada">${b.img?`<img class="cpth" src="${esc(b.img)}" alt="">`:''}<label class="lnk" style="margin:4px 0 0;display:block;cursor:pointer">📷 foto<input type="file" accept="image/*" style="display:none" onchange="bsPhoto('${b.id}',this)"></label><button type="button" class="lnk" style="margin:2px 0 0;display:block" onclick="bsPasteBtn('${b.id}')">📋 colar</button></td><td><select class="ci" onchange="ed('base','${b.id}','cat',this.value)">${opts(CATF,b.cat)}</select></td><td><input class="ci" style="width:100%" value="${esc(b.item)}" onchange="ed('base','${b.id}','item',this.value)"></td><td><textarea class="ci cpspec" rows="${cpSpecLinhas(b.spec)}" style="width:100%;min-width:220px" title="Shift+Enter quebra a linha. Enter salva." onchange="ed('base','${b.id}','spec',this.value)" oninput="cpSpecCresce(this)" onkeydown="cpSpecBaseTecla(event,this)" aria-label="Especificação">${esc(b.spec)}</textarea></td><td><input class="ci" style="width:100%;min-width:180px" value="${esc(b.link||'')}" placeholder="https://…" onchange="bsEd('${b.id}','link',this.value)" aria-label="Link de compra">${b.link?`<a class="cplk" href="${esc(safeUrl(b.link))}" target="_blank" rel="noopener noreferrer">🔗 abrir link</a>`:''}</td><td><input class="ci" style="width:100%;min-width:150px" value="${esc(b.fornNome||'')}" placeholder="Fornecedor do menor valor" onchange="bsEd('${b.id}','fornNome',this.value)" aria-label="Fornecedor do menor valor"></td><td><input class="ci" type="number" min="0" step="0.01" style="width:110px" value="${Number(b.valor)>0?b.valor:''}" placeholder="—" onchange="bsEd('${b.id}','valor',this.value)" aria-label="Menor valor"></td><td><select class="ci" onchange="ed('base','${b.id}','und',this.value)">${opts(['un','m','m²','vb'],b.und)}</select></td><td><button class="x" onclick="delRow('base','${b.id}',this)" aria-label="Excluir">×</button></td></tr>`;
 const bsRows=bs.map(bsLinha).join(''); /* separar por prioridade e so na lista do projeto, nao na base */
 return `<div class="top"><div><h1>Fornecedores</h1><p class="lead" style="text-transform:none">Cadastro único, usado nos orçamentos de fornecedores e na lista de compras de cada projeto.</p></div><button class="btn" onclick="openF('forn','',{cat:fcat})">Novo fornecedor</button></div><div class="catpills" role="group" aria-label="Categorias de fornecedores">${usedF.map(c=>`<button class="${fcat===c?'on':''}" onclick="fcat='${esc(c).replace(/'/g,"\\'")}';render()" title="${cntF(c)} fornecedor${cntF(c)===1?'':'es'}">${esc(c)} (${cntF(c)})</button>`).join('')}<button onclick="fornCatAdd()" title="Adicionar nova categoria">+ Categoria</button>${fcat&&fcat!=='*'?`<button onclick="fornCatRename('${esc(fcat).replace(/'/g,"\\'")}')" title="Renomear a categoria aberta">✎ Renomear</button><button onclick="fornCatDel('${esc(fcat).replace(/'/g,"\\'")}',this)" title="Excluir a categoria aberta, só se estiver vazia">× Excluir</button>`:''}</div><div class="tools" style="margin-bottom:14px">${sbar('fn','Buscar fornecedor…')}</div>${fl.length?`<div class="tw"><table style="min-width:520px"><tr><th>Fornecedor</th><th>Contato</th><th></th></tr>${rows}</table></div>`:(Q.fn?qnone('fn')+(db.forn.some(f=>qm('fn',f.nome,f.cat,f.contato,f.tel,f.email,f.cidade,f.obs))?'<p class="more">Tem fornecedor com esse nome em outra categoria, troca na pílula acima.</p>':''):'<p class="empty">Nenhum fornecedor em '+esc(fcat)+' ainda.</p>')}
-<h2 style="margin-top:34px">Base de itens <button class="lnk" onclick="db.base.push({id:uid(),cat:'Mobiliário',item:'',spec:'',und:'un',obs:'',prio:'Média'});bcf='Mobiliário';save();render()">+ Item</button></h2><p class="more" style="margin-bottom:10px">Itens reutilizáveis: use “★ Salvar na base” numa lista de compras, ou cadastre aqui. Depois é só puxar para qualquer projeto.</p><div class="tools" style="margin-bottom:10px">${sbar('bs','Buscar item na base…')}</div>${usedB.length?`<div class="catpills" role="group" aria-label="Categorias da base de itens">${usedB.map(c=>`<button class="${bcf===c?'on':''}" onclick="bcf='${esc(c).replace(/'/g,"\\'")}';render()" title="${cntB(c)} ite${cntB(c)===1?'m':'ns'}">${esc(c)} (${cntB(c)})</button>`).join('')}</div>`:''}${bs.length?`<div class="tw"><table class="pt" style="min-width:760px"><tr><th>Foto</th><th>Categoria</th><th>Item</th><th>Especificação</th><th>Und</th><th></th></tr>${bsRows}</table></div>`:(db.base.length?qnone('bs')+(Q.bs&&db.base.some(b=>qm('bs',b.cat,b.item,b.spec,b.obs))?'<p class="more">Tem item com esse nome em outra categoria, troca na pílula acima.</p>':''):'<p class="empty">A base está vazia.</p>')}`}
+<h2 style="margin-top:34px">Base de itens <button class="lnk" onclick="db.base.push({id:uid(),cat:'Mobiliário',item:'',spec:'',und:'un',obs:'',prio:'Média',link:'',fornNome:'',fornId:'',valor:''});bcf='Mobiliário';save();render()">+ Item</button></h2><p class="more" style="margin-bottom:10px">Itens reutilizáveis: use “★ Salvar na base” numa lista de compras, ou cadastre aqui. O link e o menor valor mais recente das listas ficam guardados e voltam preenchidos ao puxar o item para outro projeto.</p><div class="tools" style="margin-bottom:10px">${sbar('bs','Buscar item na base…')}</div>${usedB.length?`<div class="catpills" role="group" aria-label="Categorias da base de itens">${usedB.map(c=>`<button class="${bcf===c?'on':''}" onclick="bcf='${esc(c).replace(/'/g,"\\'")}';render()" title="${cntB(c)} ite${cntB(c)===1?'m':'ns'}">${esc(c)} (${cntB(c)})</button>`).join('')}</div>`:''}${bs.length?`<div class="tw"><table class="pt" style="min-width:1120px"><tr><th>Foto</th><th>Categoria</th><th>Item</th><th>Especificação</th><th>Link</th><th>Fornecedor</th><th>Menor valor</th><th>Und</th><th></th></tr>${bsRows}</table></div>`:(db.base.length?qnone('bs')+(Q.bs&&db.base.some(b=>qm('bs',b.cat,b.item,b.spec,b.obs,b.fornNome,b.link))?'<p class="more">Tem item com esse nome em outra categoria, troca na pílula acima.</p>':''):'<p class="empty">A base está vazia.</p>')}`}
 
 /* página do fornecedor: projetos agrupados */
 function vFornPage(){

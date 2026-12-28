@@ -11,7 +11,7 @@ const WD=['dom.','seg.','ter.','qua.','qui.','sex.','sáb.'];
 return `<div class="g7">${[...Array(7)].map((_,i)=>{const d=new Date(s.getFullYear(),s.getMonth(),s.getDate()+i),k=iso(d),ev=db.events.filter(e=>e.data===k&&(!pf||e.resp===pf)).sort((a,b)=>(a.hora||'').localeCompare(b.hora||'')),tk=pf?db.tasks.filter(x=>x.resp===pf&&x.prazo===k&&!dn(x)):[],hh=pf?sumH(db.hours.filter(h=>h.pessoa===pf&&h.data===k)):0;return `<div class="day${k===iso(t)?' today':''}"><h3>${WD[i]} ${d.getDate()}${hh?`<span class="dh">${fh(hh)}</span>`:''}</h3>${ev.map(e=>`<div class="ev" onclick="openF('events','${e.id}')"><b>${esc(e.hora)} ${esc(e.titulo)}</b><small>${esc(cn(e.cid)||e.tipo)}${e.resp&&!pf?' · '+esc(e.resp):''}</small></div>`).join('')}${tk.map(x=>`<div class="ev tk"><b>${esc(x.txt)}</b><small>prazo · ${esc(pn(x.pid))||'sem projeto'}</small></div>`).join('')}</div>`}).join('')}</div>`;
 }
 function ed(k,id,f,v){const it=db[k].find(x=>x.id===id);if(!it)return;
-if(k==='quotes'&&f==='status'&&v==='Aprovado'&&it.status!=='Aprovado'&&typeof quoteFechamento==='function'){it.status=v;quoteFechamento(it);save();render();return}
+if(k==='quotes'&&f==='status'&&v!==it.status&&typeof quoteFechamento==='function'){const stAnt=it.status;it.status=v;if(v==='Aprovado')quoteFechamento(it);else if(stAnt==='Aprovado'&&typeof quoteDesaprovar==='function')quoteDesaprovar(it);save();render();return}
 if(k==='apr'&&f==='status'&&typeof marcoFecharRef==='function'){
   if(v==='Aguardando'&&it.status!=='Aguardando'&&typeof marcoCriar==='function'){
     const proj=db.projects.find(x=>x.id===it.pid);
@@ -483,7 +483,7 @@ else if(ptab==='ob')body=obraHtml(p);
 else if(ptab==='nt')body=ntHtml(p,'notas','Bloco de notas');
 else if(ptab==='diario')body=typeof diarioHtml==='function'?diarioHtml(p):ntHtml(p,'diario','Diário de obra');
 else if(ptab==='doc')body=`<h2>Arquivos do projeto</h2>${dHtml(p,true)||'<p class="empty">Nenhum arquivo ainda. Envie apresentações, cadernos e listas aqui.</p>'}`;
-else if(ptab==='orc')body=`<h2>Orçamentos <button class="lnk" onclick="openF('quotes','',{pid:'${p.id}'})">+ Orçamento</button></h2><p class="more" style="margin-bottom:12px">Orçamento aprovado e item aprovado na lista de compras entram sozinhos no fluxo abaixo, em pagamentos a fornecedores: o que o cliente fechou e paga direto ao fornecedor, mês a mês, sem cadastrar de novo. Não é o financeiro do escritório.</p>${qHtml(p,true)||'<p class="empty">Nenhum orçamento ainda.</p>'}<div style="margin-top:28px">${fpgHtml(p)}</div>`;
+else if(ptab==='orc')body=`<h2>Orçamentos <button class="lnk" onclick="openF('quotes','',{pid:'${p.id}'})">+ Orçamento</button></h2><p class="more" style="margin-bottom:12px">No orçamento, seleciona quais itens da lista ele cobre, ambiente ou categoria inteira de uma vez. Aprovou, o fornecedor preenche nesses itens e pagamentos puxa o valor do orçamento, sem somar os itens de novo. Item sem orçamento aprovado, com fornecedor escolhido, entra pelo pedido. Não é o financeiro do escritório.</p>${qHtml(p,true)||'<p class="empty">Nenhum orçamento ainda.</p>'}<div style="margin-top:28px">${fpgHtml(p)}</div>`;
 else if(ptab==='compras')body=comprasHtml(p);
 else if(ptab==='portal')body=portalCfg(p);
 else if(ptab==='escopo')body=typeof escopoHtml==='function'?escopoHtml(p):'<p class="empty">Escopo de obra indisponível.</p>';
