@@ -15,6 +15,12 @@ const ajuda=(txt,label)=>`<span class="ajuda"><button type="button" class="ajuda
 function ajudaToggle(btn){const w=btn.parentElement,aberta=w.classList.toggle('aberta');btn.setAttribute('aria-expanded',aberta?'true':'false');document.querySelectorAll('.ajuda.aberta').forEach(x=>{if(x!==w){x.classList.remove('aberta');const b=x.querySelector('.ajuda-btn');if(b)b.setAttribute('aria-expanded','false')}})}
 document.addEventListener('click',e=>{if(!(e.target.closest&&e.target.closest('.ajuda')))document.querySelectorAll('.ajuda.aberta').forEach(x=>{x.classList.remove('aberta');const b=x.querySelector('.ajuda-btn');if(b)b.setAttribute('aria-expanded','false')})});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.ajuda.aberta').forEach(x=>x.classList.remove('aberta'))});
+/* WhatsApp (28/12/2026): numero limpo, 55 na frente se vier so DDD+numero */
+const waNum=t=>{let d=String(t||'').replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(d.length===10||d.length===11)d='55'+d;return d.length>=12?d:''};
+const waHref=t=>{const n=waNum(t);return n?'https://wa.me/'+n:''};
+const WA_IC='<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true" style="vertical-align:-2px"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.2-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2.1 1c.3.2.5.3.6.4 0 .1 0 .7-.2 1.3z"/></svg>';
+const waBtn=(t,rot)=>{const h=waHref(t);return h?`<a class="wa-btn" href="${h}" target="_blank" rel="noopener noreferrer" title="Abrir no WhatsApp" aria-label="Abrir no WhatsApp" onclick="event.stopPropagation()">${WA_IC}${rot?' '+esc(rot):''}</a>`:''};
+const waTxt=t=>{const h=waHref(t);return h?`<a href="${h}" target="_blank" rel="noopener noreferrer" style="color:var(--brand)" title="Abrir no WhatsApp" onclick="event.stopPropagation()">${esc(t)}</a>`:esc(t||'')};
 const brl=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const fd=d=>d?d.split('-').reverse().join('/'):'—';
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');

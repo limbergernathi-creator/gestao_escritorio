@@ -305,7 +305,7 @@ function inlKey(ev){
 }
 function inlRow(coll,id,label,field,display,value,type,options){
   if(!inlIs(coll,id,field)){
-    return `<div class="row inl-row" role="button" tabindex="0" title="Clique para editar" onclick="inlStart('${coll}','${id}','${field}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();inlStart('${coll}','${id}','${field}')}"><span class="mu">${label}</span><b>${esc(display||'—')}</b></div>`;
+    return `<div class="row inl-row" role="button" tabindex="0" title="Clique para editar" onclick="inlStart('${coll}','${id}','${field}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();inlStart('${coll}','${id}','${field}')}"><span class="mu">${label}</span><b>${esc(display||'—')}${field==='tel'&&display?' '+waBtn(display):''}</b></div>`;
   }
   let control;
   if(options)control=`<select id="inl-input" class="ci" onkeydown="inlKey(event)" aria-label="${label}">${options}</select>`;

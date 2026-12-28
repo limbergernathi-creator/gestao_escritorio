@@ -307,8 +307,8 @@ function vForn(){/* Categorias em pilulas igual lista de compras e Categorias e
 const usedF=fornCats();
 if(usedF.length&&!usedF.includes(fcat))fcat=usedF[0];
 const cntF=c=>db.forn.filter(f=>(f.cat||'Outros')===c).length,
-fl=db.forn.filter(f=>(f.cat||'Outros')===fcat&&qm('fn',f.nome,f.cat,f.contato,f.tel,f.email,f.cidade,f.obs)).sort((a,b)=>a.nome.localeCompare(b.nome)),wa=t=>String(t||'').replace(/\D/g,'');
-const rows=fl.map(f=>`<tr><td><button class="nm" onclick="nav('fornpage','${f.id}')">${esc(f.nome)}</button><small>${esc(f.cat)}${f.cidade?' · '+esc(f.cidade):''}</small></td><td>${f.tel?`<a href="https://wa.me/${wa(f.tel)}" target="_blank" rel="noopener noreferrer" style="color:var(--brand)">${esc(f.tel)}</a>`:'—'}<small>${esc(f.contato)}${f.email?' · '+esc(f.email):''}</small></td><td><button class="btn ghost" onclick="nav('fornpage','${f.id}')">Abrir</button> <button class="btn ghost" onclick="openF('forn','${f.id}')">Editar</button></td></tr>`).join('');
+fl=db.forn.filter(f=>(f.cat||'Outros')===fcat&&qm('fn',f.nome,f.cat,f.contato,f.tel,f.email,f.cidade,f.obs)).sort((a,b)=>a.nome.localeCompare(b.nome));
+const rows=fl.map(f=>`<tr><td><button class="nm" onclick="nav('fornpage','${f.id}')">${esc(f.nome)}</button><small>${esc(f.cat)}${f.cidade?' · '+esc(f.cidade):''}</small></td><td>${f.tel?waTxt(f.tel)+' '+waBtn(f.tel):'—'}<small>${esc(f.contato)}${f.email?' · '+esc(f.email):''}</small></td><td><button class="btn ghost" onclick="nav('fornpage','${f.id}')">Abrir</button> <button class="btn ghost" onclick="openF('forn','${f.id}')">Editar</button></td></tr>`).join('');
 /* Base de itens no mesmo padrao da lista de compras do projeto e de
    Categorias e cotacao (27/12/2026): pilula por categoria com
    contagem, so a aberta aparece, sem Todas. Categoria fora da lista
@@ -325,7 +325,6 @@ return `<div class="top"><div><h1>Fornecedores</h1><p class="lead" style="text-t
 /* página do fornecedor: projetos agrupados */
 function vFornPage(){
  const f=db.forn.find(x=>x.id===cur);if(!f){view='forn';return vForn()}
- const wa=t=>String(t||'').replace(/\D/g,'');
  const sameName=n=>String(n||'').trim().toLowerCase()===String(f.nome||'').trim().toLowerCase();
  const groups={};
  const add=(pid,titulo,detalhe,valor)=>{const k=pid||'sem';groups[k]=groups[k]||{pid,titulo,rows:[],total:0};groups[k].rows.push([detalhe,valor]);if(Number(valor)>0)groups[k].total+=Number(valor)};
@@ -339,8 +338,8 @@ function vFornPage(){
  const info=[['Categoria',f.cat],['Contato',f.contato],['WhatsApp',f.tel],['E-mail',f.email],['Cidade',f.cidade],['Site / Instagram',f.site],['Observações',f.obs]];
  return `<div class="top" style="flex-direction:column;align-items:stretch"><div><button class="lnk" style="margin:0 0 10px" onclick="nav('forn')">← Fornecedores</button></div>
  <div class="ttl-wrap"><h1 class="page-title" style="--len:${Math.max(1,(f.nome||'').length)}">${esc(f.nome)}</h1></div>
- <div class="tools"><button class="btn" onclick="openF('forn','${f.id}')">Editar cadastro</button>${f.tel?`<a class="btn ghost" href="https://wa.me/${wa(f.tel)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>`:''}</div></div>
- <div class="tcard"><h3 style="margin-top:0">Informações</h3>${info.map(([l,v])=>`<div class="row"><span class="mu">${l}</span><b>${esc(v||'—')}</b></div>`).join('')}</div>
+ <div class="tools"><button class="btn" onclick="openF('forn','${f.id}')">Editar cadastro</button>${waBtn(f.tel,'WhatsApp')}</div></div>
+ <div class="tcard"><h3 style="margin-top:0">Informações</h3>${info.map(([l,v])=>`<div class="row"><span class="mu">${l}</span><b>${l==='WhatsApp'&&v?waTxt(v)+' '+waBtn(v):esc(v||'—')}</b></div>`).join('')}</div>
  <h2 style="margin-top:28px">Projetos com este fornecedor <span class="cnt">${gs.length}</span></h2>
  ${gs.length?gs.map(g=>`<div class="tcard"><div class="tctop" style="justify-content:space-between;margin:0 0 8px"><h3 style="margin:0">${g.pid?`<button class="nm" onclick="nav('project','${g.pid}')">${esc(g.titulo)}</button>`:esc(g.titulo)}</h3>${g.total?`<b>${brl(g.total)}</b>`:''}</div>${g.rows.map(([d,v])=>`<div class="row"><span>${esc(d)}</span><span>${Number(v)>0?brl(v):'—'}</span></div>`).join('')}</div>`).join(''):'<p class="empty">Nenhum projeto com este fornecedor especificado ainda.</p>'}`;
 }

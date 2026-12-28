@@ -179,7 +179,7 @@ function vOpp(){
       <b>${esc(oppNome(o))}</b>
       <small><span class="chip">${c?'cliente vinculado':'contato do CRM'}</span>${o.tipo?` <span class="chip">${esc(o.tipo)}</span>`:''}</small>
       <div class="km"><span>${k?brl(k):'Sem valor'}</span>${o.origem?`<span class="mu">${esc(o.origem)}</span>`:''}</div>
-      ${o.tel||o.email?`<small class="mu">${esc([o.tel,o.email].filter(Boolean).join(' · '))}</small>`:''}
+      ${o.tel||o.email?`<small class="mu">${o.tel?waTxt(o.tel)+' '+waBtn(o.tel):''}${o.tel&&o.email?' · ':''}${esc(o.email||'')}</small>`:''}
       ${o.prox?`<div style="margin-top:6px;font-size:13px">Próximo passo: <b>${esc(o.prox)}</b>${o.proxData?` <span class="dchip${proxLate?' late':''}">${fd(o.proxData)}</span>`:''}</div>`:(!o.pid&&crmKindDe(o)!=='perdido'?'<div style="margin-top:6px;font-size:13px" class="mu">Sem próximo passo definido</div>':'')}
       ${pd?`<div style="margin-top:6px"><span class="pill" style="background:rgba(163,90,95,.22);color:var(--late)">Parada há ${pd} dia${pd===1?'':'s'}</span></div>`:''}
       ${o.pid?`<small><span class="pill" style="background:rgba(111,138,106,.28);color:var(--ink)">Virou ${o.res==='aditivo'?'aditivo':'projeto'}</span></small>`:''}

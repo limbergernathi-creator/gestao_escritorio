@@ -134,6 +134,37 @@ return `<div class="qcard${x.done?' qd':''}"><button class="cko qck" onclick="tg
 function setQ(id,f,v){const x=db.quick.find(y=>y.id===id);if(!x)return;x[f]=v;if(f==='hora'&&v&&!x.data)x.data=iso(new Date());if(f==='data'&&!v)x.hora='';if(f==='hora')x.fim=v?tm(Math.min(mins(v)+60,1439)):'';if(x.data&&(f==='data'||f==='hora'))toast('Item movido para o calendário em '+fd(x.data)+(x.hora?' às '+x.hora:'')+'.');save();render()}
 function tgQ(id){const x=db.quick.find(y=>y.id===id);if(!x)return;x.done=true;save();render();setTimeout(()=>{db.quick=db.quick.filter(y=>y.id!==id);save();render()},900)}
 function addQ(txt){txt=txt.trim();if(!txt)return;let d=(document.getElementById('qid')||{}).value||'';const h=(document.getElementById('qit')||{}).value||'';if(h&&!d)d=iso(new Date());db.quick.push({id:'i'+Date.now(),pessoa:ap,txt,done:false,data:d,hora:d?h:'',fim:d&&h?tm(Math.min(mins(h)+60,1439)):''});if(d)toast('Item adicionado ao calendário em '+fd(d)+'.');qAdding=false;save();render();setTimeout(()=>{const e=document.getElementById('qaddbtn');if(e)e.focus()},0)}
+/* Despesas vencendo hoje (28/12/2026): card ao lado de Proximos prazos
+   na Minha agenda, so pra proprietaria (financeiro pessoal e privado).
+   Escritorio (db.fin tipo Custo) + pessoal dela (db.pessoal k fin,
+   parte dela) + fatura de cartao vencendo hoje. Compra no cartao nao
+   entra solta, so pela fatura, pra nao duplicar. So nao pagas com
+   vencimento hoje; sem despesa hoje, card nao aparece. */
+function despHojeItens(){
+  const hj=iso(new Date()),out=[],vistos=new Set();
+  const add=(chave,it)=>{if(vistos.has(chave))return;vistos.add(chave);out.push(it)};
+  (db.fin||[]).filter(f=>f.tipo==='Custo'&&f.data===hj&&!f.pago).forEach(f=>{
+    const conta=((db.ectas||[]).find(c=>c.id===f.conta)||{}).nome||'';
+    add('esc:'+f.id,{origem:'Escritório',desc:f.desc||'Despesa',valor:Number(f.valor||0),cat:f.cat||'Sem categoria',conta:conta||'Sem conta',click:"fgt='lan';lyr='"+hj.slice(0,4)+"';lmo='"+hj.slice(5,7)+"';nav('fin')"});});
+  if(typeof PS==='function'){
+    PS('fin').filter(x=>x.tipo!=='Receita'&&!x.cartao&&!x.autoFat&&(x.dono||'Nath')==='Nath'&&x.data===hj&&!x.pago).forEach(x=>{
+      const v=(typeof myS==='function')?Number(myS(x,'Nath').valor||0):Number(x.valor||0);
+      if(!(v>0))return;
+      const conta=(PS('conta').find(c=>c.id===x.conta)||{}).nome||'';
+      add('pes:'+x.id,{origem:'Pessoal',desc:x.desc||'Despesa',valor:v,cat:x.cat||'Sem categoria',conta:conta||'Sem conta',click:"pst='fin';pfs='lan';pmo='"+hj.slice(0,7)+"';nav('pess')"});});
+    if(typeof faturas==='function'&&typeof isPF==='function')
+      faturas().filter(f=>f.due===hj&&f.sh.Nath>0&&!isPF(f.id)).forEach(f=>{
+        add('fat:'+f.id,{origem:'Pessoal',desc:'Fatura '+f.c.nome,valor:Number(f.sh.Nath||0),cat:'Cartão',conta:f.c.nome,click:"pst='fin';pfs='car';pcs='"+f.c.id+"';nav('pess')"});});
+  }
+  return out.sort((a,b)=>b.valor-a.valor);
+}
+function despHojeCard(ap){
+  if(typeof PRV!=='function'||!PRV()||ap!==ME())return '';
+  if(typeof genFixasP==='function')genFixasP();
+  const l=despHojeItens();if(!l.length)return '';
+  const tot=l.reduce((a,x)=>a+x.valor,0);
+  return `<div class="tcard desp-hoje"><div class="tctop" style="justify-content:space-between;margin:0 0 6px"><h3 style="margin:0">Despesas vencendo hoje</h3><span class="cnt">${l.length} · ${brl(tot)}</span></div>${l.map(x=>`<button class="desp-row" onclick="${x.click}" title="Abrir no financeiro ${x.origem==='Escritório'?'do escritório':'pessoal'}"><span class="desp-main"><b>${esc(x.desc)}</b><small><span class="chip">${x.origem}</span> ${esc(x.cat)} · ${esc(x.conta)}</small></span><b class="desp-val">${brl(x.valor)}</b></button>`).join('')}</div>`;
+}
 function vAgenda(){
 const ow=OW(),me=ME(),ps=people();
 if(!ow&&atab==='eq')atab='pe';
@@ -151,7 +182,7 @@ const fts=(PRV()&&ap===ME())?PS('ftask').map(t=>Object.assign({},t,{resp:ap})):[
 const mm=hmod==='mes',[ay,am]=ahm.split('-').map(Number),fk=ahm+'-01',lk=iso(new Date(ay,am,0)),hl=H().filter(h=>h.pessoa===ap&&(mm?(h.data>=fk&&h.data<=lk):(h.data>=sk&&h.data<=ek))),hmo=[...Array(15)].map((_,i)=>{const d=new Date(t.getFullYear(),t.getMonth()-12+i,1);return [iso(d).slice(0,7),d.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})]});
 const q=db.quick.filter(x=>x.pessoa===ap&&!x.done&&!x.data),qs=db.quick.filter(x=>x.pessoa===ap&&x.data).map(toQ),my=db.tasks.filter(x=>x.resp===ap&&!dn(x)).concat(fts.filter(x=>!dn(x)));
 const sel=atab==='eq'?`<div class="tools" style="margin-bottom:14px"><b style="align-self:center">Ver agenda de</b><select class="ci" aria-label="Pessoa" onchange="ap=this.value;render()">${ps.map(n=>`<option${n===ap?' selected':''}>${esc(n)}</option>`).join('')}</select></div>`:'';
-return head+sel+`${pzCard(ap,fts)}
+return head+sel+`<div class="pzrow">${pzCard(ap,fts)}${despHojeCard(ap)}</div>
 <div class="pa"><div class="sbk"><h2 style="display:flex;align-items:center;gap:8px;margin-bottom:12px">Checklist rápido${ajuda('Captura rápida, sem data. Com data, vai para o calendário. Aqui ficam só os itens sem data.','Ajuda do checklist rápido')}</h2>${qAdding?`<div class="qadd"><input id="qin" class="add" style="width:100%" placeholder="Nova tarefa (Enter)" aria-label="Nova tarefa" onkeydown="if(event.key==='Enter')addQ(this.value);if(event.key==='Escape')qAddCancel()"><div class="qdt"><input type="date" id="qid" class="qdi" title="Data (opcional)" aria-label="Data"><input type="time" id="qit" class="qdi" title="Horário (opcional)" aria-label="Horário"><button class="btn" onclick="addQ(document.getElementById('qin').value)">Adicionar</button><button class="btn ghost" onclick="qAddCancel()">Cancelar</button></div></div>`:`<button id="qaddbtn" class="btn" style="margin:0 0 14px" onclick="qAddOpen()">+ Nova tarefa</button>`}${q.map(qRow).join('')||'<small class="more">Nada pendente.</small>'}</div>${gridWeek(ents.concat(qs),false,ap,false)}</div>
 <h2 style="margin-top:34px;display:flex;align-items:center;gap:8px">Atividades em andamento <span class="cnt">${my.length} tarefas</span>${ajuda('Tarefas dos projetos em que esta pessoa é responsável (qualquer status, menos finalizada) e tarefas avulsas, sem projeto nem horário. Arraste entre as colunas para mudar o status, ou para o calendário para reservar um horário.','Ajuda das atividades em andamento')}</h2>${board(my,{cols:ST.slice(0,3),fin:1,min:1,resp:ap})}
 <div class="top" style="margin:34px 0 10px"><h2 style="margin:0">Horas ${mm?'do mês':'da semana'} <span class="cnt">${fh(sumH(hl))}</span> <button class="lnk" onclick="addH('${esc(ap)}','${mm?(ahm===iso(t).slice(0,7)?iso(t):fk):iso(apo===0?t:s)}')">+ Registrar horas</button></h2><div class="tools"><button class="btn ghost${!mm?' on':''}" onclick="hmod='sem';render()">Semana</button><button class="btn ghost${mm?' on':''}" onclick="hmod='mes';render()">Mês</button>${mm?`<select class="ci" aria-label="Mês" onchange="ahm=this.value;render()">${hmo.map(([v,l])=>`<option value="${v}"${v===ahm?' selected':''}>${l}</option>`).join('')}</select><button class="btn ghost" onclick="ahm=iso(new Date()).slice(0,7);render()">Mês atual</button>`:''}</div></div>${hoursTable(hl,{noPe:1})}`;
