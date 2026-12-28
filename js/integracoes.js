@@ -129,8 +129,11 @@ function rotaBtns(p){
 /* ---------- Google Agenda: conectado via Google Identity Services ----------
    Client ID no config.js (googleClientId), escopo mínimo calendar.events,
    agenda primária. Token só em memória, nunca client secret. Sincroniza
-   compromissos (db.events) ao criar/editar/excluir, guardando o id do
-   evento do Google em e.gcalId (campo novo no registro, sem schema novo).
+   compromissos (db.events) e tarefas com prazo (db.tasks e freelas)
+   ao criar/editar/concluir/excluir, guardando o id do evento do Google
+   em gcalId (campo novo no registro, sem schema novo). Tarefa sem
+   horário vira evento de dia inteiro; com horário, bloco. Só tarefa
+   da pessoa conectada (responsável = ela, como na Minha agenda).
    Falha de sincronização nunca bloqueia salvar no sistema: vira aviso
    discreto no card da agenda. Notificação no celular vem do app Google
    Agenda (lembrete padrão do evento). */
@@ -138,7 +141,11 @@ const GCAL_ESCOPO='https://www.googleapis.com/auth/calendar.events openid email'
 const gcalClientId=()=>((window.NL_CONFIG||{}).googleClientId||'').trim();
 let gcalToken='',gcalTokenExp=0,gcalErro='',gcalFila=Promise.resolve(),gcalClient=null,gcalPendente=null;
 let gcalEstado='',gcalTentativaSilenciosa=0,gcalRenovando=null,gcalOpen=false,gcalTimerRenova=null,gcalVigiaLigado=false;
+const gcalVoando=new Set(); /* envio em andamento por registro: sync seguido não duplica */
 const gcalLigado=()=>{try{return localStorage.getItem('nl-gcal-on')==='1'}catch(e){return false}};
+/* 28/12/2026: só Proprietário conecta, vê o ícone e dispara sync.
+   OW() vem da agenda.js; sem ele (simulação), libera. */
+const gcalDono=()=>typeof OW!=='function'||OW();
 const gcalConta=()=>{try{return localStorage.getItem('nl-gcal-email')||''}catch(e){return ''}};
 const gcalTokenValido=()=>!!gcalToken&&Date.now()<gcalTokenExp-60000;
 function gcalStatus(){
@@ -172,6 +179,21 @@ function gcalEvento(e){
     end:{dateTime:e.data+'T'+(fim&&fim>ini?fim:somaH(ini))+':00',timeZone:'America/Sao_Paulo'},
     reminders:{useDefault:true}
   };
+}
+function gcalDiaSeguinte(data){
+  const[a,m,d]=data.split('-').map(Number),x=new Date(a,m-1,d+1);
+  return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+}
+function gcalEventoTarefa(t){
+  const data=t.bd||t.prazo||'';if(!data)return null;
+  const desc=['Tarefa',pn(t.pid),t.gp||'',t.obs||''].filter(Boolean).join(' · ');
+  if(!t.bi)return{summary:t.txt||'Tarefa',description:desc,
+    start:{date:data},end:{date:gcalDiaSeguinte(data)},reminders:{useDefault:true}};
+  const somaH=h=>{const[a,b]=h.split(':').map(Number);const m=Math.min(a*60+b+60,1439);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+  return{summary:t.txt||'Tarefa',description:desc,
+    start:{dateTime:data+'T'+t.bi+':00',timeZone:'America/Sao_Paulo'},
+    end:{dateTime:data+'T'+(t.bf&&t.bf>t.bi?t.bf:somaH(t.bi))+':00',timeZone:'America/Sao_Paulo'},
+    reminders:{useDefault:true}};
 }
 function gcalCarregaGIS(){
   return new Promise((res,rej)=>{
@@ -242,7 +264,7 @@ async function gcalPedeToken(interativo){
 }
 async function gcalRenovaSilencioso(forcar){
   gcalVigiaRenovacao();
-  if(!gcalClientId()||!gcalLigado())return;
+  if(!gcalDono()||!gcalClientId()||!gcalLigado())return;
   if(gcalTokenValido()&&Date.now()<gcalTokenExp-5*60*1000){gcalAgendaRenovacao();return}
   if(gcalRenovando)return gcalRenovando.catch(()=>{});
   const agora=Date.now();
@@ -282,40 +304,97 @@ async function gcalApi(metodo,caminho,corpo,jaTentou){
   return r;
 }
 function gcalAvisa(msg){gcalErro=msg||'';if(msg&&typeof toast==='function')toast(msg);if(typeof drawGcal==='function')drawGcal()}
-/* Enfileira pra não duplicar evento em salvamentos seguidos. Nunca lança. */
-function gcalSync(e){
-  if(!e||!gcalClientId()||!gcalLigado())return;
-  const copia=Object.assign({},e);
+/* Enfileira pra não duplicar evento em salvamentos seguidos. Nunca lança.
+   aplicar(id) grava o id do Google de volta no registro certo. */
+function gcalEnfileira(copia,corpo,aplicar,rotulo,aoFalhar){
   gcalFila=gcalFila.then(async()=>{
-    const corpo=gcalEvento(copia);if(!corpo)return;
+    if(!corpo)return;
     try{
       let r=null;
       if(copia.gcalId)r=await gcalApi('PATCH','/'+encodeURIComponent(copia.gcalId),corpo);
       if(!copia.gcalId||(r&&(r.status===404||r.status===410))){
         r=await gcalApi('POST','',corpo);
         const d=await r.json().catch(()=>null);
-        if(d&&d.id){const atual=db.events.find(x=>x.id===copia.id);if(atual&&atual.gcalId!==d.id){atual.gcalId=d.id;save()}}
-      }
+        if(d&&d.id)aplicar(d.id);
+      }else aplicar(copia.gcalId);
       gcalAvisa('');
-    }catch(err){gcalAvisa('Compromisso salvo aqui, mas não sincronizou com o Google Agenda. '+(err.message||''))}
+    }catch(err){if(aoFalhar)aoFalhar();gcalAvisa(rotulo+' salvo aqui, mas não sincronizou com o Google Agenda. '+(err.message||''))}
   }).catch(()=>{});
 }
+function gcalSync(e){
+  if(!e||!gcalDono()||!gcalClientId()||!gcalLigado()||gcalVoando.has('e'+e.id))return;
+  const copia=Object.assign({},e);gcalVoando.add('e'+e.id);
+  gcalEnfileira(copia,gcalEvento(copia),id=>{
+    gcalVoando.delete('e'+copia.id);
+    const atual=db.events.find(x=>x.id===copia.id);
+    if(atual&&atual.gcalId!==id){atual.gcalId=id;save()}
+  },'Compromisso',()=>gcalVoando.delete('e'+copia.id));
+}
+/* ---------- Tarefas com prazo no Google Agenda (28/12/2026) ----------
+   Reconciliação por diferença a cada save(): compara a assinatura do
+   que iria pro Google com a última sincronizada (t.gcalSig, gravada só
+   depois que o Google confirma). Criar, editar data/horário/nome,
+   concluir, tirar o prazo, trocar o responsável e excluir refletem
+   sem duplicar: quem já tem gcalId atualiza o mesmo evento (PATCH),
+   quem sai da agenda tem o evento removido. Só tarefa aberta, com
+   prazo de hoje em diante (ou já sincronizada) e responsável sendo a
+   pessoa conectada, igual à Minha agenda; freela entra como dela.
+   Desconectado, a foto em memória não avança: ao reconectar, a próxima
+   checagem acerta tudo, inclusive exclusão feita desconectado. */
+let gcalTkFoto=null;const gcalTkTentativa={};
+const gcalTarefasTodas=()=>db.tasks.concat((db.pessoal||[]).filter(x=>x.k==='ftask'));
+function gcalTarefaElegivel(t,hoje){
+  const me=typeof ME==='function'?ME():'';
+  if(!me)return false;
+  const resp=t.k==='ftask'?me:(t.resp||'');
+  const data=t.bd||t.prazo||'';
+  return resp===me&&!!data&&!dn(t)&&(data>=hoje||!!t.gcalId);
+}
+const gcalTarefaSig=t=>JSON.stringify([t.txt||'',t.bd||t.prazo||'',t.bi||'',t.bf||'',t.pid||'',t.gp||'',t.obs||'']);
+function gcalSyncTarefa(t,forcar){
+  if(!t||!gcalDono()||!gcalClientId()||!gcalLigado()||gcalVoando.has('t'+t.id))return;
+  const agora=Date.now();
+  if(!forcar&&agora-(gcalTkTentativa[t.id]||0)<60000)return; /* só depois de falha: aviso não repete a cada save */
+  const copia=Object.assign({},t),sig=gcalTarefaSig(t);gcalVoando.add('t'+t.id);
+  gcalEnfileira(copia,gcalEventoTarefa(copia),id=>{
+    gcalVoando.delete('t'+copia.id);
+    const atual=gcalTarefasTodas().find(x=>x.id===copia.id);if(!atual)return;
+    if(atual.gcalId!==id||atual.gcalSig!==sig){atual.gcalId=id;atual.gcalSig=sig;save()}
+  },'Tarefa',()=>{gcalVoando.delete('t'+copia.id);gcalTkTentativa[copia.id]=Date.now()});
+}
+function gcalTarefasCheck(forcar){
+  if(!gcalDono()||!gcalClientId()||!gcalLigado())return;
+  const hoje=iso(new Date()),todas=gcalTarefasTodas(),vistos=new Set();
+  todas.forEach(t=>{
+    vistos.add(t.id);
+    if(gcalTarefaElegivel(t,hoje)){
+      if(forcar||t.gcalSig!==gcalTarefaSig(t))gcalSyncTarefa(t,forcar);
+    }else if(t.gcalId){
+      const gid=t.gcalId;delete t.gcalId;delete t.gcalSig;gcalRemove(gid);
+    }
+  });
+  if(gcalTkFoto)Object.keys(gcalTkFoto).forEach(id=>{
+    if(!vistos.has(id)&&gcalTkFoto[id])gcalRemove(gcalTkFoto[id]); /* excluída */
+  });
+  gcalTkFoto={};todas.forEach(t=>{if(t.gcalId)gcalTkFoto[t.id]=t.gcalId});
+}
 function gcalRemove(gcalId){
-  if(!gcalId||!gcalClientId()||!gcalLigado())return;
+  if(!gcalId||!gcalDono()||!gcalClientId()||!gcalLigado())return;
   gcalFila=gcalFila.then(async()=>{
     try{await gcalApi('DELETE','/'+encodeURIComponent(gcalId));gcalAvisa('')}
     catch(err){gcalAvisa('Excluído aqui, mas não removeu do Google Agenda. '+(err.message||''))}
   }).catch(()=>{});
 }
 async function gcalConnect(){
-  if(!gcalClientId())return;
+  if(!gcalDono()||!gcalClientId())return;
   try{
     await gcalPedeToken(true);
     gcalEstado='conectado';gcalGuardaConta('');await gcalDescobreConta();
     gcalAvisa('');
     const hoje=iso(new Date());
     db.events.filter(e=>e.data&&e.data>=hoje).forEach(gcalSync);
-    if(typeof toast==='function')toast('Google Agenda conectado. Compromissos futuros sincronizando.');
+    gcalTarefasCheck(true);
+    if(typeof toast==='function')toast('Google Agenda conectado. Compromissos e tarefas com prazo sincronizando.');
   }catch(err){gcalAvisa('Não conectou com o Google Agenda. '+(err.message||''))}
   render();
 }
@@ -339,14 +418,18 @@ function gcalIcone(){
   return `<svg viewBox="0 0 48 48" width="23" height="23" aria-hidden="true"><clipPath id="gcalclip"><rect x="6" y="9" width="36" height="33" rx="5"/></clipPath><g clip-path="url(#gcalclip)"><rect x="6" y="9" width="36" height="33" fill="#fff"/><rect x="6" y="9" width="36" height="10" fill="#4285F4"/><rect x="34" y="9" width="8" height="10" fill="#EA4335"/><rect x="6" y="34" width="8" height="8" fill="#34A853"/><rect x="34" y="34" width="8" height="8" fill="#FBBC04"/></g><rect x="6" y="9" width="36" height="33" rx="5" fill="none" stroke="#b9beb9"/><rect x="13" y="5" width="4" height="10" rx="2" fill="#4285F4"/><rect x="31" y="5" width="4" height="10" rx="2" fill="#4285F4"/><text x="24" y="35" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#4285F4">31</text></svg>`;
 }
 function gcalSyncNow(){
-  if(!gcalLigado())return;
+  if(!gcalDono()||!gcalLigado())return;
   const hoje=iso(new Date()),fut=db.events.filter(e=>e.data&&e.data>=hoje);
+  const tks=gcalTarefasTodas().filter(t=>gcalTarefaElegivel(t,hoje));
   fut.forEach(gcalSync);
-  if(typeof toast==='function')toast(fut.length?'Sincronizando '+fut.length+' compromisso(s) futuro(s) com o Google Agenda.':'Nenhum compromisso futuro pra sincronizar.');
+  gcalTarefasCheck(true);
+  const n=fut.length+tks.length;
+  if(typeof toast==='function')toast(n?'Sincronizando '+fut.length+' compromisso(s) e '+tks.length+' tarefa(s) com prazo com o Google Agenda.':'Nenhum compromisso ou tarefa com prazo pra sincronizar.');
   drawGcal();
 }
 function drawGcal(){
   const el=document.getElementById('gcal');if(!el)return;
+  if(!gcalDono()){el.innerHTML='';return} /* não proprietário nem vê o ícone */
   gcalVigiaRenovacao();if(gcalLigado()&&(!gcalTokenValido()||Date.now()>gcalTokenExp-5*60*1000))setTimeout(()=>gcalRenovaSilencioso(false),0);
   const st=gcalStatus(),conta=gcalConta();
   const rotulo=st==='conectado'?'Google Agenda conectado':st==='renovando'?'Google Agenda renovando conexão':st==='reconecte'?'Google Agenda: reconecte pra sincronizar':'Google Agenda não conectado';
@@ -355,13 +438,13 @@ function drawGcal(){
     ?'<p class="more" style="padding:0">Falta o Client ID no config.js pra conectar.</p>'
     :st==='conectado'||st==='renovando'||st==='reconecte'
     ?`<p class="more" style="padding:0">${st==='conectado'
-        ?`Compromissos criados, editados ou excluídos aqui sincronizam com teu Google Agenda${conta?' ('+esc(conta)+')':''}, e a notificação no celular vem do app dele.`
+        ?`Compromissos e tuas tarefas com prazo criados, editados, concluídos ou excluídos aqui sincronizam com teu Google Agenda${conta?' ('+esc(conta)+')':''}, e a notificação no celular vem do app dele.`
         :st==='renovando'
         ?`Tua conexão${conta?' com '+esc(conta):''} continua guardada. Estou renovando a autorização do Google em silêncio.`
         :`Tua conexão${conta?' com '+esc(conta):''} continua guardada, mas o Google pediu uma nova autorização neste aparelho. Um toque em Reconectar resolve, sem perder eventos nem compromissos.`}</p>
       ${gcalErro?`<p class="more" style="padding:8px 0 0;color:var(--late)">${esc(gcalErro)}</p>`:''}
       <div class="gacts">${st==='conectado'?'<button class="btn" onclick="gcalSyncNow()">Sincronizar agora</button>':`<button class="btn${st==='reconecte'?'':' ghost'}" onclick="gcalConnect()">Reconectar</button>`}<button class="btn ghost" onclick="gcalDisconnect()">Desconectar</button></div>`
-    :`<p class="more" style="padding:0">Conecta tua conta Google pra os compromissos daqui aparecerem no teu Google Agenda e notificarem no celular. A autorização é na tela do próprio Google, nenhuma senha é pedida aqui. Cada aparelho e navegador conecta uma vez.</p>
+    :`<p class="more" style="padding:0">Conecta tua conta Google pra os compromissos e tuas tarefas com prazo daqui aparecerem no teu Google Agenda e notificarem no celular. A autorização é na tela do próprio Google, nenhuma senha é pedida aqui. Cada aparelho e navegador conecta uma vez.</p>
       ${gcalErro?`<p class="more" style="padding:8px 0 0;color:var(--late)">${esc(gcalErro)}</p>`:''}
       <div class="gacts"><button class="btn" onclick="gcalConnect()">Conectar Google Agenda</button></div>`;
   el.innerHTML=`<button type="button" class="gb ${cls}" aria-label="${rotulo}" aria-expanded="${gcalOpen?'true':'false'}" title="${rotulo}" onclick="gcalOpen=!gcalOpen;if(gcalOpen&&typeof bellOpen!=='undefined'&&bellOpen){bellOpen=false;drawBell()}drawGcal()">${gcalIcone()}<span class="gdot"></span></button>${gcalOpen?`<div class="gpn" role="dialog" aria-label="Google Agenda"><h3>${rotulo}</h3>${corpo}</div>`:''}`;
