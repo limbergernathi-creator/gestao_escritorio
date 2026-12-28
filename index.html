@@ -1155,7 +1155,7 @@ main>.tabs2:not(.sub) button{padding:10px 14px 11px;font-size:13.5px}
 <input type="file" id="fileU" accept="image/*" hidden>
 <div id="toast" class="toast" hidden></div>
 <dialog id="dlg"><form id="frm"></form></dialog>
-<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="color:#3b3028;background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">O link do convite expirou ou já foi usado. Alguns aplicativos de e-mail abrem o link sozinhos antes de você. Digite seu e-mail acima e toque em <b>Receber novo link</b> para criar sua senha.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Cheguei pelo convite, criar minha senha</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · proposta slides 1</p></form></div>
+<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="color:#3b3028;background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">O link do convite expirou ou já foi usado. Alguns aplicativos de e-mail abrem o link sozinhos antes de você. Digite seu e-mail acima e toque em <b>Receber novo link</b> para criar sua senha.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Cheguei pelo convite, criar minha senha</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · contrato capa 1</p></form></div>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="obra.js"></script>
@@ -1180,232 +1180,6 @@ var authAccess=authHash.get('access_token')||'';var authRefresh=authHash.get('re
 var needPassword=authQuery.get('nl_convite')==='1'||['invite','magiclink','signup','recovery','email'].indexOf(authType)>=0||!!authAccess||!!authCode||!!authTokenHash||!!authErr||!!authErrCode;var started=false,pwShown=false;
 var sb=window.supabase.createClient(C.url,C.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'implicit',lock:function(n,t,f){return f()}}});window.NL_SB=sb;
 
-/* Análise etapa 2: link de aceite da proposta. A proposta viaja no próprio
-   endereço (fragmento prop=...), então o cliente abre e responde sem login,
-   antes de qualquer tela de acesso. A resposta tenta gravar na coleção
-   propResp da tabela genérica de documentos; se as regras do banco não
-   permitirem gravar sem login, a página entrega um código de resposta e um
-   atalho de WhatsApp, e a proprietária cola o código na proposta. */
-var PROP_SLIDE_CSS=`/* proposta em slides A4 paisagem, igual ao modelo dela */
-.prop-slides{background:transparent;border:0;overflow:visible;max-width:1120px}
-.pslide{position:relative;aspect-ratio:297/210;background:#f6f1e8;color:#4a3a2e;overflow:hidden;margin:0 auto 18px;container-type:inline-size;font-family:'Montserrat','DM Sans',sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.pslide *{box-sizing:border-box}
-.pslide img{display:block;width:100%;height:100%;object-fit:cover}
-.ps-corpo{font-size:1.08cqw;line-height:1.55;margin:0 0 1.2cqw;white-space:pre-wrap;text-align:justify}
-textarea.ps-corpo{font-size:1.08cqw;line-height:1.55}
-.ps-num{position:absolute;top:3.2cqw;right:2.6cqw;font-size:1.05cqw;color:#6e5f54;z-index:3}
-.ps-seta{position:absolute;left:2.6cqw;bottom:3.4cqw;width:2.6cqw;height:2.6cqw;border:.14cqw solid #4a3a2e;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.4cqw;z-index:3}
-.ps-vertical{position:absolute;right:1.1cqw;top:50%;transform:translateY(-50%) rotate(180deg);writing-mode:vertical-rl;font-family:'Playfair Display',Georgia,serif;text-transform:uppercase;letter-spacing:.08em;font-size:1.7cqw;color:#6e5f54;z-index:3}
-.ps-capa-foto{position:absolute;left:0;top:0;width:45.5%;height:100%}
-.ps-capa-txt{position:absolute;left:47.5%;top:0;width:50%;height:100%}
-.ps-nome{position:absolute;top:36%;font-family:'Playfair Display',Georgia,serif;text-transform:uppercase;font-size:3.1cqw;letter-spacing:.04em;color:#8a6a52;white-space:nowrap}
-.ps-nome-sub{position:absolute;top:calc(36% + 4.2cqw);text-transform:uppercase;letter-spacing:.32em;font-size:1.15cqw;color:#8a6a52}
-.ps-capa-tit{position:absolute;bottom:9%;text-transform:uppercase;letter-spacing:.22em;font-size:1.25cqw;line-height:1.7;color:#8a6a52}
-.ps-capa-tit b{color:#6e4a32}
-.ps-capa-tit input{text-transform:uppercase;letter-spacing:.14em;font-size:1.25cqw;color:#6e4a32;width:46cqw}
-.ps-ola-nome{position:absolute;left:1.2cqw;bottom:16%;transform:rotate(180deg);writing-mode:vertical-rl;font-family:'Playfair Display',Georgia,serif;text-transform:uppercase;font-size:3.4cqw;color:#3b3028;white-space:nowrap}
-.ps-ola-in{width:34cqw;font-family:'Playfair Display',Georgia,serif;text-transform:uppercase;font-size:3cqw;color:#3b3028}
-.ps-ola-foto{position:absolute;left:7%;top:3%;width:25.5%;height:77%}
-.ps-ola-risco{position:absolute;right:-19cqw;top:57%;width:19cqw;border-top:.14cqw solid #4a3a2e}
-.ps-ola-foto::after{content:'';position:absolute;left:0;bottom:-4.5cqw;width:3.2cqw;height:.55cqw;background:#d8bfa5}
-.ps-ola-txt{position:absolute;left:51%;top:34%;width:44%}
-.ps-ola-txt textarea.ps-corpo{min-height:8cqw}
-.ps-ola-ft{position:absolute;left:7%;bottom:5%;font-family:'Playfair Display',Georgia,serif;text-transform:uppercase;font-size:1.15cqw;letter-spacing:.06em;color:#6e5f54}
-.ps-ola-ft .ps-seta{left:auto;right:-58cqw;bottom:-.6cqw}
-.ps-apres-foto{position:absolute;left:18.5%;top:0;width:81.5%;height:50.5%}
-.ps-apres-tit{position:absolute;left:2.6cqw;bottom:7%;width:30%;font-family:'Playfair Display',Georgia,serif;text-transform:uppercase;font-size:2.9cqw;line-height:1.15;color:#4a3a2e}
-.ps-apres-tit input{font-family:'Playfair Display',Georgia,serif;text-transform:uppercase;font-size:2.6cqw;line-height:1.15;color:#4a3a2e}
-.ps-apres-txt{position:absolute;left:35%;bottom:5.5%;width:62%}
-.ps-apres-txt textarea{max-height:38cqw;overflow:auto}
-.ps-script{position:absolute;left:0;right:0;bottom:.4cqw;text-align:center;font-family:'Caveat',cursive;font-size:1.7cqw;color:rgba(138,106,82,.35);white-space:nowrap;overflow:hidden}
-.ps-etapa-txt{position:absolute;left:3%;top:4.5%;width:32.5%;height:91%;display:flex;flex-direction:column}
-.ps-etapa-h{display:flex;align-items:baseline;gap:1cqw;border-bottom:.12cqw solid #8a7a68;padding-bottom:.7cqw;margin-bottom:1.4cqw}
-.ps-etapa-n{font-family:'Playfair Display',Georgia,serif;font-size:2.5cqw;color:#6e5f54}
-.ps-etapa-tit{flex:1;font-family:'Playfair Display',Georgia,serif;text-transform:uppercase;font-size:1.55cqw;letter-spacing:.03em;color:#4a3a2e}
-.ps-etapa-tit input{font-family:'Playfair Display',Georgia,serif;text-transform:uppercase;font-size:1.55cqw;color:#4a3a2e}
-.ps-etapa-body{flex:1;overflow:auto;min-height:0}
-p.ps-etapa-body{overflow:hidden}
-.ps-obs{margin-top:1.4cqw}
-.ps-etapa-foto{position:absolute;left:37.5%;top:2%;width:28.5%;height:94%}
-.ps-etapa-foto.ps-foto-baixa{left:0;top:auto;bottom:9%;width:64%;height:20%}
-.ps-tempo-tit{position:absolute;left:3%;top:6%;width:30%;font-family:'Playfair Display',Georgia,serif;text-transform:uppercase;font-size:2.2cqw;line-height:1.3;color:#4a3a2e}
-.ps-tempo-tit input{font-family:'Playfair Display',Georgia,serif;text-transform:uppercase;font-size:2.2cqw;color:#4a3a2e}
-.ps-tempo-notas{position:absolute;left:3%;bottom:8%;width:31%}
-.ps-tempo-lista{position:absolute;left:42%;top:6%;width:50%;height:88%;border-left:.12cqw solid #b3a58f;padding-left:4.5cqw;display:flex;flex-direction:column;justify-content:center;gap:2.6cqw}
-.ps-tempo-l{display:flex;align-items:center;gap:1.6cqw;margin-left:-6.9cqw}
-.ps-tempo-n{flex:none;width:4.6cqw;height:4.6cqw;border-radius:50%;background:#815d46;color:#f6f1e8;display:flex;align-items:center;justify-content:center;font-family:'Playfair Display',Georgia,serif;font-size:1.5cqw}
-.ps-tempo-nome{display:block;font-family:'Playfair Display',Georgia,serif;text-transform:uppercase;font-size:1.25cqw;color:#4a3a2e}
-.ps-tempo-l small{font-size:1cqw;color:#6e5f54}
-.ps-sec-tit{position:absolute;left:3%;top:6%;font-family:'Playfair Display',Georgia,serif;text-transform:uppercase;font-size:2.2cqw;color:#4a3a2e}
-.ps-sec-tit input{font-family:'Playfair Display',Georgia,serif;text-transform:uppercase;font-size:2.2cqw;color:#4a3a2e}
-.ps-ops{position:absolute;left:14%;top:24%;width:56%;display:grid;grid-template-columns:1fr 1fr;gap:3cqw}
-.ps-op{border:.12cqw solid #b3a58f;border-radius:1cqw;padding:3.4cqw 2cqw 2.2cqw;text-align:center;position:relative;background:rgba(255,253,248,.55)}
-.ps-op-r{position:absolute;top:-1.7cqw;left:50%;transform:translateX(-50%);background:#815d46;color:#f6f1e8;border-radius:999px;padding:.8cqw 3.4cqw;letter-spacing:.1em;text-transform:uppercase;font-size:1.1cqw;white-space:nowrap}
-.ps-op-t{font-family:'Playfair Display',Georgia,serif;text-transform:uppercase;font-size:1.35cqw;line-height:1.35;color:#4a3a2e;border-bottom:.12cqw solid #b3a58f;padding-bottom:1.2cqw;margin-bottom:1.2cqw}
-.ps-op-t input{text-align:center;text-transform:uppercase;font-family:'Playfair Display',Georgia,serif;font-size:1.3cqw}
-.ps-op-d{text-align:center;min-height:5.5cqw}
-textarea.ps-op-d{text-align:center}
-.ps-op-v{border-top:.12cqw solid #b3a58f;margin-top:1cqw;padding-top:1.2cqw;font-size:1.7cqw;font-weight:700;color:#4a3a2e}
-.ps-op-c{font-size:1.05cqw;color:#6e5f54;margin-top:.6cqw}
-.ps-op-cond{text-align:center}
-.ps-validade{position:absolute;left:3%;bottom:7%;font-size:1.1cqw;color:#4a3a2e}
-.ps-faq-txt{position:absolute;left:4%;top:17%;width:90%;height:78%;overflow:auto}
-.ps-faq-txt textarea{height:100%}
-.ps-fech-txt{position:absolute;left:7%;top:29%;width:35%}
-.ps-fech-tit{font-family:'Playfair Display',Georgia,serif;text-transform:uppercase;font-size:2.5cqw;line-height:1.25;color:#4a3a2e;margin-bottom:1.4cqw}
-.ps-fech-tit input{font-family:'Playfair Display',Georgia,serif;text-transform:uppercase;font-size:2.3cqw;line-height:1.25;color:#4a3a2e}
-.ps-contato{margin-top:3.4cqw;text-align:left}
-.ps-fech-foto{position:absolute;left:44%;top:10%;width:40%;height:90%}
-.ps-qr{position:absolute;right:9.5%;bottom:13%;width:9cqw;height:9cqw;object-fit:contain;z-index:3}
-`;
-var propParam=authHash.get('prop')||'';
-if(propParam){
-  var P=null;
-  try{
-    var b64=propParam.replace(/-/g,'+').replace(/_/g,'/');
-    while(b64.length%4)b64+='=';
-    var bin=atob(b64),bytes=new Uint8Array(bin.length);
-    for(var bi=0;bi<bin.length;bi++)bytes[bi]=bin.charCodeAt(bi);
-    P=JSON.parse(new TextDecoder().decode(bytes));
-  }catch(e){P=null}
-  var brlP=function(n){return Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})};
-  var fdP=function(d){return d?String(d).split('-').reverse().join('/'):'—'};
-  var hojeP=new Date();hojeP=hojeP.getFullYear()+'-'+String(hojeP.getMonth()+1).padStart(2,'0')+'-'+String(hojeP.getDate()).padStart(2,'0');
-  if(!P||!P.id||!P.token){
-    L.innerHTML='<div class="lbx"><h2>Link incompleto</h2><p>Este link de proposta chegou cortado. Peça um link novo para o escritório e abra o endereço inteiro, sem apagar o final.</p></div>';
-    L.style.display='flex';return;
-  }
-  var expirada=P.validadeData&&P.validadeData<hojeP;
-  /* Proposta em slides A4 paisagem, igual ao modelo dela e ao PDF.
-     Fotos em assets/prop/, recortadas das paginas da apresentacao. */
-  var tkP=P.tipoKey||(/comercial/i.test(P.tipo||'')?'intcom':/interiores/i.test(P.tipo||'')?'intres':'arq');
-  var fotoP={arq:{capa:'capa-arq',ola:'ola-arq',apres:'apres-arq',sub:'Arquitetura e interiores'},intres:{capa:'capa-int',ola:'ola-int',apres:'apres-intres',sub:'Arquiteta e urbanista'},intcom:{capa:'capa-int',ola:'ola-int',apres:'apres-intcom',sub:'Arquiteta e urbanista'}}[tkP];
-  var fotoEtapaP=function(desc){var d=String(desc||'').toLowerCase();
-    if(/levantamento|briefing/.test(d))return 'briefing';
-    if(/estudo preliminar/.test(d))return 'estudo-'+(tkP==='arq'?'arq':'int');
-    if(/criativo|3d/.test(d))return tkP==='arq'?'3d-arq':(tkP==='intcom'?'3d-intcom':'3d-intres');
-    if(/complementar/.test(d))return 'complementares';
-    if(/legal/.test(d))return 'legal';
-    if(/executivo/.test(d))return tkP==='arq'?'executivo-arq':'executivo-int';
-    if(/orçament|orcament/.test(d))return 'orcamentacao';
-    if(/obra|assessoria/.test(d))return 'obra';
-    return 'briefing'};
-  var imgP=function(n){return '<img src="assets/prop/'+n+'.jpg" alt="">'};
-  var pgP=0,numP=function(){return String(++pgP).padStart(2,'0')};
-  var setaP='<span class="ps-seta">→</span>';
-  var titP=String(P.titulo||'Proposta de serviço').split('|').map(function(x){return x.trim()});
-  var slidesP='<section class="pslide ps-capa"><div class="ps-capa-foto">'+imgP(fotoP.capa)+'</div>'
-    +'<div class="ps-capa-txt"><div class="ps-nome">Nathália Limberger</div><div class="ps-nome-sub">'+escHtml(fotoP.sub)+'</div>'
-    +'<div class="ps-capa-tit">'+escHtml(titP[0]||'')+(titP[1]?'<br><b>'+escHtml(titP[1])+'</b>':'')+'</div></div></section>'
-    +'<section class="pslide ps-ola"><div class="ps-ola-nome">Olá. '+escHtml(P.cliente||'')+'</div>'
-    +'<div class="ps-ola-foto">'+imgP(fotoP.ola)+'<span class="ps-ola-risco"></span></div>'
-    +'<div class="ps-ola-txt">'+(P.intro?'<p class="ps-corpo">'+escHtml(P.intro)+'</p>':'')
-    +'<p class="ps-corpo"><b>'+escHtml(P.tipo||'Projeto')+' incluindo:</b></p>'
-    +(P.ambientes?'<p class="ps-corpo">'+escHtml(P.ambientes)+'</p>':'')+'</div>'
-    +'<div class="ps-ola-ft">Nathália Limberger arquiteta e urbanista '+setaP+'</div></section>'
-    +'<section class="pslide ps-apres"><span class="ps-num">'+numP()+'</span>'+setaP
-    +'<div class="ps-apres-foto">'+imgP(fotoP.apres)+'</div>'
-    +'<div class="ps-apres-tit">'+escHtml(P.apresentacaoTitulo||'')+'</div>'
-    +'<div class="ps-apres-txt"><p class="ps-corpo">'+escHtml(P.apresentacao||'')+'</p></div>'
-    +'<div class="ps-script">Organização · Personalidade · Rotina · Personalização · Estratégia · Conforto · Beleza · Acolhimento</div></section>';
-  var itensP=(P.itens||[]).slice();
-  if(tkP!=='arq'){for(var ixP=0;ixP<itensP.length-1;ixP++){
-    if(/orçament|orcament/i.test(itensP[ixP].desc||'')&&/obra|assessoria/i.test(itensP[ixP+1].desc||'')){
-      itensP[ixP]=Object.assign({},itensP[ixP],{detalhe:(itensP[ixP].detalhe||'')+'\n\n'+(itensP[ixP+1].detalhe||'')});
-      itensP.splice(ixP+1,1);break;}}}
-  slidesP+=itensP.map(function(i){
-    var linhas=String(i.detalhe||'').split('\n'),m=linhas[0]&&linhas[0].match(/^(\d+(?:\.\d+)?)\s+(.+)$/);
-    var eTit=m?m[2]:i.desc,eNum=m?m[1]:'',eBody=m?linhas.slice(1).join('\n'):String(i.detalhe||'');
-    var foto=fotoEtapaP(i.desc);
-    var obs=(P.processo&&/criativo|3d/i.test(i.desc||''))?'<div class="ps-obs"><div class="ps-etapa-tit" style="font-size:1.7cqw">Observação</div><p class="ps-corpo">'+escHtml(P.processo)+'</p></div>':'';
-    return '<section class="pslide ps-etapa"><div class="ps-etapa-txt">'
-      +'<div class="ps-etapa-h"><span class="ps-etapa-n">'+escHtml(eNum)+'</span><span class="ps-etapa-tit">'+escHtml(eTit||'')+'</span></div>'
-      +'<p class="ps-corpo ps-etapa-body">'+escHtml(eBody)+'</p>'+obs+'</div>'
-      +'<div class="ps-etapa-foto'+(foto==='executivo-arq'?' ps-foto-baixa':'')+'">'+imgP(foto)+'</div>'
-      +'<span class="ps-num">'+numP()+'</span><span class="ps-vertical">Etapas de projeto</span>'+setaP+'</section>';
-  }).join('');
-  if(P.processo&&!(P.itens||[]).some(function(i){return /criativo|3d/i.test(i.desc||'')}))
-    slidesP+='<section class="pslide ps-etapa"><div class="ps-etapa-txt"><div class="ps-etapa-h"><span class="ps-etapa-tit">Observação</span></div><p class="ps-corpo">'+escHtml(P.processo)+'</p></div><div class="ps-etapa-foto">'+imgP('obra')+'</div><span class="ps-num">'+numP()+'</span><span class="ps-vertical">Etapas de projeto</span>'+setaP+'</section>';
-  var tempoP=String(P.tempoLista||'').split('\n').map(function(x){return x.trim()}).filter(Boolean);
-  slidesP+='<section class="pslide ps-tempo"><span class="ps-num">'+numP()+'</span>'
-    +'<div class="ps-tempo-tit">'+escHtml(P.prazoTitulo||'Tempo de desenvolvimento')+'</div>'
-    +'<div class="ps-tempo-notas"><p class="ps-corpo">'+escHtml(P.prazo||'')+'</p></div>'
-    +'<div class="ps-tempo-lista">'+tempoP.map(function(l){var m=l.match(/^(\d+(?:\.\d+)?)\s+(.*?)(?:\s+—\s+(.*))?$/);
-      return '<div class="ps-tempo-l"><span class="ps-tempo-n">'+(m?escHtml(m[1]):'•')+'</span><span><span class="ps-tempo-nome">'+escHtml(m?m[2]:l)+'</span>'+(m&&m[3]?'<small>'+escHtml(m[3])+'</small>':'')+'</span></div>'}).join('')+'</div></section>';
-  var opP=function(rotulo,titulo,desc,valor){
-    return '<div class="ps-op"><div class="ps-op-r">'+rotulo+'</div><div class="ps-op-t">'+escHtml(titulo||'')+'</div>'
-      +'<p class="ps-corpo ps-op-d">'+escHtml(desc||'')+'</p><div class="ps-op-v">'+valor+'</div>'
-      +'<div class="ps-op-c">'+escHtml(P.condicoes||'forma de pagamento a definir')+'</div></div>'};
-  slidesP+='<section class="pslide ps-invest"><span class="ps-num">'+numP()+'</span><div class="ps-sec-tit">Investimento</div>'
-    +'<div class="ps-ops">'+opP('Opção 01',P.op1Titulo,P.op1Desc,brlP(P.total))
-    +opP('Opção 02',P.op2Titulo,P.op2Desc,P.op2Valor?brlP(P.op2Valor):'a definir')+'</div>'
-    +'<div class="ps-validade">_Proposta válida por '+(Number(P.validadeDias)||7)+' dias, até '+fdP(P.validadeData)+'</div></section>'
-    +'<section class="pslide ps-faq"><span class="ps-num">'+numP()+'</span><div class="ps-sec-tit">'+escHtml(P.faqTitulo||'Perguntas frequentes')+'</div>'
-    +'<div class="ps-faq-txt"><p class="ps-corpo">'+escHtml(P.faq||'')+'</p></div></section>';
-  if(P.obs)slidesP+='<section class="pslide ps-faq"><span class="ps-num">'+numP()+'</span><div class="ps-sec-tit">Observações</div><div class="ps-faq-txt"><p class="ps-corpo">'+escHtml(P.obs)+'</p></div></section>';
-  slidesP+='<section class="pslide ps-fech"><div class="ps-fech-txt">'
-    +'<div class="ps-fech-tit">'+escHtml(P.fechamentoTitulo||'Será um prazer desenvolver esse projeto ao seu lado.')+'</div>'
-    +'<p class="ps-corpo">'+escHtml(P.fechamento||'Ficou alguma dúvida? Fale comigo')+'</p>'
-    +'<p class="ps-corpo ps-contato">◯&nbsp; '+escHtml(P.telEscritorio||'(51) 99666-5146')+'<br>◯&nbsp; @arqnathalialimberger</p></div>'
-    +'<div class="ps-fech-foto">'+imgP('fechamento')+'</div><img class="ps-qr" src="assets/prop/qr.jpg" alt="QR code"></section>';
-  var cssP=document.createElement('style');cssP.textContent=PROP_SLIDE_CSS;document.head.appendChild(cssP);
-  L.innerHTML='<div style="max-width:1120px;margin:24px auto;font-family:Montserrat,DM Sans,system-ui,sans-serif;color:#3b3028">'
-    +(expirada?'<p style="background:#f6e3d8;border:1px solid #d8c9ae;border-radius:12px;padding:12px 14px;margin:0 12px 16px">Esta proposta venceu em '+fdP(P.validadeData)+'. Fale com o escritório para confirmar se os valores e prazos continuam valendo antes de aceitar.</p>':'')
-    +'<div class="prop-slides">'+slidesP+'</div>'
-    +'<div style="background:#fbf7ef;border-radius:16px;padding:24px 34px;margin:0 0 24px">'
-    +(P.aceite?'<p style="line-height:1.65;white-space:pre-wrap;margin:0 0 14px;font-size:13.5px">'+escHtml(P.aceite)+'</p>':'')
-    +'<div id="prop-resp-box">'
-    +'<label for="prop-nome" style="display:block;font-weight:600;margin-bottom:6px">Seu nome completo</label>'
-    +'<input id="prop-nome" type="text" autocomplete="name" value="'+escHtml(P.cliente||'')+'" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d8c9ae;border-radius:10px;font:inherit;background:#fff">'
-    +'<label for="prop-obs" style="display:block;font-weight:600;margin:14px 0 6px">Algum comentário? (opcional)</label>'
-    +'<textarea id="prop-obs" style="width:100%;box-sizing:border-box;min-height:70px;padding:12px;border:1px solid #d8c9ae;border-radius:10px;font:inherit;background:#fff"></textarea>'
-    +'<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:18px">'
-    +'<button id="prop-aceitar" type="button" style="flex:1;min-width:200px;width:auto;margin-top:0;border:0;background:#815d46;color:#f6f1e8;border-radius:999px;padding:14px 20px;font:inherit;font-weight:700;cursor:pointer">Aceitar proposta</button>'
-    +'<button id="prop-recusar" type="button" style="flex:1;min-width:200px;width:auto;margin-top:0;border:1px solid #815d46;background:transparent;color:#815d46;border-radius:999px;padding:14px 20px;font:inherit;font-weight:700;cursor:pointer">Recusar</button></div>'
-    +'<p id="prop-msg" aria-live="polite" style="display:none;border-radius:12px;padding:12px 14px;margin-top:16px;line-height:1.55"></p>'
-    +'</div>'
-    +'<p style="margin:26px 0 0;padding-top:14px;border-top:1px solid #e3d8c6;font-size:12px;color:#8a7a68">'+escHtml([P.escritorio,P.telEscritorio,P.emailEscritorio,P.cidadeEscritorio].filter(Boolean).join(' · '))+'</p>'
-    +'</div></div>';
-  L.style.display='block';L.style.overflowY='auto';
-  var responder=async function(tipo){
-    var nome=document.getElementById('prop-nome').value.trim();
-    var obs=document.getElementById('prop-obs').value.trim();
-    var msg=document.getElementById('prop-msg');
-    msg.style.display='block';
-    if(!nome){msg.style.background='#f6e3d8';msg.textContent='Escreva seu nome completo para registrar a resposta.';document.getElementById('prop-nome').focus();return}
-    var resp={id:'pr'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),propId:P.id,token:P.token,tipo:tipo,nome:nome,data:hojeP,obs:obs,total:P.total,em:new Date().toISOString()};
-    var btnA=document.getElementById('prop-aceitar'),btnR=document.getElementById('prop-recusar');
-    btnA.disabled=true;btnR.disabled=true;
-    msg.style.background='#f3ead9';msg.textContent='Registrando sua resposta…';
-    var gravou=false;
-    try{
-      var r=await sb.from('docs').insert({coll:'propResp',id:resp.id,data:resp,updated_at:new Date().toISOString()});
-      gravou=!r.error;
-    }catch(e){gravou=false}
-    if(gravou){
-      msg.style.background='#e7efdd';
-      msg.innerHTML='<b>'+(tipo==='Aceita'?'Proposta aceita. Obrigada, '+escHtml(nome.split(' ')[0])+'!':'Resposta registrada. Obrigada pelo retorno, '+escHtml(nome.split(' ')[0])+'.')+'</b><br>Registrado em '+fdP(hojeP)+' em nome de '+escHtml(nome)+'. O escritório já recebe esta resposta no sistema.';
-      return;
-    }
-    /* Sem gravação automática: código de resposta + WhatsApp. */
-    var codigo='';
-    try{
-      var enc=new TextEncoder().encode(JSON.stringify(resp)),bin2='';
-      enc.forEach(function(x){bin2+=String.fromCharCode(x)});
-      codigo=btoa(bin2).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-    }catch(e){}
-    var tel=String(P.telEscritorio||'').replace(/\D/g,'');
-    var texto=(tipo==='Aceita'?'Aceito a proposta':'Não vou seguir com a proposta')+' ('+brlP(P.total)+'). '+nome+', '+fdP(hojeP)+'. Código de resposta: '+codigo;
-    msg.style.background='#f3ead9';
-    msg.innerHTML='<b>Sua resposta está pronta, falta só enviar.</b><br>Toque no botão abaixo para mandar pelo WhatsApp, ou copie o código e envie para o escritório do jeito que preferir.'
-      +'<br><br><textarea readonly style="width:100%;box-sizing:border-box;min-height:64px;padding:10px;border:1px solid #d8c9ae;border-radius:10px;font:12px monospace;background:#fff">'+escHtml(codigo)+'</textarea>'
-      +(tel?'<br><a href="https://wa.me/'+(tel.length<=11?'55'+tel:tel)+'?text='+encodeURIComponent(texto)+'" target="_blank" rel="noopener" style="display:inline-block;background:#815d46;color:#f6f1e8;border-radius:999px;padding:12px 20px;font-weight:700;text-decoration:none">Enviar resposta no WhatsApp</a>':'');
-    btnA.disabled=false;btnR.disabled=false;
-  };
-  document.getElementById('prop-aceitar').addEventListener('click',function(){responder('Aceita')});
-  document.getElementById('prop-recusar').addEventListener('click',function(){responder('Recusada')});
-  return;
-}
 function cleanAuthUrl(){try{history.replaceState(null,'',location.pathname)}catch(e){}}
 var uid='',role='collab',H={docs:{},priv:[]},ch=null;
 function sp(p){var a=p.split('/');if(a[0]==='data'&&a[1]==='users')return {priv:true,id:a.slice(3).join('/')};return {priv:false,coll:a[0],id:a.slice(1).join('/')}}
@@ -1438,7 +1212,7 @@ function escHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){r
 function showPassword(sess){
  if(pwShown||started)return;pwShown=true;
  var email=(sess&&sess.user&&sess.user.email)||'';
- L.innerHTML='<form class="lbx" id="pwf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>'+(authType==='recovery'?'Criar nova senha':'Criar sua senha')+'</h2><p>'+(email?'Acesso para <b>'+escHtml(email)+'</b>. ':'')+'Escolha a senha que você vai usar para entrar no sistema.</p><label for="pwn">Nova senha</label><input id="pwn" type="password" autocomplete="new-password" minlength="8" required><label for="pwc">Repita a senha</label><input id="pwc" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Salvar senha e entrar</button><button type="button" id="pwskip" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px">Entrar sem criar senha agora</button><div class="err" id="pwx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · proposta slides 1</p></form>';
+ L.innerHTML='<form class="lbx" id="pwf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>'+(authType==='recovery'?'Criar nova senha':'Criar sua senha')+'</h2><p>'+(email?'Acesso para <b>'+escHtml(email)+'</b>. ':'')+'Escolha a senha que você vai usar para entrar no sistema.</p><label for="pwn">Nova senha</label><input id="pwn" type="password" autocomplete="new-password" minlength="8" required><label for="pwc">Repita a senha</label><input id="pwc" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Salvar senha e entrar</button><button type="button" id="pwskip" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px">Entrar sem criar senha agora</button><div class="err" id="pwx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · contrato capa 1</p></form>';
  L.style.display='flex';
  document.getElementById('pwskip').addEventListener('click',function(){try{history.replaceState(null,'',location.pathname)}catch(err){}start(sess)});
  document.getElementById('pwf').addEventListener('submit',async function(e){
@@ -1478,7 +1252,7 @@ function showAccessPanel(kind,notice){
  +'<label for="ace">E-mail</label><input id="ace" type="email" autocomplete="email" required value="'+escHtml(em)+'">'
  +'<button type="submit" id="acsend">Receber novo link</button>'
  +'<div id="acmsg" aria-live="polite" style="display:'+(notice?'block':'none')+';color:#3b3028;background:#f6e3d8;border:1px solid #d8c9ae;border-radius:12px;padding:12px;margin-top:14px;font-size:14px;line-height:1.5">'+(notice||'')+'</div>'
- +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · proposta slides 1</p>'
+ +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 27/12/2026 · contrato capa 1</p>'
  +'<button type="button" id="acback" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px;width:100%">Voltar pra tela de login</button></form>';
  L.style.display='flex';
  var inp=document.getElementById('ace');inp.focus();
