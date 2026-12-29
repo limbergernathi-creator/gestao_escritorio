@@ -75,7 +75,7 @@ b=blk('logo','Logo do escritório',c.logo?'Logo personalizada':'Logo padrão',`<
 +blk('cores','Cores do sistema','Botões, fundo da página, menu lateral e destaques',coresHtml())
 +blk('fnt','Fontes',esc(c.font||'DM Sans')+(c.fontH?' · títulos '+esc(c.fontH):''),`<div class="tctop"><span>Texto</span><select class="ci" onchange="lookSet('font',this.value)"><option value="">Padrão (DM Sans)</option>${FONTS.map(f=>`<option${f===c.font?' selected':''}>${f}</option>`).join('')}</select><span>Títulos</span><select class="ci" onchange="lookSet('fontH',this.value)"><option value="">Padrão</option>${FONTS.map(f=>`<option${f===c.fontH?' selected':''}>${f}</option>`).join('')}</select></div><p class="more">Todas as fontes listadas vêm do Google Fonts e funcionam direto, sem precisar de arquivos.</p>`)}
 else if(cfs==='prj'){const nt=db.tpl.length,nc=db.ckt.filter(x=>(x.itens||'').trim()).length;
-b=blk('sts','Etapas e status',GN.length+' etapas · '+ST.length+' status',etStHtml())
+b=blk('sts','Etapas e status',(typeof etapasAtuais==='function'?etapasAtuais().length:GN.length)+' etapas · '+ST.length+' status',etStHtml())
 +blk('tpl','Template de projeto',nt+' tarefa'+(nt===1?'':'s')+' padrão',tplHtml(),OW()?`<button class="btn ghost" style="margin-right:6px" onclick="tplAdd2();cfO.tpl=true">+ Nova tarefa padrão</button>`:'')
 +blk('ckm','Modelos de checklist',nc+' modelo'+(nc===1?'':'s')+' preenchido'+(nc===1?'':'s'),ckEditHtml(true))
 +blk('frm','Modelos de formulário',(db.ftpl||[]).length+' modelos de formulário',typeof frmCfgHtml==='function'?frmCfgHtml():'')

@@ -356,9 +356,45 @@ function vMember(){
 const ET_DEF=[['lev','Levantamento'],['est','Estudo preliminar'],['cri','Projeto criativo'],['exe','Projeto executivo'],['orc','Orçamentos'],['obr','Obra']];
 const ST_DEF=['Não iniciada','Em andamento','Em revisão','Finalizada'];
 var ST_DONE='Finalizada';
+/* Projeto legal era etapa só do arquitetônico injetada por fora da lista
+   padrão (pílula do template e ETAPAS_ARQ), por isso aparecia no template
+   e não nas etapas padrão. Agora ela faz parte da lista padrão, marcada
+   arq:1: aparece e reordena/renomeia nas configurações e no template, mas
+   continua fora das etapas de interiores/projeto sem tipo (STG/GN).
+   Etapa usada no template e fora da lista padrão entra do mesmo jeito,
+   sem duplicar nem mexer nas tarefas; ao reordenar/renomear/adicionar, a
+   lista completa (com ela) é gravada em db.look.etapas. */
 function etapasAtuais(){
   const e=db.look&&db.look.etapas;
-  return Array.isArray(e)&&e.length&&e.every(x=>x&&x.k&&x.n)?e.map(x=>({k:x.k,n:x.n})):ET_DEF.map(x=>({k:x[0],n:x[1]}));
+  const base=Array.isArray(e)&&e.length&&e.every(x=>x&&x.k&&x.n)?e:ET_DEF.map(x=>({k:x[0],n:x[1]}));
+  const et=[],ks=new Set(),ns=new Set();
+  base.forEach(x=>{
+    const n=String(x.n).trim(),nl=n.toLowerCase();
+    if(!n||ks.has(x.k)||ns.has(nl))return;
+    ks.add(x.k);ns.add(nl);
+    const it={k:x.k,n};
+    if(x.arq||x.k==='leg')it.arq=1;
+    et.push(it);
+  });
+  const nomeLeg=((db.look&&db.look.etapaLeg)||'Projeto legal').trim()||'Projeto legal';
+  if(!et.some(x=>x.k==='leg'||x.n.toLowerCase()===nomeLeg.toLowerCase())){
+    let i=et.findIndex(x=>x.k==='orc'||x.n.toLowerCase()==='orçamentos');
+    if(i<0)i=et.findIndex(x=>x.k==='obr'||x.n.toLowerCase()==='obra');
+    et.splice(i<0?et.length:i,0,{k:'leg',n:nomeLeg,arq:1});
+    ks.add('leg');ns.add(nomeLeg.toLowerCase());
+  }
+  (db.tpl||[]).forEach(t=>{
+    const n=String((t&&t.etapa)||'').trim(),nl=n.toLowerCase();
+    if(!n||nl==='entregue'||ns.has(nl))return;
+    let k='t'+nl.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+    if(!k||k==='t')k='tpl-etapa';
+    let kk=k,j=2;while(ks.has(kk))kk=k+'-'+(j++);
+    const usos=(db.tpl||[]).filter(x=>String((x&&x.etapa)||'').trim().toLowerCase()===nl);
+    const it={k:kk,n};
+    if(usos.length&&usos.every(x=>x.tipo==='Arquitetônico'))it.arq=1;
+    et.push(it);ks.add(kk);ns.add(nl);
+  });
+  return et;
 }
 function statusAtuais(){
   const s=db.look&&db.look.status;
@@ -366,16 +402,12 @@ function statusAtuais(){
 }
 function syncEtSt(){
   const et=etapasAtuais(),st=statusAtuais();
-  STG.splice(0,STG.length,...et.map(x=>[x.k,x.n]));
-  GN.splice(0,GN.length,...et.map(x=>x.n));
-  ET.splice(0,ET.length,...et.map(x=>x.n),'Entregue');
+  const comuns=et.filter(x=>!x.arq);
+  STG.splice(0,STG.length,...comuns.map(x=>[x.k,x.n]));
+  GN.splice(0,GN.length,...comuns.map(x=>x.n));
+  ET.splice(0,ET.length,...comuns.map(x=>x.n),'Entregue');
   if(typeof ETAPAS_ARQ!=='undefined'){
-    const arq=et.map(x=>[x.k,x.n]);
-    if(!arq.some(x=>x[0]==='leg')){
-      const i=arq.findIndex(x=>x[0]==='orc');
-      arq.splice(i<0?arq.length:i,0,['leg',(db.look&&db.look.etapaLeg)||'Projeto legal']);
-    }
-    ETAPAS_ARQ.splice(0,ETAPAS_ARQ.length,...arq);
+    ETAPAS_ARQ.splice(0,ETAPAS_ARQ.length,...et.map(x=>[x.k,x.n]));
   }
   ST.splice(0,ST.length,...st);
   const d=db.look&&db.look.statusDone;
@@ -396,6 +428,8 @@ function migrarEtapa(old,nw){
   (db.tasks||[]).forEach(t=>{if(t.gp)t.gp=nomeEtapaMigrado(t.gp,old,nw)});
   (db.hours||[]).forEach(h=>{if(h.etapa)h.etapa=nomeEtapaMigrado(h.etapa,old,nw)});
   (db.tpl||[]).forEach(t=>{if(t.etapa)t.etapa=nomeEtapaMigrado(t.etapa,old,nw)});
+  (db.ckt||[]).forEach(t=>{if(t.etapa===old)t.etapa=nw});
+  (db.projects||[]).forEach(p=>{if(p.ckl&&p.ckl[old]){p.ckl[nw]=(p.ckl[nw]||[]).concat(p.ckl[old]);delete p.ckl[old]}const nk='ck_'+nw,ok='ck_'+old;if(p[ok]&&!p[nk]){p[nk]=p[ok];delete p[ok]}});
   (db.pessoal||[]).forEach(x=>{if(x.gp)x.gp=nomeEtapaMigrado(x.gp,old,nw)});
   if(typeof TPL!=='undefined'&&TPL[old]){TPL[nw]=TPL[old];delete TPL[old]}
 }
@@ -405,6 +439,7 @@ function renomearEtapa(k,v){
   if(v.toLowerCase()==='entregue'||et.some(x=>x!==it&&x.n.toLowerCase()===v.toLowerCase())){toast('Já existe uma etapa com esse nome.');render();return}
   const old=it.n;it.n=v;
   db.look=db.look||{};db.look.etapas=et;
+  if(it.k==='leg')db.look.etapaLeg=v;
   migrarEtapa(old,v);save();syncEtSt();render();
   toast('Etapa renomeada em projetos, tarefas e modelos.');
 }
@@ -444,7 +479,7 @@ function etStHtml(){
   const et=etapasAtuais(),st=statusAtuais();
   return `<h4 class="qh">Etapas padrão do projeto</h4>
   <p class="more" style="margin:0 0 8px">Arraste pelo ⠿ para reordenar. A nova ordem vale para os próximos projetos e para as pílulas do template; os projetos existentes mantêm a ordem deles.</p>
-  ${et.map(x=>`<div class="tctop" style="margin:0 0 6px" data-cfgdrag="etapa" data-cfgid="${x.k}"><span class="hd cfghd" draggable="false" ondragstart="return false" tabindex="0" role="button" aria-label="Arrastar para reordenar a etapa ${esc(x.n)}" title="Arrastar para reordenar" onpointerdown="cfgDrag(event,'etapa','${x.k}')" onkeydown="cfgDragKey(event,'etapa','${x.k}')">⠿</span><input class="ci" style="flex:1;min-width:180px" value="${esc(x.n)}" onchange="renomearEtapa('${x.k}',this.value)" aria-label="Nome da etapa"></div>`).join('')}
+  ${et.map(x=>`<div class="tctop" style="margin:0 0 6px" data-cfgdrag="etapa" data-cfgid="${x.k}"><span class="hd cfghd" draggable="false" ondragstart="return false" tabindex="0" role="button" aria-label="Arrastar para reordenar a etapa ${esc(x.n)}" title="Arrastar para reordenar" onpointerdown="cfgDrag(event,'etapa','${x.k}')" onkeydown="cfgDragKey(event,'etapa','${x.k}')">⠿</span><input class="ci" style="flex:1;min-width:180px" value="${esc(x.n)}" onchange="renomearEtapa('${x.k}',this.value)" aria-label="Nome da etapa">${x.arq?'<span class="chip" title="Etapa só dos projetos arquitetônicos: não entra nos de interiores">só arquitetônico</span>':''}</div>`).join('')}
   <div class="tctop"><input class="ci" style="flex:1;min-width:180px" placeholder="+ Nova etapa padrão (Enter)" onkeydown="if(event.key==='Enter')adicionarEtapa(this.value)"></div>
   <h4 class="qh" style="margin-top:18px">Status das tarefas</h4>
   ${st.map((x,i)=>`<div class="tctop" style="margin:0 0 6px"><span class="pill ${stc(x)}" style="margin:0">${esc(x)}</span><input class="ci" style="flex:1;min-width:180px" value="${esc(x)}" onchange="renomearStatus(${i},this.value)" aria-label="Nome do status">${x===ST_DONE?'<small class="mu">conclui a tarefa</small>':''}</div>`).join('')}

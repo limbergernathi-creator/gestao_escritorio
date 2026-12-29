@@ -95,7 +95,7 @@ function tplSubDel(id,i){const x=db.tpl.find(y=>y.id===id);if(!x)return;const a=
    ordem em que as subtarefas nascem no projeto; só troca dentro do
    mesmo template */
 function tplSubMover(id,de,para){const x=db.tpl.find(y=>y.id===id);if(!x)return;const a=lines(x.subs),i=Number(de),j=Number(para);if(!(i>=0&&j>=0&&i<a.length&&j<a.length)||i===j)return;const [it]=a.splice(i,1);a.splice(j,0,it);x.subs=a.join('\n');save();render()}
-function tplHtml(){const ow=OW();const ETPL=GN.includes('Projeto legal')?GN.slice():(()=>{const l=GN.slice(),i=l.indexOf('Orçamentos');l.splice(i<0?l.length:i,0,'Projeto legal');return l})();if(!ETPL.includes(tps))tps=ETPL[0];
+function tplHtml(){const ow=OW();const ETPL=typeof etapasAtuais==='function'?etapasAtuais().map(x=>x.n):GN.slice();if(!ETPL.includes(tps))tps=ETPL[0];
 /* arquitetônico e interiores mostram também as comuns (sem tipo), que
    entram nos dois; o selo "comum" na linha diz de onde ela veio */
 const okT=x=>tpt==='*'||(tpt==='comum'?!x.tipo:(x.tipo===tpt||!x.tipo));

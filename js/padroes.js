@@ -1,5 +1,13 @@
 /* padroes.js - Padrões, checklists e playbook. Trecho movido do index.html original, sem mudança de lógica. */
-const CKE=[['Levantamento','Levantamento'],['Estudo preliminar','Layout'],['Projeto criativo','3D'],['Projeto executivo','Executivo'],['Orçamentos','Orçamentos'],['Obra','Obra']],CKT=['Geral','Sala','Cozinha','Quarto','Banheiro','Lavabo','Área externa','Escritório','Lavanderia','Closet'];
+const CK_LBL={'Estudo preliminar':'Layout','Projeto criativo':'3D','Projeto executivo':'Executivo'};
+/* checklist etapas 1: pílulas seguem as etapas padrão cadastradas
+   (inclui Projeto legal e etapas criadas por ela, na ordem das
+   configurações); modelo de etapa fora da lista continua acessível
+   no fim, sem perder nada. No projeto, valem as etapas dele. */
+const ckLbl=e=>CK_LBL[e]||e;
+function ckEtapas(){const base=(typeof etapasAtuais==='function'?etapasAtuais().map(x=>x.n):GN.slice());const out=[...new Set(base.filter(Boolean))];(db.ckt||[]).forEach(x=>{if(x.etapa&&!out.includes(x.etapa))out.push(x.etapa)});return out.map(e=>[e,ckLbl(e)])}
+const ckExe=e=>e==='Projeto executivo'||(typeof etapasAtuais==='function'&&etapasAtuais().some(x=>x.k==='exe'&&x.n===e));
+const CKT=['Geral','Sala','Cozinha','Quarto','Banheiro','Lavabo','Área externa','Escritório','Lavanderia','Closet'];
 const DET=['Geral','Demolição','Construção','Pontos elétricos','Pontos hidráulicos','Gesso e forro','Iluminação','Revestimentos','Marcenaria','Marmoraria','Esquadrias e vidros','Louças e metais','Pintura','Ar-condicionado'];
 const detL=()=>[...DET,...(((db.look||{}).detX)||[])];
 const CKK=[['banheiro','Banheiro'],['lavabo','Lavabo'],['cozinha','Cozinha'],['lavanderia','Lavanderia'],['área de serviço','Lavanderia'],['area de servico','Lavanderia'],['closet','Closet'],['sala','Sala'],['estar','Sala'],['jantar','Sala'],['quarto','Quarto'],['suíte','Quarto'],['suite','Quarto'],['varanda','Área externa'],['externa','Área externa'],['jardim','Área externa'],['escrit','Escritório'],['home office','Escritório']];
@@ -25,16 +33,16 @@ function ckSecDel(pid,sid,btn){if(!sure(btn,'cks'+sid,'Excluir seção'))return;
 function ckSecSync(pid,sid){const {s}=ckFnd(pid,sid);if(!s)return;const have=s.items.map(x=>x.txt);let n=0;ckTpl(cks,s.tipo).forEach(i=>{if(!have.includes(i.txt)){s.items.push(i);n++}});save();render();toast(n?n+' item(ns) do modelo adicionados.':'Esta seção já tem tudo do modelo.')}
 function ckTogC(sid){ckc[sid]=!ckc[sid];render()}
 function ckAddSec(pid,v){const p=ckP(pid);if(!p)return;const k=v.split(':')[0],nm=v.slice(k.length+1),L=ckL(p),antes=new Set(L.map(s=>s.id));
-if(k==='amb'){const t=ckTipo(nm);L.push(ckSec(nm,t,'amb',ckTpl(cks,t)))}else if(k==='tipo'){const it=ckTpl(cks,nm);if(nm==='Geral')L.unshift(ckSec(nm,nm,'geral',it));else L.push(ckSec(nm,nm,cks==='Projeto executivo'?'det':'tipo',it))}else L.push(ckSec('Nova seção','','blank',[]));L.forEach(s=>{if(!antes.has(s.id))ckc[s.id]=true});save();render()}
+if(k==='amb'){const t=ckTipo(nm);L.push(ckSec(nm,t,'amb',ckTpl(cks,t)))}else if(k==='tipo'){const it=ckTpl(cks,nm);if(nm==='Geral')L.unshift(ckSec(nm,nm,'geral',it));else L.push(ckSec(nm,nm,ckExe(cks)?'det':'tipo',it))}else L.push(ckSec('Nova seção','','blank',[]));L.forEach(s=>{if(!antes.has(s.id))ckc[s.id]=true});save();render()}
 function ckGen(pid){const p=ckP(pid);if(!p)return;const L=ckL(p),e=cks;let n=0;
-if(e==='Projeto executivo'){detL().forEach(t=>{if(L.some(s=>s.t===t))return;const it=ckTpl(e,t);if(!it.length)return;L.push(ckSec(t,t,t==='Geral'?'geral':'det',it));n++})}
+if(ckExe(e)){detL().forEach(t=>{if(L.some(s=>s.t===t))return;const it=ckTpl(e,t);if(!it.length)return;L.push(ckSec(t,t,t==='Geral'?'geral':'det',it));n++})}
 else{if(!L.some(s=>s.t==='Geral')){const g=ckTpl(e,'Geral');if(g.length){L.unshift(ckSec('Geral','Geral','geral',g));n++}}
  if(!(p.amb||[]).length)toast('Cadastre os ambientes do projeto na Visão geral para criar uma seção por ambiente.');
  (p.amb||[]).forEach(a=>{if(L.some(s=>s.t===a))return;const t=ckTipo(a);L.push(ckSec(a,t,'amb',ckTpl(e,t)));n++})}
-save();render();if(n)toast(n+' seção(ões) criadas a partir dos modelos.');else if((p.amb||[]).length||e==='Projeto executivo')toast('Nada novo a criar: todas as seções já existem.')}
-function ckPage(p){const E=CKE.filter(x=>stgN(p).some(n=>baseEtapa(n)===x[0])); /* etapa 5: etapas com sufixo (arquitetonico/interiores) */if(!E.some(x=>x[0]===cks))cks=(E[0]||CKE[0])[0];const lb=(CKE.find(x=>x[0]===cks)||[])[1],exe=cks==='Projeto executivo',L=ckGet(p,cks),have=L.map(x=>x.t);
+save();render();if(n)toast(n+' seção(ões) criadas a partir dos modelos.');else if((p.amb||[]).length||ckExe(e))toast('Nada novo a criar: todas as seções já existem.')}
+function ckPage(p){let nomes=[...new Set(stgN(p).map(n=>baseEtapa(n)).filter(Boolean))];Object.keys(p.ckl||{}).forEach(e=>{if((p.ckl[e]||[]).length&&!nomes.includes(e))nomes.push(e)});if(!nomes.length)nomes=ckEtapas().map(x=>x[0]);const E=nomes.map(e=>[e,ckLbl(e)]);if(!E.some(x=>x[0]===cks))cks=E[0][0];const lb=ckLbl(cks),exe=ckExe(cks),L=ckGet(p,cks),have=L.map(x=>x.t);
 const stat=e=>{let d=0,t=0;ckGet(p,e).forEach(s=>s.items.forEach(i=>{if(!i.h){t++;if(i.done)d++}}));return [d,t]};
-const pills=`<div class="ckp-pills">${E.map(([e,l])=>{const [d,t]=stat(e);return `<button class="${cks===e?'on':''}" onclick="cks='${e}';render()">${l}${t?`<span class="n">${d}/${t}</span>`:''}</button>`}).join('')}</div>`;
+const pills=`<div class="ckp-pills">${E.map(([e,l])=>{const [d,t]=stat(e);return `<button class="${cks===e?'on':''}" onclick="cks='${e.replace(/'/g,"\\'")}';render()">${esc(l)}${t?`<span class="n">${d}/${t}</span>`:''}</button>`}).join('')}</div>`;
 const o2=exe?detL().filter(t=>!have.includes(t)).map(t=>`<option value="tipo:${esc(t)}">${esc(t)}</option>`):[...(have.includes('Geral')?[]:['<option value="tipo:Geral">Geral</option>']),...(p.amb||[]).filter(a=>!have.includes(a)).map(a=>`<option value="amb:${esc(a)}">${esc(a)}</option>`),...CKT.filter(t=>t!=='Geral').map(t=>`<option value="tipo:${t}">Tipo: ${t}</option>`)];
 const tools=`<div class="tools"><button class="btn" onclick="ckGen('${p.id}')">Gerar a partir dos modelos</button><select class="ci" aria-label="Nova seção" onchange="if(this.value){ckAddSec('${p.id}',this.value);this.value=''}"><option value="">+ Seção…</option>${o2.join('')}<option value="blank">Em branco</option></select></div>`;
 const sub=`<div class="ckp-pills"><button class="${ckv==='lst'?'on':''}" onclick="ckv='lst';render()">Checklist</button><button class="${ckv==='nt'?'on':''}" onclick="ckv='nt';render()">Anotações</button></div>`;
@@ -46,7 +54,7 @@ const hint=exe?'No Executivo, cada seção é um tipo de detalhamento (demoliç�
 const body=ckv==='nt'?`<div class="ckp">${ntHtml(p,'ck_'+cks,'Anotações · '+lb)}</div>`:(L.length?L.map(sec).join(''):`<p class="empty">Nenhuma seção em ${esc(lb)} ainda. ${hint} Use “Gerar a partir dos modelos”.</p>`);
 return `<div class="top" style="margin-bottom:10px"><h2 style="margin:0">Checklists</h2>${ckv==='lst'?tools:''}</div>${pills}<h2 class="ckh">${esc(lb)}</h2>${sub}${body}`}
 function ckSet(e,t,v){let x=db.ckt.find(y=>y.etapa===e&&y.tipo===t);if(!x){x={id:uid(),etapa:e,tipo:t,itens:''};db.ckt.push(x)}x.itens=v;save()}
-const ctTypes=()=>ckes==='Projeto executivo'?detL():CKT;
+const ctTypes=()=>ckExe(ckes)?detL():CKT;
 const ctLines=t=>{const x=db.ckt.find(y=>y.etapa===ckes&&y.tipo===t);return lines(x?x.itens:'')};
 const ctHd=l=>/^#/.test(l),ctTx=l=>l.replace(/^#{1,3}\s*/,'');
 function ctSave(t,l){ckSet(ckes,t,l.join('\n'))}
@@ -54,8 +62,8 @@ function focusId(id){setTimeout(()=>{const e=document.getElementById(id);if(e)e.
 function ctEdit(ti,i,v){const t=ctTypes()[ti],l=ctLines(t);if(l[i]===undefined)return;v=(v||'').trim();if(!v){l.splice(i,1)}else l[i]=ctHd(l[i])?'## '+v.replace(/^#{1,3}\s*/,''):v;ctSave(t,l);render()}
 function ctDel(ti,i){const t=ctTypes()[ti],l=ctLines(t);l.splice(i,1);ctSave(t,l);render()}
 function ctAdd(ti,txt){txt=(txt||'').trim();if(!txt)return;const t=ctTypes()[ti],l=ctLines(t);l.push(ctHd(txt)?'## '+txt.replace(/^#{1,3}\s*/,''):txt);ctSave(t,l);render();focusId('cta_'+ti)}
-function ckEditHtml(bare){const ow=OW(),dt=ckes==='Projeto executivo',T=dt?detL():CKT;
-return `${bare?'':'<h2 style="margin-bottom:4px">Checklists por etapa e tipo</h2>'}<p class="more" style="margin-bottom:12px">Modelos usados para criar o checklist de cada projeto (botão “Gerar a partir dos modelos” na aba Checklists do projeto). ${dt?'No Executivo, cada bloco é um tipo de detalhamento.':'Cada bloco é um tipo de ambiente; “Geral” entra uma vez por projeto. O tipo é reconhecido pelo nome do ambiente (ex.: “Cozinha”, “Suíte master”).'} Clique num item para editar, Enter cria o próximo e <b>##</b> no início cria um subtítulo (ex.: ## Instalação).</p><div class="ckp-pills">${CKE.map(([e,l])=>`<button class="${ckes===e?'on':''}" onclick="ckes='${e}';render()">${l}</button>`).join('')}</div>${dt&&ow?`<div class="tctop"><input class="ci" style="width:260px" placeholder="+ Novo tipo de detalhamento (Enter)" onkeydown="if(event.key==='Enter'&&this.value.trim())lookSet('detX',[...((db.look||{}).detX||[]),this.value.trim()])"></div>`:''}${T.map(t=>{const x=db.ckt.find(y=>y.etapa===ckes&&y.tipo===t),n=((x&&x.itens)||'').split('\n').filter(l=>l.trim()&&!/^#/.test(l.trim())).length;return `<div class="cks"><div class="cks-h"><div class="cks-t" style="cursor:default">${esc(t)}</div><span class="cnt">${n} ite${n===1?'m':'ns'}</span></div>${lnHtml('ck',encodeURIComponent(ckes+'|'+t),x?x.itens:'',!ow)}</div>`}).join('')}`}
+function ckEditHtml(bare){const ow=OW(),E=ckEtapas();if(!E.some(x=>x[0]===ckes))ckes=(E[0]||[''])[0];const dt=ckExe(ckes),T=dt?detL():CKT;
+return `${bare?'':'<h2 style="margin-bottom:4px">Checklists por etapa e tipo</h2>'}<p class="more" style="margin-bottom:12px">Modelos usados para criar o checklist de cada projeto (botão “Gerar a partir dos modelos” na aba Checklists do projeto). ${dt?'No Executivo, cada bloco é um tipo de detalhamento.':'Cada bloco é um tipo de ambiente; “Geral” entra uma vez por projeto. O tipo é reconhecido pelo nome do ambiente (ex.: “Cozinha”, “Suíte master”).'} Clique num item para editar, Enter cria o próximo e <b>##</b> no início cria um subtítulo (ex.: ## Instalação).</p><div class="ckp-pills">${E.map(([e,l])=>`<button class="${ckes===e?'on':''}" onclick="ckes='${e.replace(/'/g,"\\'")}';render()">${esc(l)}</button>`).join('')}</div>${dt&&ow?`<div class="tctop"><input class="ci" style="width:260px" placeholder="+ Novo tipo de detalhamento (Enter)" onkeydown="if(event.key==='Enter'&&this.value.trim())lookSet('detX',[...((db.look||{}).detX||[]),this.value.trim()])"></div>`:''}${T.map(t=>{const x=db.ckt.find(y=>y.etapa===ckes&&y.tipo===t),n=((x&&x.itens)||'').split('\n').filter(l=>l.trim()&&!/^#/.test(l.trim())).length;return `<div class="cks"><div class="cks-h"><div class="cks-t" style="cursor:default">${esc(t)}</div><span class="cnt">${n} ite${n===1?'m':'ns'}</span></div>${lnHtml('ck',encodeURIComponent(ckes+'|'+t),x?x.itens:'',!ow)}</div>`}).join('')}`}
 const J=(...a)=>a.join('\n');
 const CKD={
 'Levantamento':{'Geral':J('## Dados do local','Confirmar endereço e acesso ao imóvel','Solicitar plantas existentes, matrícula e habite-se','Fotografar todos os ambientes e fachadas','## Medição','Medir todos os ambientes (largura, comprimento e pé-direito)','Marcar portas, janelas e alturas de peitoril','Levantar pontos de elétrica, hidráulica e ar-condicionado existentes','Verificar vigas, pilares e shafts'),
@@ -102,6 +110,7 @@ const CKD={
  'Louças e metais':J('Especificação com marca e código','Alturas de instalação','Compatibilidade com os pontos hidráulicos'),
  'Pintura':J('Cores, marcas e acabamentos por ambiente','Preparo de superfícies','Teto, rodapé e esquadrias'),
  'Ar-condicionado':J('Posição de evaporadoras e condensadoras','Dreno e tubulação','Carga térmica e potência')},
+'Projeto legal':{'Geral':J('## Antes de protocolar','Conferir legislação e parâmetros urbanísticos do lote','Conferir recuos, taxa de ocupação e índice de aproveitamento','Conferir áreas, quadro de áreas e carimbo das pranchas','Reunir documentos do lote e do responsável técnico','Emitir RRT do projeto','## Protocolo','Protocolar na prefeitura e registrar o número do processo','Acompanhar exigências e prazos de retorno','Arquivar o projeto aprovado e o alvará')},
 'Orçamentos':{'Geral':J('Solicitar ao menos 3 orçamentos por categoria','Enviar as mesmas especificações a todos os fornecedores','Comparar prazos, garantias e condições de pagamento','Conferir quantitativos e perdas','Registrar a escolha e justificar ao cliente'),
  'Cozinha':J('Orçar marcenaria, bancada e eletrodomésticos','Conferir prazos de entrega de cada item'),
  'Banheiro':J('Orçar louças, metais e revestimentos','Conferir disponibilidade de lote e cor')},
