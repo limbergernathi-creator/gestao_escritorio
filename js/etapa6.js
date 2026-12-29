@@ -575,9 +575,51 @@ function logoMiniHtml(){
     <label class="btn ghost" style="cursor:pointer">Enviar logo reduzida<input type="file" accept="image/*" style="display:none" onchange="lgUp('logoMini',this)"></label>
     ${c.logoMini?`<button class="btn ghost" onclick="lookSet('logoMini','')">Remover reduzida</button>`:''}</div>`;
 }
+let _favSrc=null;
+function atualizaFavicon(src){
+  /* favicon logo 1 (29/12/2026): logo reduzida enviada nas configurações
+     vira o ícone da aba, branca sem fundo na aba escura e marrom na clara.
+     Sem logo reduzida, vale o NL estático dos arquivos icons/favicon*.png. */
+  if(src===_favSrc)return;_favSrc=src;
+  const escuro=document.getElementById('favicon-dark'),claro=document.getElementById('favicon-light');
+  if(!escuro||!claro)return;
+  if(!src){escuro.href='icons/favicon.png';claro.href='icons/favicon-claro.png';return}
+  const im=new Image();
+  im.onload=()=>{
+    if(_favSrc!==src)return;
+    try{
+      const S=256,cv=document.createElement('canvas');cv.width=S;cv.height=S;
+      const ctx=cv.getContext('2d'),sc=Math.min(S/im.width,S/im.height);
+      ctx.drawImage(im,(S-im.width*sc)/2,(S-im.height*sc)/2,im.width*sc,im.height*sc);
+      const d=ctx.getImageData(0,0,S,S),px=d.data;
+      let temTransparencia=false;
+      for(let i=3;i<px.length;i+=4)if(px[i]<250){temTransparencia=true;break}
+      const fundo=[px[0],px[1],px[2]];
+      const mascara=new Uint8ClampedArray(S*S);
+      for(let i=0,j=0;i<px.length;i+=4,j++){
+        if(temTransparencia)mascara[j]=px[i+3];
+        else{
+          const dist=Math.abs(px[i]-fundo[0])+Math.abs(px[i+1]-fundo[1])+Math.abs(px[i+2]-fundo[2]);
+          mascara[j]=Math.max(0,Math.min(255,(dist-30)*3));
+        }
+      }
+      const pinta=(r,g,b)=>{
+        const c2=document.createElement('canvas');c2.width=S;c2.height=S;
+        const x2=c2.getContext('2d'),im2=x2.createImageData(S,S);
+        for(let i=0,j=0;i<im2.data.length;i+=4,j++){im2.data[i]=r;im2.data[i+1]=g;im2.data[i+2]=b;im2.data[i+3]=mascara[j]}
+        x2.putImageData(im2,0,0);return c2.toDataURL('image/png');
+      };
+      escuro.href=pinta(255,255,255);
+      claro.href=pinta(129,93,70);
+    }catch(e){/* mantém o favicon estático */}
+  };
+  im.src=src;
+}
 function aplicaLogoMini(){
+  const c=db.look||{};
+  atualizaFavicon(c.logoMini||'');
   const el=document.querySelector('aside .mono');if(!el)return;
-  const c=db.look||{},src=c.logoMini||c.logo||'';
+  const src=c.logoMini||c.logo||'';
   if(src){
     el.textContent='';
     el.style.backgroundImage=`url("${src}")`;
