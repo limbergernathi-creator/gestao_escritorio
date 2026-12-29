@@ -6,13 +6,126 @@
 const ESC_ST=['REPARO','NOVO','OPÇÃO A','OPÇÃO B','A DEFINIR'];
 const ESC_STC={'REPARO':['#f6e3d3','#8a4b21'],'NOVO':['#e8ecd2','#4c5a2a'],'OPÇÃO A':['#dde7ee','#33566e'],'OPÇÃO B':['#e7e0f0','#57456e'],'A DEFINIR':['#f3ead0','#7a6420']};
 const escStC=s=>ESC_STC[s]||ESC_STC['A DEFINIR'];
+/* Padrao generico a partir da listagem inicial de obra do escritorio:
+   so servicos comuns a maioria das reformas, sem medidas, marcas,
+   ambientes ou decisoes especificas daquele projeto. */
+const escPadItem=(serv,status='A DEFINIR',obs='')=>({id:uid(),serv,amb:'',status,obs});
+const escPadEtapa=(nome,itens)=>({id:uid(),nome,prof:'',itens});
+const escPadDef=()=>({seed:1,sub:'Listagem inicial de serviços da obra',nota:'Revisar todos os itens junto às plantas e ao projeto aprovado, acrescentando ou retirando conforme a necessidade. Esta listagem orienta o orçamento e a execução, mas não substitui o projeto executivo.',etapas:[
+  escPadEtapa('Medição e proteções',[
+    escPadItem('Conferência métrica dos ambientes conforme orientação da arquiteta'),
+    escPadItem('Isolar portas, vistas e guarnições que serão mantidas'),
+    escPadItem('Proteger esquadrias, maçanetas e fechaduras que serão mantidas'),
+    escPadItem('Retirar e guardar tampas de tomadas e interruptores'),
+    escPadItem('Proteger louças, metais e equipamentos que permanecerão durante a obra')]),
+  escPadEtapa('Retiradas',[
+    escPadItem('Retirar louças, metais e acessórios que serão substituídos'),
+    escPadItem('Retirar bancadas que serão substituídas'),
+    escPadItem('Retirar portas e esquadrias que serão substituídas'),
+    escPadItem('Separar itens para reaproveitamento, doação, venda ou descarte','A DEFINIR','Definir com o cliente o destino de cada item.'),
+    escPadItem('Armazenar em local protegido os itens que serão reaproveitados')]),
+  escPadEtapa('Demolição',[
+    escPadItem('Demolir paredes e elementos indicados no projeto'),
+    escPadItem('Retirar pisos, rodapés e revestimentos indicados no projeto'),
+    escPadItem('Abrir vãos e nichos previstos no projeto'),
+    escPadItem('Proteger ralos e tubulações contra entrada de resíduos'),
+    escPadItem('Descarte de entulho')]),
+  escPadEtapa('Construção e regularização',[
+    escPadItem('Executar novas paredes, muretas e fechamentos previstos no projeto','NOVO'),
+    escPadItem('Requadrar vãos e preparar superfícies para os novos acabamentos'),
+    escPadItem('Regularizar e nivelar contrapisos'),
+    escPadItem('Impermeabilizar áreas molhadas e pontos previstos no projeto')]),
+  escPadEtapa('Hidráulica e gás',[
+    escPadItem('Ajustar pontos de água e esgoto conforme o projeto'),
+    escPadItem('Prever pontos para cozinha, lavanderia e equipamentos'),
+    escPadItem('Ajustar ponto de gás e espera de coifa, quando previstos'),
+    escPadItem('Testar instalações antes do fechamento e dos revestimentos')]),
+  escPadEtapa('Elétrica e iluminação',[
+    escPadItem('Ajustar circuitos de tomadas e interruptores conforme o projeto'),
+    escPadItem('Prever esperas para iluminação, marcenaria e equipamentos'),
+    escPadItem('Instalar luminárias e acabamentos de tomadas e interruptores')]),
+  escPadEtapa('Gesso e forro',[
+    escPadItem('Executar forro e detalhes em gesso conforme o projeto','NOVO'),
+    escPadItem('Prever sancas, cortineiros, reforços e esperas indicados no projeto')]),
+  escPadEtapa('Revestimentos',[
+    escPadItem('Instalar pisos das áreas secas','NOVO'),
+    escPadItem('Instalar pisos e revestimentos de parede das áreas molhadas','NOVO'),
+    escPadItem('Instalar rodapés, soleiras e acabamentos de transição')]),
+  escPadEtapa('Pintura',[
+    escPadItem('Preparar superfícies e aplicar massa onde necessário'),
+    escPadItem('Pintar paredes e tetos conforme especificação do projeto'),
+    escPadItem('Fazer retoques finais após a instalação dos acabamentos')]),
+  escPadEtapa('Vidraçaria e esquadrias',[
+    escPadItem('Instalar boxes e espelhos previstos no projeto'),
+    escPadItem('Instalar ou ajustar esquadrias e fechamentos previstos no projeto')]),
+  escPadEtapa('Marcenaria e bancadas',[
+    escPadItem('Conferir medidas no local antes da fabricação'),
+    escPadItem('Instalar móveis planejados conforme o projeto','NOVO'),
+    escPadItem('Instalar bancadas e acabamentos em pedra ou material especificado','NOVO')]),
+  escPadEtapa('Louças, metais e equipamentos',[
+    escPadItem('Instalar louças, metais, chuveiros e registros'),
+    escPadItem('Instalar acessórios de banheiro e cozinha'),
+    escPadItem('Instalar equipamentos e eletrodomésticos previstos'),
+    escPadItem('Instalar ar-condicionado e esperas previstas no projeto')]),
+  escPadEtapa('Limpeza e entrega',[
+    escPadItem('Limpeza final da obra'),
+    escPadItem('Conferência geral, ajustes e retoques'),
+    escPadItem('Entrega dos ambientes e orientações de uso e manutenção')])]});
+const escPadNorm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+function escPadrao(){
+  db.look=db.look||{};
+  if(!db.look.escopoPadrao||!Array.isArray(db.look.escopoPadrao.etapas)){db.look.escopoPadrao=escPadDef();return db.look.escopoPadrao}
+  const pad=db.look.escopoPadrao;
+  if((pad.seed||0)<1){
+    const def=escPadDef();
+    const provisorio=pad.etapas.length===3&&['demolicao','instalacoes','acabamentos'].every((n,i)=>escPadNorm(pad.etapas[i].nome)===n)&&pad.etapas.every((et,i)=>i===0?(et.itens||[]).length===1&&escPadNorm(et.itens[0].serv)==='descarte de entulho':!(et.itens||[]).length);
+    if(provisorio&&!pad.sub&&!pad.nota)db.look.escopoPadrao=def;
+    else{
+      if(!pad.sub)pad.sub=def.sub;
+      if(!pad.nota)pad.nota=def.nota;
+      def.etapas.forEach(de=>{
+        let et=pad.etapas.find(x=>escPadNorm(x.nome)===escPadNorm(de.nome));
+        if(!et){pad.etapas.push(de);return}
+        et.itens=Array.isArray(et.itens)?et.itens:[];
+        de.itens.forEach(di=>{if(!et.itens.some(x=>escPadNorm(x.serv)===escPadNorm(di.serv)))et.itens.push(di)});
+      });
+      pad.seed=1;
+    }
+  }
+  return db.look.escopoPadrao;
+}
 function escopoOf(p){
   if(!p.escopoObra||!Array.isArray(p.escopoObra.etapas)){
-    p.escopoObra={rev:'R00',data:iso(new Date()),ativo:false,sub:'',nota:'',etapas:[
-      {id:uid(),nome:'Demolição e preparação',prof:'',itens:[{id:uid(),serv:'',amb:'',status:'A DEFINIR',obs:'',foto:'',feito:false}]},
-      {id:uid(),nome:'Instalações',prof:'',itens:[]},
-      {id:uid(),nome:'Acabamentos',prof:'',itens:[]}]};}
+    const pad=escPadrao();
+    p.escopoObra={rev:'R00',data:iso(new Date()),ativo:false,sub:pad.sub||'',nota:pad.nota||'',etapas:(pad.etapas||[]).map(et=>({id:uid(),nome:et.nome||'',prof:et.prof||'',itens:(et.itens||[]).map(it=>({id:uid(),serv:it.serv||'',amb:it.amb||'',status:it.status||'A DEFINIR',obs:it.obs||'',foto:'',feito:false}))}))};}
   return p.escopoObra;
+}
+function escPadSave(){save();render()}
+function escPadSet(f,v){escPadrao()[f]=v;escPadSave()}
+function escPadEtAdd(){escPadrao().etapas.push({id:uid(),nome:'Nova etapa',prof:'',itens:[]});escPadSave()}
+function escPadEtDel(eid,btn){if(!sure(btn,'escpadet'+eid))return;const e=escPadrao();e.etapas=e.etapas.filter(x=>x.id!==eid);escPadSave()}
+function escPadEtMove(eid,d){const e=escPadrao(),i=e.etapas.findIndex(x=>x.id===eid),j=i+d;if(i<0||j<0||j>=e.etapas.length)return;[e.etapas[i],e.etapas[j]]=[e.etapas[j],e.etapas[i]];escPadSave()}
+function escPadEtSet(eid,f,v){const et=escPadrao().etapas.find(x=>x.id===eid);if(et){et[f]=v;escPadSave()}}
+function escPadItAdd(eid){const et=escPadrao().etapas.find(x=>x.id===eid);if(et)et.itens.push({id:uid(),serv:'',amb:'',status:'A DEFINIR',obs:''});escPadSave()}
+function escPadItDel(eid,iid,btn){if(!sure(btn,'escpadit'+iid))return;const et=escPadrao().etapas.find(x=>x.id===eid);if(et)et.itens=et.itens.filter(x=>x.id!==iid);escPadSave()}
+function escPadItMove(eid,iid,d){const et=escPadrao().etapas.find(x=>x.id===eid);if(!et)return;const i=et.itens.findIndex(x=>x.id===iid),j=i+d;if(i<0||j<0||j>=et.itens.length)return;[et.itens[i],et.itens[j]]=[et.itens[j],et.itens[i]];escPadSave()}
+function escPadItSet(eid,iid,f,v){const et=escPadrao().etapas.find(x=>x.id===eid),it=et&&et.itens.find(x=>x.id===iid);if(it){it[f]=v;escPadSave()}}
+function escPadHtml(){
+  const pad=escPadrao();
+  return `<p class="more" style="margin-bottom:12px">Etapas e serviços que já vêm preenchidos quando um projeto abre o Escopo de obra pela primeira vez. Projeto que já tem escopo não muda.</p>
+  <div class="ofg" style="margin-bottom:12px"><div><label>Subtítulo padrão</label><input class="ci" style="width:100%" value="${esc(pad.sub||'')}" placeholder="Opcional" onchange="escPadSet('sub',this.value)"></div>
+  <div><label>Observação padrão</label><input class="ci" style="width:100%" value="${esc(pad.nota||'')}" placeholder="Opcional" onchange="escPadSet('nota',this.value)"></div></div>
+  ${pad.etapas.map(et=>`<div class="cks"><div class="cks-h" style="gap:8px"><input class="ci" style="flex:1;font-weight:600" value="${esc(et.nome)}" onchange="escPadEtSet('${et.id}','nome',this.value)" aria-label="Nome da etapa">
+  <input class="ci" style="width:170px" value="${esc(et.prof||'')}" placeholder="Profissional" onchange="escPadEtSet('${et.id}','prof',this.value)" aria-label="Profissional">
+  <button class="x" onclick="escPadEtMove('${et.id}',-1)" aria-label="Subir etapa">↑</button><button class="x" onclick="escPadEtMove('${et.id}',1)" aria-label="Descer etapa">↓</button><button class="x" onclick="escPadEtDel('${et.id}',this)" aria-label="Excluir etapa">×</button></div>
+  ${(et.itens||[]).map(it=>`<div style="display:flex;gap:8px;align-items:center;padding:6px 4px;flex-wrap:wrap">
+    <input class="ci" style="flex:2;min-width:180px" value="${esc(it.serv||'')}" placeholder="Serviço" onchange="escPadItSet('${et.id}','${it.id}','serv',this.value)" aria-label="Serviço">
+    <input class="ci" style="flex:1;min-width:110px" value="${esc(it.amb||'')}" placeholder="Ambiente" onchange="escPadItSet('${et.id}','${it.id}','amb',this.value)" aria-label="Ambiente">
+    <select class="ci" onchange="escPadItSet('${et.id}','${it.id}','status',this.value)" aria-label="Status">${ESC_ST.map(x=>`<option${x===it.status?' selected':''}>${x}</option>`).join('')}</select>
+    <input class="ci" style="flex:2;min-width:150px" value="${esc(it.obs||'')}" placeholder="Observação" onchange="escPadItSet('${et.id}','${it.id}','obs',this.value)" aria-label="Observação">
+    <button class="x" onclick="escPadItMove('${et.id}','${it.id}',-1)" aria-label="Subir serviço">↑</button><button class="x" onclick="escPadItMove('${et.id}','${it.id}',1)" aria-label="Descer serviço">↓</button><button class="x" onclick="escPadItDel('${et.id}','${it.id}',this)" aria-label="Excluir serviço">×</button></div>`).join('')}
+  <button class="esc-add" onclick="escPadItAdd('${et.id}')">+ serviço nesta etapa</button></div>`).join('')}
+  <button class="btn ghost" onclick="escPadEtAdd()">+ Nova etapa</button>`;
 }
 const escProj=pid=>db.projects.find(x=>x.id===pid);
 function escSave(){save();render()}

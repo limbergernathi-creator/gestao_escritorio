@@ -88,8 +88,16 @@ else{const t=mk('');if(m==='sub')amb.forEach(a=>t.sub.push({id:uid(),txt:a,done:
 return out}
 function addTpl(pid){db.tpl.forEach(tp=>db.tasks.push(...expand(pid,tp)));save();render()}
 function addFromTpl(pid,id){const tp=db.tpl.find(x=>x.id===id);if(!tp)return;db.tasks.push(...expand(pid,tp));save();render()}
-function addAmb(pid,txt){const p=db.projects.find(x=>x.id===pid);if(!p)return;const l=(txt||'').split(/[,\n]/).map(x=>x.trim()).filter(Boolean);if(!l.length)return;p.amb=[...new Set([...(p.amb||[]),...l])];save();render();setTimeout(()=>{const e=document.getElementById('ambin');if(e&&e.focus)e.focus()},0)}
-function delAmb(pid,n){const p=db.projects.find(x=>x.id===pid);if(p){p.amb=(p.amb||[]).filter(x=>x!==n);save();render()}}
+/* ambientes repetir 1: Dormitório/Suíte entram quantas vezes ela quiser;
+   repetido ganha sufixo só pra não misturar checklist/tarefas dos dois, e
+   ela renomeia no chip. O tipo do checklist fica guardado em p.ambTipo,
+   então renomear pra "Ana" continua Quarto e "Casal" continua suíte. */
+const AMB_REPETE_OK=n=>['Dormitório','Suíte'].includes(n);
+function ambUnico(p,nome){if(!(p.amb||[]).includes(nome))return nome;let i=2;while(p.amb.includes(nome+' '+i))i++;return nome+' '+i}
+function ambTipoDe(nome){return typeof ckTipoAmb==='function'?ckTipoAmb(nome):''}
+function addAmb(pid,txt){const p=db.projects.find(x=>x.id===pid);if(!p)return;const l=(txt||'').split(/[,\n]/).map(x=>x.trim()).filter(Boolean);if(!l.length)return;p.amb=p.amb||[];p.ambTipo=p.ambTipo||{};let ultimo=-1;l.forEach(nome=>{if(!AMB_REPETE_OK(nome)&&p.amb.includes(nome))return;const unico=ambUnico(p,nome);p.amb.push(unico);p.ambTipo[unico]=ambTipoDe(nome);ultimo=p.amb.length-1});save();render();setTimeout(()=>{const e=ultimo>=0&&document.querySelector('.ambchip[data-ambi="'+ultimo+'"]');if(e&&l.some(AMB_REPETE_OK)){e.focus();e.select()}else{const m=document.getElementById('ambin');if(m&&m.focus)m.focus()}},0)}
+function delAmb(pid,i){const p=db.projects.find(x=>x.id===pid);if(!p)return;p.amb=p.amb||[];const nome=p.amb[i];if(nome===undefined)return;p.amb.splice(i,1);if(p.ambTipo&&!p.amb.includes(nome))delete p.ambTipo[nome];save();render()}
+function renameAmb(pid,i,v){const p=db.projects.find(x=>x.id===pid);if(!p)return;p.amb=p.amb||[];const velho=p.amb[i];let novo=(v||'').trim();if(velho===undefined||!novo||novo===velho){render();return}if(p.amb.some((a,j)=>j!==i&&a===novo))novo=ambUnico(p,novo);p.ambTipo=p.ambTipo||{};const tipo=p.ambTipo[velho]||ambTipoDe(velho);delete p.ambTipo[velho];p.ambTipo[novo]=tipo;p.amb[i]=novo;Object.values(p.ckl||{}).forEach(L=>(L||[]).forEach(s=>{if(s.amb===velho)s.amb=novo;if(s.kind==='amb'&&s.t===velho)s.t=novo}));(db.tasks||[]).filter(t=>t.pid===pid).forEach(t=>{if(t.amb===velho){t.amb=novo;if(t.txt&&t.txt.includes(velho))t.txt=t.txt.replace(velho,novo)}(t.sub||[]).forEach(s=>{if(s.txt===velho)s.txt=novo})});(db.compras||[]).forEach(c=>{if(c.pid===pid&&c.amb===velho)c.amb=novo});(db.hours||[]).forEach(h=>{if(h.pid===pid&&h.amb===velho)h.amb=novo});save();render()}
 function tgT(id){tOp[id]=!tOp[id];render()}
 const tk_=id=>db.tasks.find(x=>x.id===id);
 function subToggle(tid,sid){const t=tk_(tid),s=t&&(t.sub||[]).find(x=>x.id===sid);if(s){const antes=subChave(t);s.done=!s.done;subSyncResp(t,true,antes);save();render()}}
