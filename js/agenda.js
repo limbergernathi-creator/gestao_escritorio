@@ -105,20 +105,27 @@ return `<div><div class="lg" style="align-items:center">${CAT.map(c=>`<label cla
 const qLate=x=>{if(!x.data||x.done)return false;const h=iso(new Date());if(x.data<h)return true;if(x.data>h)return false;const n=new Date();return !!x.hora&&x.hora<tm(n.getHours()*60+n.getMinutes())};
 /* análise etapa 1: ponte do checklist rápido. O item só sai do checklist
    depois de confirmar; cancelar não perde nada e nada é redigitado. */
-let qConv=null; /* {id,mode:'proj'|'cal'} */
+let qConv=null; /* {id,mode:'cal'}: só bloco no calendário (29/12/2026) */
 let qAdding=false; /* checklist 2: card de nova tarefa só aberto ao clicar + Nova tarefa */
 function qAddOpen(){qAdding=true;render();setTimeout(()=>{const e=document.getElementById('qin');if(e)e.focus()},0)}
 function qAddCancel(){qAdding=false;render();setTimeout(()=>{const e=document.getElementById('qaddbtn');if(e)e.focus()},0)}
 function qConvOpen(id,mode){popClose();qConv=qConv&&qConv.id===id&&qConv.mode===mode?null:{id,mode};render()}
-function qMenu(id,btn){const x=db.quick.find(y=>y.id===id);if(!x)return;if(pops&&pops.kind==='qmenu'&&pops.id===id){popClose();return}pops={kind:'qmenu',id};$('#pop').innerHTML=`<div class="ptt" style="cursor:default;font-size:14px">${esc(x.txt)}</div><button type="button" class="rpk" onclick="qConvOpen('${x.id}','proj')">→ Tarefa de projeto</button><button type="button" class="rpk" onclick="qConvOpen('${x.id}','cal')">→ Bloco no calendário</button>`;popPlace(btn.getBoundingClientRect())}
+function qMenu(id,btn){const x=db.quick.find(y=>y.id===id);if(!x)return;if(pops&&pops.kind==='qmenu'&&pops.id===id){popClose();return}pops={kind:'qmenu',id};$('#pop').innerHTML=`<div class="ptt" style="cursor:default;font-size:14px">${esc(x.txt)}</div><button type="button" class="rpk" onclick="qConvOpen('${x.id}','cal')">→ Bloco no calendário</button>`;popPlace(btn.getBoundingClientRect())}
 function qConvCancel(){qConv=null;render()}
-function qToProj(id){const x=db.quick.find(y=>y.id===id);if(!x)return;
-const pid=((document.getElementById('qcproj_'+id)||{}).value)||'';
-const p=db.projects.find(y=>y.id===pid);
-if(!p){toast('Escolha o projeto para virar tarefa. O item continua no checklist.');return}
-db.tasks.push({id:uid(),txt:x.txt,resp:x.pessoa||ap||'',pid:p.id,gp:'',status:ST[0],prazo:x.data||'',obs:''});
-db.quick=db.quick.filter(y=>y.id!==id);qConv=null;save();render();
-toast('Item virou tarefa de '+p.nome+'.')}
+/* reordenar checklist rápido (29/12/2026): arrastar pelo ⠿, mouse e
+   toque, mesma mecânica das configurações. Só troca com item da mesma
+   pessoa e sem data, que é o que aparece no checklist; itens com data
+   e de outras pessoas mantêm a posição no db.quick. */
+function qMover(id,alvoId){
+  if(id===alvoId)return;
+  const de=db.quick.findIndex(x=>x.id===id),para=db.quick.findIndex(x=>x.id===alvoId);
+  if(de<0||para<0)return;
+  const a=db.quick[de],b=db.quick[para];
+  if(a.pessoa!==b.pessoa||a.data||b.data)return;
+  db.quick.splice(de,1);
+  db.quick.splice(db.quick.findIndex(x=>x.id===alvoId)+(de<para?1:0),0,a);
+  save();render();
+}
 function qToCal(id){const x=db.quick.find(y=>y.id===id);if(!x)return;
 const g=i=>((document.getElementById(i)||{}).value)||'';
 const data=g('qcdata_'+id),hora=g('qchora_'+id);
@@ -128,9 +135,8 @@ db.events.push(ev);db.quick=db.quick.filter(y=>y.id!==id);qConv=null;save();
 if(typeof gcalSync==='function')gcalSync(ev);
 render();toast('Item virou bloco no calendário em '+fd(data)+(hora?' às '+hora:'')+'.')}
 const qRow=x=>{const late=qLate(x),cv=qConv&&qConv.id===x.id?qConv.mode:'';
-const panel=cv==='proj'?`<div class="qdt" style="margin-top:10px"><select id="qcproj_${x.id}" class="ci" aria-label="Projeto da tarefa"><option value="">Escolha o projeto…</option>${db.projects.map(p=>`<option value="${p.id}">${esc(p.nome)}</option>`).join('')}</select><button class="btn" onclick="qToProj('${x.id}')">Confirmar tarefa</button><button class="btn ghost" onclick="qConvCancel()">Cancelar</button><small>O item só sai do checklist ao confirmar.</small></div>`
-:cv==='cal'?`<div class="qdt" style="margin-top:10px"><input type="date" id="qcdata_${x.id}" class="qdi" value="${x.data||iso(new Date())}" aria-label="Data do bloco"><input type="time" id="qchora_${x.id}" class="qdi" value="${x.hora||''}" aria-label="Horário do bloco (opcional)"><button class="btn" onclick="qToCal('${x.id}')">Confirmar bloco</button><button class="btn ghost" onclick="qConvCancel()">Cancelar</button><small>Sem horário, fica no topo do dia. O item só sai do checklist ao confirmar.</small></div>`:'';
-return `<div class="qcard${x.done?' qd':''}"><button class="cko qck" onclick="tgQ('${x.id}')" aria-label="Concluir">${x.done?'✓':''}</button><div class="qbd"><input class="qtt" value="${esc(x.txt)}" onchange="setQ('${x.id}','txt',this.value)" aria-label="Item do checklist (clique para editar)"><div class="qdt${late?' late':''}"><svg class="ic" style="width:14px;height:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><input type="date" class="qdi" value="${x.data||''}" onchange="setQ('${x.id}','data',this.value)" aria-label="Data"><input type="time" class="qdi" value="${x.hora||''}" onchange="setQ('${x.id}','hora',this.value)" aria-label="Horário">${late?'<small>atrasado</small>':''}</div>${panel}</div><button class="x qmore" style="padding:0 2px" onpointerdown="event.stopPropagation()" onclick="qMenu('${x.id}',this)" aria-label="Mais opções" title="Mais opções">⋯</button><button class="x" style="padding:0 4px" onclick="delRow('quick','${x.id}',this)" aria-label="Excluir">×</button></div>`};
+const panel=cv==='cal'?`<div class="qdt" style="margin-top:10px"><input type="date" id="qcdata_${x.id}" class="qdi" value="${x.data||iso(new Date())}" aria-label="Data do bloco"><input type="time" id="qchora_${x.id}" class="qdi" value="${x.hora||''}" aria-label="Horário do bloco (opcional)"><button class="btn" onclick="qToCal('${x.id}')">Confirmar bloco</button><button class="btn ghost" onclick="qConvCancel()">Cancelar</button><small>Sem horário, fica no topo do dia. O item só sai do checklist ao confirmar.</small></div>`:'';
+return `<div class="qcard${x.done?' qd':''}" data-cfgdrag="quick" data-cfgid="${x.id}"><span class="hd cfghd" draggable="false" ondragstart="return false" tabindex="0" role="button" aria-label="Arrastar para reordenar ${esc(x.txt)}" title="Arrastar para reordenar" style="touch-action:none;padding-top:2px" onpointerdown="cfgDrag(event,'quick','${x.id}')" onkeydown="cfgDragKey(event,'quick','${x.id}')">⠿</span><button class="cko qck" onclick="tgQ('${x.id}')" aria-label="Concluir">${x.done?'✓':''}</button><div class="qbd"><input class="qtt" value="${esc(x.txt)}" onchange="setQ('${x.id}','txt',this.value)" aria-label="Item do checklist (clique para editar)"><div class="qdt${late?' late':''}"><svg class="ic" style="width:14px;height:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><input type="date" class="qdi" value="${x.data||''}" onchange="setQ('${x.id}','data',this.value)" aria-label="Data"><input type="time" class="qdi" value="${x.hora||''}" onchange="setQ('${x.id}','hora',this.value)" aria-label="Horário">${late?'<small>atrasado</small>':''}</div>${panel}</div><button class="x qmore" style="padding:0 2px" onpointerdown="event.stopPropagation()" onclick="qMenu('${x.id}',this)" aria-label="Mais opções" title="Mais opções">⋯</button><button class="x" style="padding:0 4px" onclick="delRow('quick','${x.id}',this)" aria-label="Excluir">×</button></div>`};
 function setQ(id,f,v){const x=db.quick.find(y=>y.id===id);if(!x)return;x[f]=v;if(f==='hora'&&v&&!x.data)x.data=iso(new Date());if(f==='data'&&!v)x.hora='';if(f==='hora')x.fim=v?tm(Math.min(mins(v)+60,1439)):'';if(x.data&&(f==='data'||f==='hora'))toast('Item movido para o calendário em '+fd(x.data)+(x.hora?' às '+x.hora:'')+'.');save();render()}
 function tgQ(id){const x=db.quick.find(y=>y.id===id);if(!x)return;x.done=true;save();render();setTimeout(()=>{db.quick=db.quick.filter(y=>y.id!==id);save();render()},900)}
 function addQ(txt){txt=txt.trim();if(!txt)return;let d=(document.getElementById('qid')||{}).value||'';const h=(document.getElementById('qit')||{}).value||'';if(h&&!d)d=iso(new Date());db.quick.push({id:'i'+Date.now(),pessoa:ap,txt,done:false,data:d,hora:d?h:'',fim:d&&h?tm(Math.min(mins(h)+60,1439)):''});if(d)toast('Item adicionado ao calendário em '+fd(d)+'.');qAdding=false;save();render();setTimeout(()=>{const e=document.getElementById('qaddbtn');if(e)e.focus()},0)}

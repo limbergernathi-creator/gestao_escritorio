@@ -249,7 +249,7 @@ function homePendencias(){
       `ot='list';oc='${o.id}';nav('orc')`);
   });
   /* tarefa atrasada, qualquer responsável */
-  db.tasks.filter(t=>!dn(t)&&t.prazo&&t.prazo<hoje)
+  db.tasks.filter(t=>t.pid&&!dn(t)&&t.prazo&&t.prazo<hoje) /* avulsa de agenda não entra no resumo (29/12/2026) */
     .sort((a,b)=>a.prazo.localeCompare(b.prazo)).forEach(t=>{
       push(1,'⏰','Tarefa atrasada: '+t.txt,
         [pn(t.pid),t.resp||'sem responsável','prazo '+fd(t.prazo)].filter(Boolean).join(' · '),
@@ -265,7 +265,7 @@ function homeAgendaList(){
   const toE=x=>decoFn({id:x.id,k:'e',data:x.data,hora:x.hora,fim:x.fim,titulo:x.titulo,ok:x.ok,resp:x.resp,cat:catOf(x),pid:x.pid,sub:pn(x.pid)||cn(x.cid)});
   const toT=x=>decoFn({id:x.id,k:'t',data:tkDate(x),hora:x.bi,fim:x.bf,titulo:x.txt,ok:dn(x),resp:x.resp,cat:x.tipo||'Tarefa',pid:x.pid,sub:pn(x.pid)});
   return db.events.filter(x=>x.cat!=='Pessoal'&&x.off!==false).map(toE)
-    .concat(db.tasks.filter(x=>x.resp&&tkDate(x)).map(toT)); /* análise etapa 1: prazo sem horário entra no topo do dia */
+    .concat(db.tasks.filter(x=>x.pid&&x.resp&&tkDate(x)).map(toT)); /* avulsa fica só na agenda da pessoa; prazo sem horário entra no topo do dia */
 }
 function homeAgendaMes(){
   const [y,m]=cm.split('-').map(Number),first=new Date(y,m-1,1),
@@ -383,7 +383,7 @@ function vHome(){
   /* tarefas por status, responsável visível; na coluna Não iniciada só
      entra tarefa com responsável definido (pedido dela, só nessa coluna).
      Contador e "+N tarefas" usam a mesma lista filtrada. */
-  const tks=db.tasks.filter(t=>!dn(t)).sort((a,b)=>String(a.prazo||'9999').localeCompare(String(b.prazo||'9999')));
+  const tks=db.tasks.filter(t=>t.pid&&!dn(t)) /* tarefas avulsas das agendas fora do resumo do escritório (29/12/2026) */.sort((a,b)=>String(a.prazo||'9999').localeCompare(String(b.prazo||'9999')));
   const boardHtml=`<div class="hm-board">${ST.slice(0,3).map(st=>{
     const l=tks.filter(t=>(t.status||ST[0])===st&&(st!==ST[0]||String(t.resp||'').trim()));
     return `<div class="kc" ondragover="event.preventDefault()" ondragenter="this.classList.add('ov')" ondragleave="this.classList.remove('ov')" ondrop="this.classList.remove('ov');dropK(event,'${st}')">
@@ -448,7 +448,7 @@ function vHome(){
   ${pendHtml}
   <h2 style="margin-top:30px">Agenda e cronograma</h2>
   <div style="margin-bottom:34px">${homeAgendaHtml()}</div>
-  <p class="mu" style="font-size:12px;text-align:right">versão 29/12/2026 · template sem resp 1</p>`;
+  <p class="mu" style="font-size:12px;text-align:right">versão 29/12/2026 · subtarefas drag 1</p>`;
 }
 
 /* ================= feriados e cronograma (base existente) ================= */

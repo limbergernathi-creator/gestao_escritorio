@@ -24,11 +24,23 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelect
    ficava draggable era o pai, então o evento nunca disparava na alça e
    arrastar não fazia nada. Aqui a alça captura o ponteiro, o alvo é o
    item sob o dedo/cursor e soltar chama a função de reordenar. */
+function cfgDragDispatch(kind,id,alvoId,scope){
+  if(kind==='etapa'&&typeof reordenarEtapa==='function')reordenarEtapa(id,alvoId);
+  if(kind==='tpl'&&typeof tplMover==='function')tplMover(id,alvoId);
+  if(kind==='quick'&&typeof qMover==='function')qMover(id,alvoId);
+  if(kind==='tplsub'&&typeof tplSubMover==='function')tplSubMover(scope,id,alvoId);
+  if(kind==='sub'&&typeof subMover==='function')subMover(scope,id,alvoId);
+}
 function cfgDrag(ev,kind,id){
-  if(ev.pointerType==='mouse'&&ev.button!==0)return;
+  if(ev.isPrimary===false||(ev.pointerType==='mouse'&&ev.button!==0))return;
   const handle=ev.currentTarget,src=handle.closest('[data-cfgdrag]');
   if(!src)return;
-  ev.preventDefault();
+  const scope=src.getAttribute('data-cfgscope')||'';
+  ev.preventDefault();ev.stopPropagation();
+  try{handle.setPointerCapture(ev.pointerId)}catch(e){}
+  const semDrag=e=>e.preventDefault();
+  document.addEventListener('dragstart',semDrag,true);
+  document.addEventListener('selectstart',semDrag,true);
   let alvo=null;
   src.classList.add('cfgdragging');
   const limpar=()=>{document.querySelectorAll('[data-cfgdrag].dov').forEach(x=>x.classList.remove('dov'))};
@@ -36,19 +48,19 @@ function cfgDrag(ev,kind,id){
     e.preventDefault();
     const el=document.elementFromPoint(e.clientX,e.clientY);
     const cand=el&&el.closest?el.closest('[data-cfgdrag="'+kind+'"]'):null;
-    alvo=cand&&cand!==src?cand:null;
+    /* subtarefa só troca dentro da mesma tarefa/template (scope) */
+    alvo=cand&&cand!==src&&(cand.getAttribute('data-cfgscope')||'')===scope?cand:null;
     limpar();if(alvo)alvo.classList.add('dov');
   };
   const soltar=e=>{
     document.removeEventListener('pointermove',mover);
     document.removeEventListener('pointerup',soltar);
     document.removeEventListener('pointercancel',soltar);
+    document.removeEventListener('dragstart',semDrag,true);
+    document.removeEventListener('selectstart',semDrag,true);
+    try{handle.releasePointerCapture(e.pointerId)}catch(x){}
     src.classList.remove('cfgdragging');limpar();
-    if(e.type==='pointerup'&&alvo){
-      const alvoId=alvo.getAttribute('data-cfgid');
-      if(kind==='etapa'&&typeof reordenarEtapa==='function')reordenarEtapa(id,alvoId);
-      if(kind==='tpl'&&typeof tplMover==='function')tplMover(id,alvoId);
-    }
+    if(e.type==='pointerup'&&alvo)cfgDragDispatch(kind,id,alvo.getAttribute('data-cfgid'),scope);
   };
   document.addEventListener('pointermove',mover,{passive:false});
   document.addEventListener('pointerup',soltar);
@@ -58,12 +70,11 @@ function cfgDragKey(ev,kind,id){
   if(ev.key!=='ArrowUp'&&ev.key!=='ArrowDown')return;
   ev.preventDefault();
   const src=ev.currentTarget.closest('[data-cfgdrag]');if(!src)return;
-  const irmaos=[...document.querySelectorAll('[data-cfgdrag="'+kind+'"]')];
+  const scope=src.getAttribute('data-cfgscope')||'';
+  const irmaos=[...document.querySelectorAll('[data-cfgdrag="'+kind+'"]')].filter(x=>(x.getAttribute('data-cfgscope')||'')===scope);
   const i=irmaos.indexOf(src),j=i+(ev.key==='ArrowUp'?-1:1);
   if(j<0||j>=irmaos.length)return;
-  const alvoId=irmaos[j].getAttribute('data-cfgid');
-  if(kind==='etapa'&&typeof reordenarEtapa==='function')reordenarEtapa(id,alvoId);
-  if(kind==='tpl'&&typeof tplMover==='function')tplMover(id,alvoId);
+  cfgDragDispatch(kind,id,irmaos[j].getAttribute('data-cfgid'),scope);
 }
 /* WhatsApp (28/12/2026): numero limpo, 55 na frente se vier so DDD+numero */
 const waNum=t=>{let d=String(t||'').replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(d.length===10||d.length===11)d='55'+d;return d.length>=12?d:''};

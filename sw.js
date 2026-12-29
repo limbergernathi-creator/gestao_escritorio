@@ -2,7 +2,7 @@
    Estratégia: rede primeiro, cache só como reserva offline.
    Assim versão nova subida no GitHub entra na hora, sem prender cache velho.
    Nunca cacheia Supabase, Google ou qualquer chamada fora do próprio site. */
-var CACHE = 'gestao-nl-v71'; /* template sem resp 1 */
+var CACHE = 'gestao-nl-v74'; /* subtarefas drag 1 */
 var SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'config.js', 'obra.js', 'vendor/supabase.js',
   'icons/app-192.png', 'icons/app-512.png', 'icons/app-maskable-512.png', 'icons/apple-touch-180.png', 'icons/favicon.png', 'icons/favicon-claro.png',
@@ -12,7 +12,7 @@ var SHELL = [
   'js/etapa6.js','js/integracoes.js','js/briefing.js','js/escopo.js','js/convite.js','js/du.js','js/crm.js','js/contas-esc.js','js/analise3.js','js/init.js'
 ];
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) { return Promise.all(SHELL.map(function (u) { return fetch(u, { cache: 'reload' }).then(function (r) { if (r && r.ok) return c.put(u, r); }); })); }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
@@ -25,7 +25,7 @@ self.addEventListener('fetch', function (e) {
   e.respondWith(
     /* Navegação sempre busca a versão nova sem cache HTTP: link de convite
        não pode abrir numa casca antiga guardada no aparelho. */
-    fetch(e.request, e.request.mode === 'navigate' ? { cache: 'no-store' } : undefined).then(function (r) {
+    fetch(e.request, e.request.mode === 'navigate' ? { cache: 'no-store' } : (/\.(?:js|html|webmanifest)$/.test(u.pathname) ? { cache: 'no-cache' } : undefined)).then(function (r) {
       if (r && r.ok) { var cp = r.clone(); caches.open(CACHE).then(function (c) { c.put(e.request, cp); }); }
       return r;
     }).catch(function () {
