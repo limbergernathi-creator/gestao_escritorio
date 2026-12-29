@@ -78,8 +78,13 @@ else if(ev.key==='Backspace'&&!el.textContent.length){ev.preventDefault();if(el.
 function lnDel(btn){const row=btn.closest('.cki'),el=row.querySelector('.cki-t'),c=btn.closest('[data-ln]');if(!c||!el)return;el.dataset.done='1';if(el.dataset.new){row.remove();return}const a=lnArr(c);a.splice(Number(el.dataset.i),1);lnSave(c,a);render()}
 function tplAdd2(){db.tpl.push({id:uid(),v:3,etapa:tps,nome:'Nova tarefa',modo:'',subs:'',tag:'Tarefa',tipo:(tpt==='Arquitetônico'||tpt==='Interiores')?tpt:''});save();render()}
 /* reordenar tarefa do template arrastando: a ordem do db.tpl é a ordem
-   em que as tarefas padrão nascem no projeto */
-function tplMover(id,alvoId){const i=db.tpl.findIndex(x=>x.id===id),j=db.tpl.findIndex(x=>x.id===alvoId);if(i<0||j<0||i===j)return;const [it]=db.tpl.splice(i,1);db.tpl.splice(j,0,it);save();render()}
+   em que as tarefas padrão nascem no projeto. A nuvem ordena pelo _o
+   de cada tarefa: se o _o não acompanhar a lista, o retorno da
+   sincronização desfaz o arrasto (renomear jogava a tarefa pro fim).
+   tplOrd renumera o _o na ordem atual da lista quando ele está
+   faltando, repetido ou fora de ordem; com tudo em ordem, não mexe. */
+function tplOrd(arr){arr=arr||db.tpl;let ok=true;for(let i=0;i<arr.length;i++){if(arr[i]._o==null||(i&&!(arr[i]._o>arr[i-1]._o))){ok=false;break}}if(ok)return false;arr.forEach((x,i)=>x._o=(i+1)*1000);return true}
+function tplMover(id,alvoId){const i=db.tpl.findIndex(x=>x.id===id),j=db.tpl.findIndex(x=>x.id===alvoId);if(i<0||j<0||i===j)return;const [it]=db.tpl.splice(i,1);db.tpl.splice(j,0,it);tplOrd();save();render()}
 /* template não marca responsável: tarefa e subtarefas nascem sem responsável */
 function tplSubsHtml(x,ow){const L=lines(x.subs);return `<div>${L.map((l,i)=>{const h=/^#+\s*/.test(l),t=l.replace(/^#+\s*/,'');return `<div class="cki${h?' hd':''}"${ow?` data-cfgdrag="tplsub" data-cfgid="${i}" data-cfgscope="${x.id}"`:''}>${ow?`<span class="hd cfghd" draggable="false" ondragstart="return false" tabindex="0" role="button" aria-label="Arrastar para reordenar a subtarefa ${esc(t)}" title="Arrastar para reordenar" onpointerdown="cfgDrag(event,'tplsub','${i}')" onkeydown="cfgDragKey(event,'tplsub','${i}')">⠿</span>`:''}${h?'':'<span class="ckc" style="cursor:default"></span>'}<input class="ti" style="flex:1;min-width:0" value="${esc(t)}" ${ow?`onchange="tplSubEdit('${x.id}',${i},this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();tplSubAddFocus('${x.id}')}"`:'readonly'} aria-label="Subtarefa do template">${ow?`<button class="x" onclick="tplSubDel('${x.id}',${i})" aria-label="Remover item">×</button>`:''}</div>`}).join('')}${ow?`<div class="cki cki-add"><span class="ckc" style="opacity:.25;cursor:default"></span><input class="add" id="tsa${x.id}" placeholder="Adicionar subtarefa…  (## no início cria um subtítulo)" onkeydown="if(event.key==='Enter'&&this.value.trim())tplSubAdd('${x.id}',this.value.trim())"></div>`:''}</div>`}
 function tplSubAddFocus(id){setTimeout(()=>{const e=document.getElementById('tsa'+id);if(e&&e.focus)e.focus()},0)}

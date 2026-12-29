@@ -12,7 +12,7 @@ return h}
 function cloudSave(){
 if(!CL.on||!CL.db)return;if(typeof duMode==='function'&&duMode())return;const jobs=[];
 const put=(key,path,fn,sn)=>jobs.push({key,path,fn,sn});
-SHARED.forEach(c=>{const arr=(db[c]||[]).filter(x=>x&&x.id);ordFix(arr);const sn=CL.snap[c]=CL.snap[c]||{},cur={};
+SHARED.forEach(c=>{const arr=(db[c]||[]).filter(x=>x&&x.id);if(c==='tpl'&&typeof tplOrd==='function')tplOrd(arr);ordFix(arr);const sn=CL.snap[c]=CL.snap[c]||{},cur={};
  arr.forEach(x=>{cur[x.id]=1;const s=stab(x);if(sn[x.id]!==s){sn[x.id]=s;put(c+'/'+x.id,c+'/'+x.id,()=>CL.db.doc(c+'/'+x.id).set(clone(x)),()=>{delete sn[x.id]})}});
  Object.keys(sn).forEach(id=>{if(!cur[id]){delete sn[id];put(c+'/'+id,c+'/'+id,()=>CL.db.doc(c+'/'+id).delete(),()=>{})}})});
 const sm=CL.snap.meta=CL.snap.meta||{};
