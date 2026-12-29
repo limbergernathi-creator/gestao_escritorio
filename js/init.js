@@ -25,6 +25,6 @@ document.addEventListener('mousemove',e=>{const i=e.target;if(i&&i.tagName==='IN
 document.addEventListener('keydown',e=>{if(e.key==='Escape')popClose()});
 try{if(localStorage.getItem('nl-sb2')!=='0')document.body.classList.add('sbc')}catch(e){document.body.classList.add('sbc')}
 if(typeof ensureProprietario==='function')ensureProprietario();
-if(typeof seedFrm==='function')seedFrm();seedTpl();seedCkt();seedCkt2();seedTipoTpl();seedOrcTpl();applyLook();initFile();cloudInit();
+if(typeof seedFrm==='function')seedFrm();seedTpl();seedCkt();seedCkt2();seedTipoTpl();seedOrcTpl();if(typeof seed3dTpl==='function')seed3dTpl();applyLook();initFile();cloudInit();
 setInterval(tickT,1000);
 render();

@@ -354,7 +354,7 @@ function entAprSync(p){
     if(e.status==='aguardando'&&!a){
       const etapa=(typeof stgL==='function'?(stgL(p).find(x=>x.k===e.etapaK)||{}).n:'')||'';
       a={id:uid(),pid:p.id,tipo:'Aprovação',entId:e.id,marcoId:marco?marco.id:'',
-        titulo:'Aprovar entrega '+e.nome+(etapa?' · '+etapa:''),
+        titulo:'Aprovar entrega '+e.nome+(etapa?' · '+etNome(etapa):''),
         desc:'Confira a entrega '+e.nome+(e.data?' de '+fd(e.data):'')+' e aprove ou solicite ajustes por aqui.',
         prazoDias:marco?marco.prazoDias:5,prazo:marco?marco.prazo:'',
         status:'Aguardando',resposta:''};

@@ -144,13 +144,13 @@ function marcoStatusTxt(m){
 function marcoRowHtml(p,m,edit){
   const hoje=iso(new Date()),venc=marcoAberto(m)&&m.prazo&&m.prazo<hoje;
   const et=(stgL(p).find(x=>x.k===m.etapaK)||{}).n||'';
-  if(!edit)return `<div class="hm-marco${venc?' venc':''}${marcoAberto(m)?'':' ok'}"><span class="hm-mdot">◆</span><span><b>${esc(m.titulo)}</b><small>${esc(m.tipo)} · responsável: cliente${et?' · etapa '+esc(et):''} · ${esc(marcoStatusTxt(m))}</small></span></div>`;
+  if(!edit)return `<div class="hm-marco${venc?' venc':''}${marcoAberto(m)?'':' ok'}"><span class="hm-mdot">◆</span><span><b>${esc(m.titulo)}</b><small>${esc(m.tipo)} · responsável: cliente${et?' · etapa '+esc(etNome(et)):''} · ${esc(marcoStatusTxt(m))}</small></span></div>`;
   return `<div class="hm-marco ed${venc?' venc':''}${marcoAberto(m)?'':' ok'}">
     <span class="hm-mdot">◆</span>
     <div class="hm-mfields">
       <input class="ci" style="flex:2;min-width:170px" value="${esc(m.titulo)}" onchange="marcoSet('${p.id}','${m.id}','titulo',this.value)" aria-label="O que o cliente precisa responder">
       <select class="ci" onchange="marcoSet('${p.id}','${m.id}','tipo',this.value)" aria-label="Tipo do prazo do cliente">${MARCO_TIPOS.map(t=>`<option${t===m.tipo?' selected':''}>${t}</option>`).join('')}</select>
-      <select class="ci" onchange="marcoSet('${p.id}','${m.id}','etapaK',this.value)" aria-label="Etapa do marco">${stgL(p).map(x=>`<option value="${x.k}"${x.k===m.etapaK?' selected':''}>${esc(x.n)}</option>`).join('')}</select>
+      <select class="ci" onchange="marcoSet('${p.id}','${m.id}','etapaK',this.value)" aria-label="Etapa do marco">${stgL(p).map(x=>`<option value="${x.k}"${x.k===m.etapaK?' selected':''}>${esc(etNome(x.n))}</option>`).join('')}</select>
       <label class="hm-mdias"><input type="number" min="1" class="ci" style="width:64px" value="${m.prazoDias||5}" onchange="marcoSet('${p.id}','${m.id}','prazoDias',this.value)" aria-label="Prazo em dias úteis"> dias úteis</label>
       <input type="date" class="ci" value="${m.prazo||''}" onchange="marcoSet('${p.id}','${m.id}','prazo',this.value)" aria-label="Prazo do cliente">
       <span class="hm-mst${venc?' late':''}">${esc(marcoStatusTxt(m))}</span>
@@ -174,7 +174,7 @@ function marcosHtml(p){
     ${(p.pausas||[]).length?`<p class="more" style="padding:6px 0 0">Ajustes anteriores por espera do cliente: ${p.pausas.map(x=>'+'+x.dias+' dia(s) útil(eis) ('+fd(x.ini)+' a '+fd(x.fim)+')').join(' · ')}</p>`:''}
     ${ow?`<div class="hm-madd">
       <input class="ci" id="mc-tit-${p.id}" style="flex:2;min-width:190px" placeholder="+ Prazo do cliente (ex.: aprovar o 3D R00)" onkeydown="if(event.key==='Enter')marcoAdd('${p.id}')">
-      <label class="hm-mdias">etapa <select class="ci" id="mc-et-${p.id}" aria-label="Etapa a que o marco se liga">${stgL(p).map(x=>`<option value="${x.k}"${x.n===p.etapa?' selected':''}>${esc(x.n)}</option>`).join('')}</select></label>
+      <label class="hm-mdias">etapa <select class="ci" id="mc-et-${p.id}" aria-label="Etapa a que o marco se liga">${stgL(p).map(x=>`<option value="${x.k}"${x.n===p.etapa?' selected':''}>${esc(etNome(x.n))}</option>`).join('')}</select></label>
       <label class="hm-mdias"><input type="number" min="1" class="ci" id="mc-dias-${p.id}" style="width:64px" value="5" aria-label="Prazo em dias úteis"> dias úteis</label>
       <button class="btn" onclick="marcoAdd('${p.id}')">Adicionar marco do cliente</button>
     </div>`:''}
@@ -422,7 +422,7 @@ function vHome(){
       const tk=db.tasks.filter(t=>t.pid===p.id),d=tk.filter(dn).length,pct=tk.length?Math.round(d/tk.length*100):0;
       return `<div class="hm-proj">
         <button class="nm" onclick="nav('project','${p.id}')">${esc(p.nome)}</button>
-        <small>${esc(cn(p.cid))}${cn(p.cid)?' · ':''}${esc(p.etapa)}${typeof projTagsHtml==='function'?projTagsHtml(p):''}${typeof agPill==='function'?agPill(p):''}</small>
+        <small>${esc(cn(p.cid))}${cn(p.cid)?' · ':''}${esc(etNome(p.etapa))}${typeof projTagsHtml==='function'?projTagsHtml(p):''}${typeof agPill==='function'?agPill(p):''}</small>
         <div class="sp"><div class="pb"><i style="width:${pct}%"></i></div><span>${d}/${tk.length} · ${pct}%</span></div>
       </div>`;
     }).join(''):'<p class="empty" style="padding:6px 0">Cadastre um projeto para acompanhá-lo aqui.</p>'}
@@ -448,7 +448,7 @@ function vHome(){
   ${pendHtml}
   <h2 style="margin-top:30px">Agenda e cronograma</h2>
   <div style="margin-bottom:34px">${homeAgendaHtml()}</div>
-  <p class="mu" style="font-size:12px;text-align:right">versão 29/12/2026 · icone app logo 2</p>`;
+  <p class="mu" style="font-size:12px;text-align:right">versão 29/12/2026 · subtarefa resp 3d 1</p>`;
 }
 
 /* ================= feriados e cronograma (base existente) ================= */

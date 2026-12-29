@@ -434,15 +434,22 @@ function adicionarStatus(v){
   st.push(v);
   db.look=db.look||{};db.look.status=st;save();syncEtSt();render();
 }
+function reordenarEtapa(k,alvoK){
+  const et=etapasAtuais(),i=et.findIndex(x=>x.k===k),j=et.findIndex(x=>x.k===alvoK);
+  if(i<0||j<0||i===j)return;
+  const [it]=et.splice(i,1);et.splice(j,0,it);
+  db.look=db.look||{};db.look.etapas=et;save();syncEtSt();render();
+}
 function etStHtml(){
   const et=etapasAtuais(),st=statusAtuais();
   return `<h4 class="qh">Etapas padrão do projeto</h4>
-  ${et.map(x=>`<div class="tctop" style="margin:0 0 6px"><input class="ci" style="flex:1;min-width:180px" value="${esc(x.n)}" onchange="renomearEtapa('${x.k}',this.value)" aria-label="Nome da etapa"></div>`).join('')}
+  <p class="more" style="margin:0 0 8px">Arraste pelo ⠿ para reordenar. A nova ordem vale para os próximos projetos e para as pílulas do template; os projetos existentes mantêm a ordem deles.</p>
+  ${et.map(x=>`<div class="tctop" style="margin:0 0 6px" ondragover="event.preventDefault();this.classList.add('dov')" ondragleave="this.classList.remove('dov')" ondragend="this.removeAttribute('draggable')" ondrop="this.classList.remove('dov');reordenarEtapa(event.dataTransfer.getData('text'),'${x.k}')"><span class="hd" title="Arrastar para reordenar" onmousedown="this.closest('.tctop').setAttribute('draggable','true')" ondragstart="event.dataTransfer.setData('text','${x.k}')">⠿</span><input class="ci" style="flex:1;min-width:180px" value="${esc(x.n)}" onchange="renomearEtapa('${x.k}',this.value)" aria-label="Nome da etapa"></div>`).join('')}
   <div class="tctop"><input class="ci" style="flex:1;min-width:180px" placeholder="+ Nova etapa padrão (Enter)" onkeydown="if(event.key==='Enter')adicionarEtapa(this.value)"></div>
   <h4 class="qh" style="margin-top:18px">Status das tarefas</h4>
   ${st.map((x,i)=>`<div class="tctop" style="margin:0 0 6px"><span class="pill ${stc(x)}" style="margin:0">${esc(x)}</span><input class="ci" style="flex:1;min-width:180px" value="${esc(x)}" onchange="renomearStatus(${i},this.value)" aria-label="Nome do status">${x===ST_DONE?'<small class="mu">conclui a tarefa</small>':''}</div>`).join('')}
   <div class="tctop"><input class="ci" style="flex:1;min-width:180px" placeholder="+ Novo status (Enter)" onkeydown="if(event.key==='Enter')adicionarStatus(this.value)"></div>
-  <p class="more" style="margin-top:10px">Renomear atualiza projetos, tarefas, horas e modelos que usam o nome antigo, sem orfanar nada. Etapa ou status novo entra nos próximos projetos e nas listas de escolha; os projetos existentes mantêm as etapas deles (dá para ajustar dentro de cada projeto). Excluir padrão não é oferecido de propósito, para não quebrar o que já existe.</p>`;
+  <p class="more" style="margin-top:10px">Renomear atualiza projetos, tarefas, horas e o template que usam o nome antigo, sem orfanar nada. Etapa ou status novo entra nos próximos projetos e nas listas de escolha; os projetos existentes mantêm as etapas deles (dá para ajustar dentro de cada projeto). Excluir padrão não é oferecido de propósito, para não quebrar o que já existe.</p>`;
 }
 
 /* ================= cores do sistema (aba única) ================= */

@@ -352,7 +352,7 @@ body.duguest main{max-width:1150px;margin:0 auto}
 .nt h2{font-size:20px;margin:14px 0 6px}.ntb{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}.ntb button{cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:4px 11px;font:inherit;font-size:13px}
 ul.cl{list-style:none;padding-left:2px}ul.cl>li:before{content:'';display:inline-block;width:14px;height:14px;border:1.5px solid var(--nude);border-radius:4px;margin-right:9px;vertical-align:-2px;background:#fff;cursor:pointer}
 ul.cl>li.done{text-decoration:line-through;color:var(--muted)}ul.cl>li.done:before{background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.5l3 3 5-6' fill='none' stroke='%23815d46' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/10px no-repeat}
-.subs{margin:0 0 6px 34px;padding:6px 0 10px;border-bottom:1px solid var(--line)}.sbr{display:flex;gap:8px;align-items:center;padding:2px 0}.sbr.dn .cko{background:#815d46;border-color:#815d46;border-style:solid}.subs .add{font:inherit;font-size:15px;line-height:1.5;padding:2px 4px!important;margin-top:2px}.subs .add::placeholder{font-size:15px;line-height:1.5}.sb>.add,.kc .add,.cks>.add,.cki-add .add{font-size:15px;line-height:1.5}.sb>.add::placeholder,.kc .add::placeholder,.cks>.add::placeholder,.cki-add .add::placeholder{font-size:15px;line-height:1.5}
+.sresp{width:150px;flex:0 1 150px;font-size:12px;padding:3px 6px}@media(max-width:640px){.sresp{width:112px;flex-basis:112px}}.sbr .ti{flex:1;min-width:0}.subs{margin:0 0 6px 34px;padding:6px 0 10px;border-bottom:1px solid var(--line)}.sbr{display:flex;gap:8px;align-items:center;padding:2px 0}.sbr.dn .cko{background:#815d46;border-color:#815d46;border-style:solid}.subs .add{font:inherit;font-size:15px;line-height:1.5;padding:2px 4px!important;margin-top:2px}.subs .add::placeholder{font-size:15px;line-height:1.5}.sb>.add,.kc .add,.cks>.add,.cki-add .add{font-size:15px;line-height:1.5}.sb>.add::placeholder,.kc .add::placeholder,.cks>.add::placeholder,.cki-add .add::placeholder{font-size:15px;line-height:1.5}
 .sl2{display:flex;gap:8px;align-items:center;padding-left:4px}.amb{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px;font-size:13px;color:var(--muted)}
 .tcard{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}.tcard h3{margin:0 0 8px;font-size:14px}.tctop{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
 .tcs{width:100%;min-height:96px;font-family:inherit;padding:8px;resize:vertical}.tcb{display:flex;gap:8px;margin-top:8px}.sw{width:24px;height:24px;border-radius:50%;border:2px solid var(--surface);cursor:pointer;box-shadow:0 0 0 1px var(--line)}
@@ -778,9 +778,16 @@ main>.tabs2:not(.sub) button.on{background-image:none}
 
 /* lote 27/12 noite: check verde so nas tarefas, obs ao lado do nome */
 .tr.dn .cko,.sbr.dn .cko{background:var(--ok);border-color:var(--ok)}
-.tnrow{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
-.tnrow .ti{flex:1 1 180px;width:auto;min-width:0}
-.tnrow .to{flex:1 1 140px;width:auto;min-width:0}
+.tnrow{display:flex;gap:10px;align-items:baseline;flex-wrap:nowrap;min-width:0}
+.tnrow .ti{flex:3 1 0;width:auto;min-width:0}
+.tnrow .to{flex:5 1 0;width:auto;min-width:0}
+.cks-t.tpl-t{font-size:15px;font-weight:600;letter-spacing:0;text-transform:none}
+.cks.dov,.tctop.dov{box-shadow:0 -2px 0 var(--brand)}
+.tr{width:100%;box-sizing:border-box;min-width:0}
+.tr>*{min-width:0}
+.tr .dtw input{max-width:100%;box-sizing:border-box}
+.tr select.ci{width:100%;min-width:0;box-sizing:border-box}
+@media (max-width:820px){.tnrow{flex-wrap:wrap}.tnrow .ti{flex:1 1 100%}.tnrow .to{flex:1 1 100%}}
 .tr .tmi{border:0;font:inherit;font-size:12.5px}
 /* lista de compras por ambiente, editavel na linha */
 .cpbar{display:flex;align-items:flex-start;gap:8px}
@@ -1160,7 +1167,7 @@ main>.tabs2:not(.sub) button{padding:10px 14px 11px;font-size:13.5px}
 <input type="file" id="fileU" accept="image/*" hidden>
 <div id="toast" class="toast" hidden></div>
 <dialog id="dlg"><form id="frm"></form></dialog>
-<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="color:#3b3028;background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">O link do convite expirou ou já foi usado. Alguns aplicativos de e-mail abrem o link sozinhos antes de você. Digite seu e-mail acima e toque em <b>Receber novo link</b> para criar sua senha.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Cheguei pelo convite, criar minha senha</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 29/12/2026 · icone app logo 2</p></form></div>
+<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="color:#3b3028;background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">O link do convite expirou ou já foi usado. Alguns aplicativos de e-mail abrem o link sozinhos antes de você. Digite seu e-mail acima e toque em <b>Receber novo link</b> para criar sua senha.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Cheguei pelo convite, criar minha senha</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 29/12/2026 · subtarefa resp 3d 1</p></form></div>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="obra.js"></script>
@@ -1217,7 +1224,7 @@ function escHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){r
 function showPassword(sess){
  if(pwShown||started)return;pwShown=true;
  var email=(sess&&sess.user&&sess.user.email)||'';
- L.innerHTML='<form class="lbx" id="pwf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>'+(authType==='recovery'?'Criar nova senha':'Criar sua senha')+'</h2><p>'+(email?'Acesso para <b>'+escHtml(email)+'</b>. ':'')+'Escolha a senha que você vai usar para entrar no sistema.</p><label for="pwn">Nova senha</label><input id="pwn" type="password" autocomplete="new-password" minlength="8" required><label for="pwc">Repita a senha</label><input id="pwc" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Salvar senha e entrar</button><button type="button" id="pwskip" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px">Entrar sem criar senha agora</button><div class="err" id="pwx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 29/12/2026 · icone app logo 2</p></form>';
+ L.innerHTML='<form class="lbx" id="pwf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>'+(authType==='recovery'?'Criar nova senha':'Criar sua senha')+'</h2><p>'+(email?'Acesso para <b>'+escHtml(email)+'</b>. ':'')+'Escolha a senha que você vai usar para entrar no sistema.</p><label for="pwn">Nova senha</label><input id="pwn" type="password" autocomplete="new-password" minlength="8" required><label for="pwc">Repita a senha</label><input id="pwc" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Salvar senha e entrar</button><button type="button" id="pwskip" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px">Entrar sem criar senha agora</button><div class="err" id="pwx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 29/12/2026 · subtarefa resp 3d 1</p></form>';
  L.style.display='flex';
  document.getElementById('pwskip').addEventListener('click',function(){try{history.replaceState(null,'',location.pathname)}catch(err){}start(sess)});
  document.getElementById('pwf').addEventListener('submit',async function(e){
@@ -1257,7 +1264,7 @@ function showAccessPanel(kind,notice){
  +'<label for="ace">E-mail</label><input id="ace" type="email" autocomplete="email" required value="'+escHtml(em)+'">'
  +'<button type="submit" id="acsend">Receber novo link</button>'
  +'<div id="acmsg" aria-live="polite" style="display:'+(notice?'block':'none')+';color:#3b3028;background:#f6e3d8;border:1px solid #d8c9ae;border-radius:12px;padding:12px;margin-top:14px;font-size:14px;line-height:1.5">'+(notice||'')+'</div>'
- +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 29/12/2026 · icone app logo 2</p>'
+ +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 29/12/2026 · subtarefa resp 3d 1</p>'
  +'<button type="button" id="acback" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px;width:100%">Voltar pra tela de login</button></form>';
  L.style.display='flex';
  var inp=document.getElementById('ace');inp.focus();
