@@ -30,6 +30,8 @@ function cfgDragDispatch(kind,id,alvoId,scope){
   if(kind==='quick'&&typeof qMover==='function')qMover(id,alvoId);
   if(kind==='tplsub'&&typeof tplSubMover==='function')tplSubMover(scope,id,alvoId);
   if(kind==='sub'&&typeof subMover==='function')subMover(scope,id,alvoId);
+  if(kind==='ckln'&&typeof lnMover==='function')lnMover(scope,id,alvoId);
+  if(kind==='ckitem'&&typeof ckMover==='function')ckMover(scope,id,alvoId);
 }
 function cfgDrag(ev,kind,id){
   if(ev.isPrimary===false||(ev.pointerType==='mouse'&&ev.button!==0))return;
