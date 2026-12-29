@@ -59,8 +59,6 @@ function seedTpl(){if(db.tpl&&db.tpl.some(x=>x.v>=2))return;if(CL.on&&!CL.owner)
 {etapa:GN[3],nome:'Inserir documentos no portal',modo:'',subs:''},
 {etapa:GN[3],nome:'Solicitar aprovação cliente',modo:'',subs:''},
 {etapa:GN[5]||'Obra',nome:'Acompanhamento de obra',modo:'',subs:''}].map(x=>Object.assign({id:uid(),v:2},x));save()}
-const donaNome=()=>{const o=(db.people||[]).find(x=>x.papel==='Proprietária'||x.roleId==='proprietario');return o?o.nome:((typeof ME==='function'&&ME())||'')};
-const respTpl=v=>v==='@dona'?donaNome():(v||'');
 const subProxima=t=>(t.sub||[]).find(x=>!x.done);
 const subChave=t=>{const x=subProxima(t);return x?x.id+'|'+(x.resp||''):''};
 /* subtarefa com responsável próprio: a bola da tarefa segue a próxima
@@ -69,13 +67,13 @@ function subSyncResp(t,avisar,antes){if(!t)return;const prox=subProxima(t);
 if((t.sub||[]).some(x=>x.resp))t.resp=prox?(prox.resp||''):(((t.sub||[])[t.sub.length-1]||{}).resp||t.resp||'');
 const me=typeof ME==='function'?ME():'';
 if(avisar&&prox&&prox.resp&&prox.resp!==me&&subChave(t)!==antes&&typeof notify==='function')notify(prox.resp,'Sua vez: '+prox.txt+' em “'+t.txt+'”',t.pid,'project:'+t.pid)}
-function seed3dTpl(){if(typeof CL!=='undefined'&&CL.on&&!CL.owner)return;db.tpl=db.tpl||[];db.look=db.look||{};if(db.look.tpl3dV)return;
-const subs='Modelagem\nRevisão interna\nAjustes\nRender',subResp=['@dona','','@dona','@dona'],norm=x=>String(x||'').trim().toLowerCase();
+function seed3dTpl(){if(typeof CL!=='undefined'&&CL.on&&!CL.owner)return;db.tpl=db.tpl||[];db.look=db.look||{};let limpou=false;db.tpl.forEach(x=>{if('subResp' in x){delete x.subResp;limpou=true}if('resp' in x){delete x.resp;limpou=true}});if(db.look.tpl3dV){if(limpou)save();return}
+const subs='Modelagem\nRevisão interna\nAjustes\nRender',norm=x=>String(x||'').trim().toLowerCase();
 ['R00','R01'].forEach(r=>{const nome='3D '+r+' {ambiente}';let x=db.tpl.find(y=>norm(y.nome)===norm(nome))||(r==='R00'?db.tpl.find(y=>norm(y.nome)==='3d | r00'):null);
-if(x){x.nome=nome;x.modo='amb';x.subs=subs;x.subResp=subResp.slice();x.tag=x.tag||'Tarefa'}
-else{x={id:uid(),v:3,etapa:GN[2],nome,modo:'amb',subs,subResp:subResp.slice(),tag:'Tarefa',tipo:''};const i=db.tpl.findIndex(y=>norm(y.nome)==='3d r00 {ambiente}');if(r==='R01'&&i>=0)db.tpl.splice(i+1,0,x);else db.tpl.push(x)}});
+if(x){x.nome=nome;x.modo='amb';x.subs=subs;x.tag=x.tag||'Tarefa'}
+else{x={id:uid(),v:3,etapa:GN[2],nome,modo:'amb',subs,tag:'Tarefa',tipo:''};const i=db.tpl.findIndex(y=>norm(y.nome)==='3d r00 {ambiente}');if(r==='R01'&&i>=0)db.tpl.splice(i+1,0,x);else db.tpl.push(x)}});
 db.look.tpl3dV=1;save()}
-function mkTask(pid,tp,a){const sub=lines(tp.subs).map((txt,i)=>({id:uid(),txt,done:false,resp:respTpl((tp.subResp||[])[i])}));return {id:uid(),txt:tp.nome.replace(/\{ambiente\}/g,a||'').trim(),resp:(sub.find(x=>x.resp)||{}).resp||'',pid,gp:tp.etapa,status:ST[0],prazo:'',obs:'',amb:a||'',tipo:(typeof TAGT!=='undefined'&&TAGT.includes(tp.tag))?tp.tag:'Tarefa',sub}}
+function mkTask(pid,tp,a){const sub=lines(tp.subs).map(txt=>({id:uid(),txt,done:false,resp:''}));return {id:uid(),txt:tp.nome.replace(/\{ambiente\}/g,a||'').trim(),resp:'',pid,gp:tp.etapa,status:ST[0],prazo:'',obs:'',amb:a||'',tipo:(typeof TAGT!=='undefined'&&TAGT.includes(tp.tag))?tp.tag:'Tarefa',sub}}
 
 function expand(pid,tp){const p=db.projects.find(x=>x.id===pid)||{};if(!tplOk(tp,p))return [];
 /* modelos por tipo: tarefa padrao cai na etapa do seu tipo (comum fica no
@@ -99,7 +97,7 @@ function subEdit(tid,sid,v){const t=tk_(tid),s=t&&(t.sub||[]).find(x=>x.id===sid
 function subRespSet(tid,sid,v){const t=tk_(tid),s=t&&(t.sub||[]).find(x=>x.id===sid);if(s){const antes=subChave(t);s.resp=v;subSyncResp(t,true,antes);save();render()}}
 function subDel(tid,sid){const t=tk_(tid);if(t){const antes=subChave(t);t.sub=(t.sub||[]).filter(x=>x.id!==sid);subSyncResp(t,true,antes);save();render()}}
 function subAdd(tid,txt){txt=txt.trim();const t=tk_(tid);if(!t||!txt)return;const antes=subChave(t);(t.sub=t.sub||[]).push({id:uid(),txt,done:false,resp:''});subSyncResp(t,true,antes);save();render();setTimeout(()=>{const e=document.getElementById('sa'+tid);if(e&&e.focus)e.focus()},0)}
-function applyChk(tid,tplId){const t=tk_(tid),tp=db.tpl.find(x=>x.id===tplId);if(!t||!tp)return;const antes=subChave(t);t.sub=t.sub||[];lines(tp.subs).forEach((l,i)=>{const resp=respTpl((tp.subResp||[])[i]),x=t.sub.find(y=>y.txt===l);if(x){if(resp&&!x.resp)x.resp=resp}else t.sub.push({id:uid(),txt:l,done:false,resp})});subSyncResp(t,true,antes);save();render()}
+function applyChk(tid,tplId){const t=tk_(tid),tp=db.tpl.find(x=>x.id===tplId);if(!t||!tp)return;const antes=subChave(t);t.sub=t.sub||[];lines(tp.subs).forEach(l=>{if(!t.sub.find(y=>y.txt===l))t.sub.push({id:uid(),txt:l,done:false,resp:''})});subSyncResp(t,true,antes);save();render()}
 function dupTask(id){const t=tk_(id);if(!t)return;const c=JSON.parse(JSON.stringify(t));c.id=uid();c.txt=t.txt+' (cópia)';c.status=ST[0];c.bd='';c.bi='';c.bf='';delete c.gcalId;delete c.gcalSig;c.sub=(c.sub||[]).map(x=>({id:uid(),txt:x.txt,done:false,resp:x.resp||''}));subSyncResp(c,false);db.tasks.splice(db.tasks.indexOf(t)+1,0,c);tOp[c.id]=true;save();render()}
 function subPanel(t){const prox=subProxima(t),ps=typeof people==='function'?people():[];
 return `<div class="subs">${(t.sub||[]).map(x=>`<div class="sbr${x.done?' dn':''}"><button class="cko" onclick="subToggle('${t.id}','${x.id}')" aria-label="Concluir">${x.done?'✓':''}</button><input class="ti" value="${esc(x.txt)}" onchange="subEdit('${t.id}','${x.id}',this.value)" aria-label="Subtarefa">${prox&&prox.id===x.id?'<span class="chip" title="Próxima subtarefa aberta">agora</span>':''}<select class="ci sresp" onchange="subRespSet('${t.id}','${x.id}',this.value)" aria-label="Responsável da subtarefa" title="Responsável da subtarefa"><option value="">Sem responsável</option>${[...new Set([...ps,x.resp].filter(Boolean))].map(n=>`<option${n===x.resp?' selected':''}>${esc(n)}</option>`).join('')}</select><button class="x" onclick="subDel('${t.id}','${x.id}')" aria-label="Remover">×</button></div>`).join('')}<input class="add" id="sa${t.id}" placeholder="+ Subtarefa (Enter)" onkeydown="if(event.key==='Enter')subAdd('${t.id}',this.value)"></div>`}

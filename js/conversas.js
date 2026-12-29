@@ -25,7 +25,7 @@ function lookHex(k,v){v=(v||'').trim();if(v&&v[0]!=='#')v='#'+v;if(v&&!hexOk(v))
 function lookSet(k,v){db.look=db.look||{};if(v)db.look[k]=v;else delete db.look[k];save();applyLook();render()}
 function tplSet(id,f,v,rr){const x=db.tpl.find(t=>t.id===id);if(x){x[f]=v;save();if(rr)render()}}
 function tplAdd(){db.tpl.push({id:uid(),v:2,etapa:GN[0],nome:'Nova tarefa',modo:'',subs:'',tag:'Tarefa'});save();render()}
-function tplDup(id){const x=db.tpl.find(t=>t.id===id);if(x){db.tpl.splice(db.tpl.indexOf(x)+1,0,Object.assign(JSON.parse(JSON.stringify(x)),{id:uid(),nome:x.nome+' (cópia)'}));save();render()}}
+function tplDup(id){const x=db.tpl.find(t=>t.id===id);if(x){const c=Object.assign(JSON.parse(JSON.stringify(x)),{id:uid(),nome:x.nome+' (cópia)'});delete c.subResp;delete c.resp;db.tpl.splice(db.tpl.indexOf(x)+1,0,c);save();render()}}
 function tplDel(id,btn){if(!sure(btn,'tpl'+id))return;db.tpl=db.tpl.filter(t=>t.id!==id);save();render()}
 function vCfgLegacy(){
 const c=db.look||{},tabs=`<div class="tabs2"><button class="${cft==='ap'?'on':''}" onclick="cft='ap';render()">Aparência</button><button class="${cft==='tp'?'on':''}" onclick="cft='tp';render()">Template de projeto</button></div>`;

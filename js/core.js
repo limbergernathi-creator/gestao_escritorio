@@ -19,6 +19,52 @@ const ajuda=(txt,label)=>`<span class="ajuda"><button type="button" class="ajuda
 function ajudaToggle(btn){const w=btn.parentElement,aberta=w.classList.toggle('aberta');btn.setAttribute('aria-expanded',aberta?'true':'false');document.querySelectorAll('.ajuda.aberta').forEach(x=>{if(x!==w){x.classList.remove('aberta');const b=x.querySelector('.ajuda-btn');if(b)b.setAttribute('aria-expanded','false')}})}
 document.addEventListener('click',e=>{if(!(e.target.closest&&e.target.closest('.ajuda')))document.querySelectorAll('.ajuda.aberta').forEach(x=>{x.classList.remove('aberta');const b=x.querySelector('.ajuda-btn');if(b)b.setAttribute('aria-expanded','false')})});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.ajuda.aberta').forEach(x=>x.classList.remove('aberta'))});
+/* Reordenar nas configurações (29/12/2026): arrastar por Pointer Events,
+   mouse e toque. O HTML5 drag antigo punha ondragstart na alça, mas quem
+   ficava draggable era o pai, então o evento nunca disparava na alça e
+   arrastar não fazia nada. Aqui a alça captura o ponteiro, o alvo é o
+   item sob o dedo/cursor e soltar chama a função de reordenar. */
+function cfgDrag(ev,kind,id){
+  if(ev.pointerType==='mouse'&&ev.button!==0)return;
+  const handle=ev.currentTarget,src=handle.closest('[data-cfgdrag]');
+  if(!src)return;
+  ev.preventDefault();
+  let alvo=null;
+  src.classList.add('cfgdragging');
+  const limpar=()=>{document.querySelectorAll('[data-cfgdrag].dov').forEach(x=>x.classList.remove('dov'))};
+  const mover=e=>{
+    e.preventDefault();
+    const el=document.elementFromPoint(e.clientX,e.clientY);
+    const cand=el&&el.closest?el.closest('[data-cfgdrag="'+kind+'"]'):null;
+    alvo=cand&&cand!==src?cand:null;
+    limpar();if(alvo)alvo.classList.add('dov');
+  };
+  const soltar=e=>{
+    document.removeEventListener('pointermove',mover);
+    document.removeEventListener('pointerup',soltar);
+    document.removeEventListener('pointercancel',soltar);
+    src.classList.remove('cfgdragging');limpar();
+    if(e.type==='pointerup'&&alvo){
+      const alvoId=alvo.getAttribute('data-cfgid');
+      if(kind==='etapa'&&typeof reordenarEtapa==='function')reordenarEtapa(id,alvoId);
+      if(kind==='tpl'&&typeof tplMover==='function')tplMover(id,alvoId);
+    }
+  };
+  document.addEventListener('pointermove',mover,{passive:false});
+  document.addEventListener('pointerup',soltar);
+  document.addEventListener('pointercancel',soltar);
+}
+function cfgDragKey(ev,kind,id){
+  if(ev.key!=='ArrowUp'&&ev.key!=='ArrowDown')return;
+  ev.preventDefault();
+  const src=ev.currentTarget.closest('[data-cfgdrag]');if(!src)return;
+  const irmaos=[...document.querySelectorAll('[data-cfgdrag="'+kind+'"]')];
+  const i=irmaos.indexOf(src),j=i+(ev.key==='ArrowUp'?-1:1);
+  if(j<0||j>=irmaos.length)return;
+  const alvoId=irmaos[j].getAttribute('data-cfgid');
+  if(kind==='etapa'&&typeof reordenarEtapa==='function')reordenarEtapa(id,alvoId);
+  if(kind==='tpl'&&typeof tplMover==='function')tplMover(id,alvoId);
+}
 /* WhatsApp (28/12/2026): numero limpo, 55 na frente se vier so DDD+numero */
 const waNum=t=>{let d=String(t||'').replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(d.length===10||d.length===11)d='55'+d;return d.length>=12?d:''};
 const waHref=t=>{const n=waNum(t);return n?'https://wa.me/'+n:''};
