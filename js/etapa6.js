@@ -583,7 +583,7 @@ function atualizaFavicon(src){
   if(src===_favSrc)return;_favSrc=src;
   const escuro=document.getElementById('favicon-dark'),claro=document.getElementById('favicon-light');
   if(!escuro||!claro)return;
-  if(!src){escuro.href='icons/favicon.png';claro.href='icons/favicon-claro.png';return}
+  if(!src){escuro.href='icons/favicon.png?v=2';claro.href='icons/favicon-claro.png?v=2';return}
   const im=new Image();
   im.onload=()=>{
     if(_favSrc!==src)return;

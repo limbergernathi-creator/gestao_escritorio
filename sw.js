@@ -2,10 +2,10 @@
    Estratégia: rede primeiro, cache só como reserva offline.
    Assim versão nova subida no GitHub entra na hora, sem prender cache velho.
    Nunca cacheia Supabase, Google ou qualquer chamada fora do próprio site. */
-var CACHE = 'gestao-nl-v66'; /* icone app logo 1 */
+var CACHE = 'gestao-nl-v67'; /* icone app logo 2 */
 var SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'config.js', 'obra.js', 'vendor/supabase.js',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png', 'icons/favicon-claro.png',
+  'icons/app-192.png', 'icons/app-512.png', 'icons/app-maskable-512.png', 'icons/apple-touch-180.png', 'icons/favicon.png', 'icons/favicon-claro.png',
   'js/core.js','js/inicio.js','js/clientes.js','js/projetos.js','js/agenda.js','js/equipe-horas.js',
   'js/orcamentos.js','js/conversas.js','js/financeiro.js','js/padroes.js','js/pessoal-config.js',
   'js/administracao.js','js/freelas.js','js/cloud-horas.js','js/formularios.js','js/geral.js',
