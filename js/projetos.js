@@ -394,7 +394,10 @@ return cab+`<div class="etl-i${done?' done':cur?' cur':''}${aberto?' op':''}"><s
   ${det}</div></div>`}).join('');
 const rodape=edit?`<div class="etl-add"><input class="ci" style="flex:1;min-width:200px" placeholder="+ Nova etapa do projeto (Enter)" onkeydown="if(event.key==='Enter')etAdd('${p.id}',this.value,'')" aria-label="Nova etapa"><button class="btn ghost" onclick="etReset('${p.id}')">Restaurar etapas padrão</button></div>`:'';
 return `<div class="etl">${corpo}</div>${rodape}`}
-const ambRowHtml=p=>`<div class="amb"><span>Ambientes:</span>${(p.amb||[]).map(a=>`<span class="chip">${esc(a)} <button class="x" style="padding:0 2px;font-size:13px" onclick="delAmb('${p.id}','${esc(a)}')" aria-label="Remover">×</button></span>`).join('')}<input id="ambin" class="ci" style="width:230px" placeholder="+ ambiente (Enter; vírgula separa)" onkeydown="if(event.key==='Enter')addAmb('${p.id}',this.value)">${(p.amb||[]).length?'':'<span>Cadastre para criar as tarefas padrão por ambiente.</span>'}</div>`;
+/* ambientes seleção 1: lista padrão + outro manual; ambientes antigos
+   escritos à mão continuam nos chips, sem serem apagados nem renomeados. */
+const AMB_OPCOES=['Living','Sala de estar','Sala de jantar','Cozinha','Área de serviço','Suíte master','Dormitório 01','Dormitório 02','Dormitório 03','Suíte 01','Suíte 02','Suíte 03','Área gourmet','Área externa'];
+const ambRowHtml=p=>{const atuais=p.amb||[],livres=AMB_OPCOES.filter(a=>!atuais.includes(a));return `<div class="amb"><span>Ambientes:</span>${atuais.map(a=>`<span class="chip">${esc(a)} <button class="x" style="padding:0 2px;font-size:13px" onclick="delAmb('${p.id}','${esc(a)}')" aria-label="Remover">×</button></span>`).join('')}<select id="ambsel" class="ci" style="width:230px" aria-label="Adicionar ambiente" onchange="if(this.value)addAmb('${p.id}',this.value)"><option value="">+ selecionar ambiente…</option>${livres.map(a=>`<option>${esc(a)}</option>`).join('')}</select><input id="ambin" class="ci" style="width:230px" placeholder="Outro ambiente (Enter; vírgula separa)" onkeydown="if(event.key==='Enter')addAmb('${p.id}',this.value)">${atuais.length?'':'<span>Cadastre para criar as tarefas padrão por ambiente.</span>'}</div>`};
 const pgVisible=()=>PG.filter(g=>g[0]!=='ac'||(typeof canView==='function'?(canView('proj:ac')||(typeof can==='function'&&can('projArquivos'))):OW())); /* etapa 6 */ /* etapa 5: colaborador nao ve area do cliente */
 let pjView='cards',pjOrd='recentes',pjFilt=false,pjEtapa='*',pjEsc='*',pjEnt=false;
 
@@ -423,7 +426,7 @@ const pills=`<div class="hm-pills" role="tablist" aria-label="Etapas ou calendá
 return `<div class="vg-grid">
 <div class="vg-main">
   <div>
-    <div class="top" style="margin-bottom:12px;align-items:center"><h3 style="margin:0">Cronograma do projeto <span class="mu" style="font-size:13px;cursor:help" title="Etapas de projeto (briefing, 3D, executivo…). O prazo da etapa vale até a R00; a aprovação do cliente entra pelo marco e a revisão R01 reajusta os prazos seguintes. A entrega desconta sábados, domingos e feriados.">ⓘ</span></h3><div class="tools" style="align-items:center">${pills}${OW()?`<button class="lnk" onclick="chain('${p.id}')" title="Cada etapa começa no dia útil seguinte ao fim da anterior">Encadear etapas</button>`:''}</div></div>
+    <div class="top" style="margin-bottom:12px;align-items:center"><h3 style="margin:0">Cronograma do projeto</h3><div class="tools" style="align-items:center">${pills}${OW()?`<button class="lnk" onclick="chain('${p.id}')" title="Cada etapa começa no dia útil seguinte ao fim da anterior">Encadear etapas</button>`:''}</div></div>
     ${vgView==='cal'?monthCal(p.id):timelineHtml(p,OW())}
   </div>
   ${typeof marcosHtml==='function'?marcosHtml(p):''}
