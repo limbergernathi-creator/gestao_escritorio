@@ -59,12 +59,15 @@ function seedTpl(){if(db.tpl&&db.tpl.some(x=>x.v>=2))return;if(CL.on&&!CL.owner)
 {etapa:GN[3],nome:'Inserir documentos no portal',modo:'',subs:''},
 {etapa:GN[3],nome:'Solicitar aprovação cliente',modo:'',subs:''},
 {etapa:GN[5]||'Obra',nome:'Acompanhamento de obra',modo:'',subs:''}].map(x=>Object.assign({id:uid(),v:2},x));save()}
-const subProxima=t=>(t.sub||[]).find(x=>!x.done);
+const subDoneNome=()=>(typeof ST_DONE!=='undefined'&&ST_DONE?ST_DONE:'Finalizada');
+const subStatus=x=>ST.includes(x.status)?x.status:(x.done?subDoneNome():ST[0]);
+const subFeita=x=>subStatus(x)===subDoneNome();
+const subProxima=t=>(t.sub||[]).find(x=>!subFeita(x));
 const subChave=t=>{const x=subProxima(t);return x?x.id+'|'+(x.resp||''):''};
-/* subtarefa com responsável próprio: a bola da tarefa segue a próxima
-   subtarefa aberta e, quando ela muda de pessoa, a pessoa é avisada */
+/* subtarefa com responsável e status próprios, independentes da tarefa
+   principal: mexer neles nunca altera t.resp. Só o aviso "Sua vez"
+   segue a próxima subtarefa aberta quando ela muda de pessoa. */
 function subSyncResp(t,avisar,antes){if(!t)return;const prox=subProxima(t);
-if((t.sub||[]).some(x=>x.resp))t.resp=prox?(prox.resp||''):(((t.sub||[])[t.sub.length-1]||{}).resp||t.resp||'');
 const me=typeof ME==='function'?ME():'';
 if(avisar&&prox&&prox.resp&&prox.resp!==me&&subChave(t)!==antes&&typeof notify==='function')notify(prox.resp,'Sua vez: '+prox.txt+' em “'+t.txt+'”',t.pid,'project:'+t.pid)}
 function seed3dTpl(){if(typeof CL!=='undefined'&&CL.on&&!CL.owner)return;db.tpl=db.tpl||[];db.look=db.look||{};let limpou=false;db.tpl.forEach(x=>{if('subResp' in x){delete x.subResp;limpou=true}if('resp' in x){delete x.resp;limpou=true}});if(db.look.tpl3dV){if(limpou)save();return}
@@ -73,7 +76,7 @@ const subs='Modelagem\nRevisão interna\nAjustes\nRender',norm=x=>String(x||'').
 if(x){x.nome=nome;x.modo='amb';x.subs=subs;x.tag=x.tag||'Tarefa'}
 else{x={id:uid(),v:3,etapa:GN[2],nome,modo:'amb',subs,tag:'Tarefa',tipo:''};const i=db.tpl.findIndex(y=>norm(y.nome)==='3d r00 {ambiente}');if(r==='R01'&&i>=0)db.tpl.splice(i+1,0,x);else db.tpl.push(x)}});
 db.look.tpl3dV=1;save()}
-function mkTask(pid,tp,a){const sub=lines(tp.subs).map(txt=>({id:uid(),txt,done:false,resp:'',prazo:''}));return {id:uid(),txt:tp.nome.replace(/\{ambiente\}/g,a||'').trim(),resp:'',pid,gp:tp.etapa,status:ST[0],prazo:'',obs:'',amb:a||'',tipo:(typeof TAGT!=='undefined'&&TAGT.includes(tp.tag))?tp.tag:'Tarefa',sub}}
+function mkTask(pid,tp,a){const sub=lines(tp.subs).map(txt=>({id:uid(),txt,done:false,status:ST[0],resp:'',prazo:''}));return {id:uid(),txt:tp.nome.replace(/\{ambiente\}/g,a||'').trim(),resp:'',pid,gp:tp.etapa,status:ST[0],prazo:'',obs:'',amb:a||'',tipo:(typeof TAGT!=='undefined'&&TAGT.includes(tp.tag))?tp.tag:'Tarefa',sub}}
 
 function expand(pid,tp){const p=db.projects.find(x=>x.id===pid)||{};if(!tplOk(tp,p))return [];
 /* modelos por tipo: tarefa padrao cai na etapa do seu tipo (comum fica no
@@ -84,7 +87,7 @@ if(!gp)return [];const have=new Set(db.tasks.filter(t=>t.pid===pid).map(t=>t.gp+
 const mk=a=>{const t=mkTask(pid,tp,a);t.gp=gp;return t};
 const push=t=>{const k=t.gp+'|'+t.txt;if(!have.has(k)){have.add(k);out.push(t)}};
 if(m==='amb')amb.forEach(a=>push(mk(a)));
-else{const t=mk('');if(m==='sub')amb.forEach(a=>t.sub.push({id:uid(),txt:a,done:false,resp:'',prazo:''}));subSyncResp(t,false);push(t)}
+else{const t=mk('');if(m==='sub')amb.forEach(a=>t.sub.push({id:uid(),txt:a,done:false,status:ST[0],resp:'',prazo:''}));subSyncResp(t,false);push(t)}
 return out}
 function addTpl(pid){db.tpl.forEach(tp=>db.tasks.push(...expand(pid,tp)));save();render()}
 function addFromTpl(pid,id){const tp=db.tpl.find(x=>x.id===id);if(!tp)return;db.tasks.push(...expand(pid,tp));save();render()}
@@ -100,7 +103,10 @@ function delAmb(pid,i){const p=db.projects.find(x=>x.id===pid);if(!p)return;p.am
 function renameAmb(pid,i,v){const p=db.projects.find(x=>x.id===pid);if(!p)return;p.amb=p.amb||[];const velho=p.amb[i];let novo=(v||'').trim();if(velho===undefined||!novo||novo===velho){render();return}if(p.amb.some((a,j)=>j!==i&&a===novo))novo=ambUnico(p,novo);p.ambTipo=p.ambTipo||{};const tipo=p.ambTipo[velho]||ambTipoDe(velho);delete p.ambTipo[velho];p.ambTipo[novo]=tipo;p.amb[i]=novo;Object.values(p.ckl||{}).forEach(L=>(L||[]).forEach(s=>{if(s.amb===velho)s.amb=novo;if(s.kind==='amb'&&s.t===velho)s.t=novo}));(db.tasks||[]).filter(t=>t.pid===pid).forEach(t=>{if(t.amb===velho){t.amb=novo;if(t.txt&&t.txt.includes(velho))t.txt=t.txt.replace(velho,novo)}(t.sub||[]).forEach(s=>{if(s.txt===velho)s.txt=novo})});(db.compras||[]).forEach(c=>{if(c.pid===pid&&c.amb===velho)c.amb=novo});(db.hours||[]).forEach(h=>{if(h.pid===pid&&h.amb===velho)h.amb=novo});save();render()}
 function tgT(id){tOp[id]=!tOp[id];render()}
 const tk_=id=>db.tasks.find(x=>x.id===id);
-function subToggle(tid,sid){const t=tk_(tid),s=t&&(t.sub||[]).find(x=>x.id===sid);if(s){const antes=subChave(t);s.done=!s.done;subSyncResp(t,true,antes);save();render()}}
+function subToggle(tid,sid){const t=tk_(tid),s=t&&(t.sub||[]).find(x=>x.id===sid);if(s){const antes=subChave(t);s.status=subFeita(s)?ST[0]:subDoneNome();s.done=subFeita(s);subSyncResp(t,true,antes);save();render()}}
+function subStatusSet(tid,sid,v){const t=tk_(tid),s=t&&(t.sub||[]).find(x=>x.id===sid);if(s){const antes=subChave(t);s.status=v;s.done=subFeita(s);subSyncResp(t,true,antes);save();render()}}
+function resOpenSub(tid,sid,btn){const r=btn.getBoundingClientRect();pops={id:tid,kind:'rs'};$('#pop').innerHTML=`<div class="ptt" style="cursor:default;font-size:14px">Responsável</div>${people().map(n=>`<button class="rpk" onclick="resSetSub('${tid}','${sid}','${esc(n)}')">${bub(n)}<span>${esc(n)}</span></button>`).join('')}<button class="rpk" onclick="resSetSub('${tid}','${sid}','')"><span style="color:var(--muted)">Sem responsável</span></button>`;popPlace(r)}
+function resSetSub(tid,sid,n){popClose();subRespSet(tid,sid,n)}
 function subEdit(tid,sid,v){const t=tk_(tid),s=t&&(t.sub||[]).find(x=>x.id===sid);if(s){s.txt=v;save()}}
 function subRespSet(tid,sid,v){const t=tk_(tid),s=t&&(t.sub||[]).find(x=>x.id===sid);if(s){const antes=subChave(t);s.resp=v;subSyncResp(t,true,antes);save();render()}}
 function subDel(tid,sid){const t=tk_(tid);if(t){const antes=subChave(t);t.sub=(t.sub||[]).filter(x=>x.id!==sid);subSyncResp(t,true,antes);save();render()}}
@@ -108,16 +114,14 @@ function subDel(tid,sid){const t=tk_(tid);if(t){const antes=subChave(t);t.sub=(t
    tarefa; se a próxima aberta mudar de pessoa, avisa igual às outras
    operações de subtarefa */
 function subMover(tid,sid,alvoId){const t=tk_(tid);if(!t||sid===alvoId)return;const a=t.sub||[],i=a.findIndex(x=>x.id===sid),j=a.findIndex(x=>x.id===alvoId);if(i<0||j<0)return;const antes=subChave(t);const [it]=a.splice(i,1);a.splice(j,0,it);subSyncResp(t,true,antes);save();render()}
-function subAdd(tid,txt){txt=txt.trim();const t=tk_(tid);if(!t||!txt)return;const antes=subChave(t);(t.sub=t.sub||[]).push({id:uid(),txt,done:false,resp:'',prazo:''});subSyncResp(t,true,antes);save();render();setTimeout(()=>{const e=document.getElementById('sa'+tid);if(e&&e.focus)e.focus()},0)}
-function applyChk(tid,tplId){const t=tk_(tid),tp=db.tpl.find(x=>x.id===tplId);if(!t||!tp)return;const antes=subChave(t);t.sub=t.sub||[];lines(tp.subs).forEach(l=>{if(!t.sub.find(y=>y.txt===l))t.sub.push({id:uid(),txt:l,done:false,resp:'',prazo:''})});subSyncResp(t,true,antes);save();render()}
-function dupTask(id){const t=tk_(id);if(!t)return;const c=JSON.parse(JSON.stringify(t));c.id=uid();c.txt=t.txt+' (cópia)';c.status=ST[0];c.bd='';c.bi='';c.bf='';delete c.gcalId;delete c.gcalSig;c.sub=(c.sub||[]).map(x=>({id:uid(),txt:x.txt,done:false,resp:x.resp||'',prazo:x.prazo||''}));subSyncResp(c,false);db.tasks.splice(db.tasks.indexOf(t)+1,0,c);tOp[c.id]=true;save();render()}
+function subAdd(tid,txt){txt=txt.trim();const t=tk_(tid);if(!t||!txt)return;const antes=subChave(t);(t.sub=t.sub||[]).push({id:uid(),txt,done:false,status:ST[0],resp:'',prazo:''});subSyncResp(t,true,antes);save();render();setTimeout(()=>{const e=document.getElementById('sa'+tid);if(e&&e.focus)e.focus()},0)}
+function applyChk(tid,tplId){const t=tk_(tid),tp=db.tpl.find(x=>x.id===tplId);if(!t||!tp)return;const antes=subChave(t);t.sub=t.sub||[];lines(tp.subs).forEach(l=>{if(!t.sub.find(y=>y.txt===l))t.sub.push({id:uid(),txt:l,done:false,status:ST[0],resp:'',prazo:''})});subSyncResp(t,true,antes);save();render()}
+function dupTask(id){const t=tk_(id);if(!t)return;const c=JSON.parse(JSON.stringify(t));c.id=uid();c.txt=t.txt+' (cópia)';c.status=ST[0];c.bd='';c.bi='';c.bf='';delete c.gcalId;delete c.gcalSig;c.sub=(c.sub||[]).map(x=>({id:uid(),txt:x.txt,done:false,status:ST[0],resp:x.resp||'',prazo:x.prazo||''}));subSyncResp(c,false);db.tasks.splice(db.tasks.indexOf(t)+1,0,c);tOp[c.id]=true;save();render()}
 function subDataSet(tid,sid,v){const t=tk_(tid),s=t&&(t.sub||[]).find(x=>x.id===sid);if(s){s.prazo=v||'';save();render()}}
 /* data da subtarefa sem poluir a linha: só o ícone de calendário;
    clicando abre o seletor nativo, data definida aparece discreta
    ao lado do ícone e o × limpa. Sem campo dd/mm/aaaa nem horário. */
-function subDataHtml(t,x){const hoje=typeof iso==='function'?iso(new Date()):'',late=x.prazo&&x.prazo<hoje&&!x.done;
-return `<span class="sdata${x.prazo?' tem':''}${late?' late':''}"><button type="button" class="sdata-b" title="${x.prazo?'Prazo '+fd(x.prazo)+' (clique para trocar)':'Definir data da subtarefa'}" aria-label="${x.prazo?'Trocar data da subtarefa, atual '+fd(x.prazo):'Definir data da subtarefa'}" onclick="subDataAbrir(this)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>${x.prazo?`<span>${fd(x.prazo).slice(0,5)}</span>`:''}</button><input type="date" class="sdata-i" value="${x.prazo||''}" tabindex="-1" aria-hidden="true" onchange="subDataSet('${t.id}','${x.id}',this.value)">${x.prazo?`<button type="button" class="sdata-x" title="Limpar data" aria-label="Limpar data da subtarefa" onclick="subDataSet('${t.id}','${x.id}','')">×</button>`:''}</span>`}
-function subDataAbrir(btn){const i=btn.parentElement.querySelector('.sdata-i');if(!i)return;try{if(i.showPicker){i.showPicker();return}}catch(e){}i.focus();i.click()}
-function subPanel(t){const prox=subProxima(t),ps=typeof people==='function'?people():[];
-return `<div class="subs">${(t.sub||[]).map(x=>`<div class="sbr${x.done?' dn':''}" data-cfgdrag="sub" data-cfgid="${x.id}" data-cfgscope="${t.id}"><span class="hd cfghd" draggable="false" ondragstart="return false" tabindex="0" role="button" aria-label="Arrastar para reordenar a subtarefa ${esc(x.txt)}" title="Arrastar para reordenar" onpointerdown="cfgDrag(event,'sub','${x.id}')" onkeydown="cfgDragKey(event,'sub','${x.id}')">⠿</span><button class="cko" onclick="subToggle('${t.id}','${x.id}')" aria-label="Concluir">${x.done?'✓':''}</button><input class="ti" value="${esc(x.txt)}" onchange="subEdit('${t.id}','${x.id}',this.value)" aria-label="Subtarefa">${prox&&prox.id===x.id?'<span class="chip" title="Próxima subtarefa aberta">agora</span>':''}${subDataHtml(t,x)}<select class="ci sresp" onchange="subRespSet('${t.id}','${x.id}',this.value)" aria-label="Responsável da subtarefa" title="Responsável da subtarefa"><option value="">Sem responsável</option>${[...new Set([...ps,x.resp].filter(Boolean))].map(n=>`<option${n===x.resp?' selected':''}>${esc(n)}</option>`).join('')}</select><button class="x" onclick="subDel('${t.id}','${x.id}')" aria-label="Remover">×</button></div>`).join('')}<input class="add" id="sa${t.id}" placeholder="+ Subtarefa (Enter)" onkeydown="if(event.key==='Enter')subAdd('${t.id}',this.value)"></div>`}
+function subDataHtml(t,x){const hoje=typeof iso==='function'?iso(new Date()):'',late=x.prazo&&x.prazo<hoje&&!subFeita(x);
+return dataBtnHtml(x.prazo,late,x.prazo?'Prazo '+fd(x.prazo)+' (clique para trocar)':'Definir data da subtarefa',x.prazo?'Trocar data da subtarefa, atual '+fd(x.prazo):'Definir data da subtarefa',`subDataSet('${t.id}','${x.id}',this.value)`,`subDataSet('${t.id}','${x.id}','')`)}
+function subPanel(t){return `<div class="subs">${(t.sub||[]).map(x=>{const st=subStatus(x),feita=subFeita(x);return `<div class="sbr${feita?' dn':''}" data-cfgdrag="sub" data-cfgid="${x.id}" data-cfgscope="${t.id}"><span class="hd cfghd" draggable="false" ondragstart="return false" tabindex="0" role="button" aria-label="Arrastar para reordenar a subtarefa ${esc(x.txt)}" title="Arrastar para reordenar" onpointerdown="cfgDrag(event,'sub','${x.id}')" onkeydown="cfgDragKey(event,'sub','${x.id}')">⠿</span><button class="cko" onclick="subToggle('${t.id}','${x.id}')" aria-label="Concluir">${feita?'✓':''}</button><input class="ti" value="${esc(x.txt)}" onchange="subEdit('${t.id}','${x.id}',this.value)" aria-label="Subtarefa">${subDataHtml(t,x)}<select class="ci sstatus ${stc(st)}" aria-label="Status da subtarefa" onchange="subStatusSet('${t.id}','${x.id}',this.value)">${opts(ST,st)}</select>${rbResp(x.resp,`resOpenSub('${t.id}','${x.id}',this)`)}<button class="x" onclick="subDel('${t.id}','${x.id}')" aria-label="Remover">×</button></div>`}).join('')}<input class="add" id="sa${t.id}" placeholder="+ Subtarefa (Enter)" onkeydown="if(event.key==='Enter')subAdd('${t.id}',this.value)"></div>`}
 const trow=(t,hoje)=>trow0(t,hoje)+(tOp[t.id]?subPanel(t):'');

@@ -826,7 +826,7 @@ async function ntImg(input,id){
   ntImgFile(id,f);
 }
 /* colar imagem em qualquer pagina livre de escrever (30/12/2026):
-   Ctrl+V dentro do editor e botao Colar imagem na barra; a imagem
+   Ctrl+V dentro do editor; a imagem
    entra no cursor, salva junto do texto e exclui pelo x nela */
 function ntPaste(ev,id){
   const items=(ev.clipboardData&&ev.clipboardData.items)||[];
@@ -834,13 +834,6 @@ function ntPaste(ev,id){
   if(!files.length)return; /* texto colado segue o caminho normal */
   ev.preventDefault();
   files.reduce((pr,f)=>pr.then(()=>ntImgFile(id,f)),Promise.resolve());
-}
-async function ntPasteBtn(id){
-  try{
-    const f=typeof clipImgFile==='function'?await clipImgFile():null;
-    if(!f){toast('Não tem imagem copiada. Copia a foto e tenta de novo, ou clica na página e aperta Ctrl+V.');return}
-    ntImgFile(id,f);
-  }catch(e){toast('Teu navegador não deixou ler a área de transferência. Clica na página e aperta Ctrl+V.')}
 }
 document.addEventListener('click',e=>{
   const x=e.target&&e.target.closest?e.target.closest('.nt-img-x'):null;
@@ -881,7 +874,6 @@ function ntEditor(id,html,oninput){
     ${B('○ Checklist',`ntChecklist('${id}')`)}
     ${B('Cor',`ntPanel('${id}')`)}
     <label class="ntfile" title="Inserir imagem">Imagem<input type="file" accept="image/*" style="display:none" onchange="ntImg(this,'${id}')"></label>
-    ${B('📋 Colar imagem',`ntPasteBtn('${id}')`)}
     ${B('Link',`ntLink('${id}')`)}
     ${B('— Divisória',`ntHr('${id}')`)}
     <div class="ntpanel" hidden></div>
@@ -899,7 +891,7 @@ function ntEditor(id,html,oninput){
 function ntHtml(p,fld,title){
   fld=fld||'notas';
   return `<h2>${title||'Bloco de notas'}</h2>${ntEditor('nt',p[fld],`ntSave('${p.id}','${fld}')`)}
-  <p class="more" style="margin-top:8px">Salva sozinho enquanto você escreve. Ctrl+V cola imagem na página, ou usa o botão Colar imagem; o × na imagem exclui. Passe o mouse na lateral da linha para arrastar, duplicar ou colorir. Para marcar um item do checklist, clique na bolinha.</p>`;
+  <p class="more" style="margin-top:8px">Salva sozinho enquanto você escreve. Ctrl+V cola imagem na página; o × na imagem exclui. Passe o mouse na lateral da linha para arrastar, duplicar ou colorir. Para marcar um item do checklist, clique na bolinha.</p>`;
 }
 
 syncEtSt();
