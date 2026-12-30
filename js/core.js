@@ -33,6 +33,8 @@ function cfgDragDispatch(kind,id,alvoId,scope){
   if(kind==='ckln'&&typeof lnMover==='function')lnMover(scope,id,alvoId);
   if(kind==='ckitem'&&typeof ckMover==='function')ckMover(scope,id,alvoId);
   if(kind==='ckdisc'&&typeof ckDiscMover==='function')ckDiscMover(scope,id,alvoId);
+  if(kind==='cksec'&&typeof ckSecMover==='function')ckSecMover(scope,id,alvoId);
+  if(kind==='ckgrp'&&typeof ckGrpMover==='function')ckGrpMover(scope,id,alvoId);
 }
 function cfgDrag(ev,kind,id){
   if(ev.isPrimary===false||(ev.pointerType==='mouse'&&ev.button!==0))return;
@@ -116,10 +118,11 @@ let hmod='sem',ahm=iso(new Date()).slice(0,7),ot='opp',oc='';
 let pedit=true;
 let pc='',cm=iso(new Date()).slice(0,7);
 let hv='proj',hm=iso(new Date()).slice(0,7),ap='',apo=0;
-function nav(v,id){if(typeof duMode==='function'&&duMode()){render();return}if(v==='tasks'){v='agenda';atab='tk'}else if(v==='agenda'){atab='pe';if(typeof ME==='function')ap=ME()}view=v;cur=id||'';Q={};etm=false;if(v==='project')ptab='vg';document.body.classList.remove('menu');render();window.scrollTo(0,0)}
+function nav(v,id){if(typeof duMode==='function'&&duMode()){render();return}if(typeof inviteNeedsLink==='function'&&inviteNeedsLink()){render();return}if(v==='tasks'){v='agenda';atab='tk'}else if(v==='agenda'){atab='pe';if(typeof ME==='function')ap=ME()}view=v;cur=id||'';Q={};etm=false;if(v==='project')ptab='vg';document.body.classList.remove('menu');render();window.scrollTo(0,0)}
 function render(){
 if(typeof duMode==='function'&&duMode()){document.body.classList.add('duguest');$('#main').innerHTML=duGuestView();return}
 document.body.classList.remove('duguest');
+if(typeof inviteNeedsLink==='function'&&inviteNeedsLink()){$('#main').innerHTML=invitePendingView();return}
 if(OW())genFixas();if(view==='pess'&&!PRV())view='home';if(view==='frela'&&!PRV())view='home';if(view==='pess'&&PRV()){genFixasP();if(typeof syncFatDu==='function')syncFatDu()}
 if(typeof canView==='function'&&!canView(view))view='home'; /* etapa 6: permissões configuráveis */
 if(typeof navPerms==='function')navPerms();

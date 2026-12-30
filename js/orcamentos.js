@@ -92,7 +92,7 @@ function addFromTpl(pid,id){const tp=db.tpl.find(x=>x.id===id);if(!tp)return;db.
    repetido ganha sufixo só pra não misturar checklist/tarefas dos dois, e
    ela renomeia no chip. O tipo do checklist fica guardado em p.ambTipo,
    então renomear pra "Ana" continua Quarto e "Casal" continua suíte. */
-const AMB_REPETE_OK=n=>['Dormitório','Suíte'].includes(n);
+const AMB_REPETE_OK=n=>['Dormitório','Suíte','Lavabo'].includes(n);
 function ambUnico(p,nome){if(!(p.amb||[]).includes(nome))return nome;let i=2;while(p.amb.includes(nome+' '+i))i++;return nome+' '+i}
 function ambTipoDe(nome){return typeof ckTipoAmb==='function'?ckTipoAmb(nome):''}
 function addAmb(pid,txt){const p=db.projects.find(x=>x.id===pid);if(!p)return;const l=(txt||'').split(/[,\n]/).map(x=>x.trim()).filter(Boolean);if(!l.length)return;p.amb=p.amb||[];p.ambTipo=p.ambTipo||{};let ultimo=-1;l.forEach(nome=>{if(!AMB_REPETE_OK(nome)&&p.amb.includes(nome))return;const unico=ambUnico(p,nome);p.amb.push(unico);p.ambTipo[unico]=ambTipoDe(nome);ultimo=p.amb.length-1});save();render();setTimeout(()=>{const e=ultimo>=0&&document.querySelector('.ambchip[data-ambi="'+ultimo+'"]');if(e&&l.some(AMB_REPETE_OK)){e.focus();e.select()}else{const m=document.getElementById('ambin');if(m&&m.focus)m.focus()}},0)}

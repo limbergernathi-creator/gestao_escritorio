@@ -1,7 +1,7 @@
 /* du.js - Acesso exclusivo do Du, fora da equipe.
    Ele não ganha ficha em Equipe nem papel de colaborador. A proprietária
-   convida pelo e-mail aqui no Financeiro Du, pelo mesmo fluxo de convite
-   (magic link + criar a própria senha). Ao entrar, ele cai numa tela só,
+   gera um código de convite aqui no Financeiro Du (convite.js, sem link de
+   e-mail); ele cria a conta com e-mail, senha e código. Ao entrar, cai numa tela só,
    somente leitura: financeiro dele e faturas dos cartões.
 
    Como os dados chegam nele: o financeiro pessoal mora nos registros
@@ -29,7 +29,7 @@ function duCfg(){
 function duSetCfg(c){
   if(typeof CL!=='undefined')CL.duGuest=c;
   db.look=db.look||{};
-  if(c)db.look.duGuestCfg={email:c.email,status:c.status,sentAt:c.sentAt||'',uid:c.uid||'',acceptedAt:c.acceptedAt||''};
+  if(c)db.look.duGuestCfg={email:c.email,status:c.status,sentAt:c.sentAt||'',uid:c.uid||'',acceptedAt:c.acceptedAt||'',inviteStatus:c.inviteStatus||'',inviteEmail:c.inviteEmail||'',inviteSentAt:c.inviteSentAt||'',inviteCodeSalt:c.inviteCodeSalt||'',inviteCodeHash:c.inviteCodeHash||'',inviteCodeExpiresAt:c.inviteCodeExpiresAt||'',inviteCodeUsedAt:c.inviteCodeUsedAt||''};
   else delete db.look.duGuestCfg;
 }
 function duMyEmail(){return inviteNormEmail((typeof CL!=='undefined'&&CL.email)||window.NL_USER_EMAIL||'')}
@@ -40,9 +40,10 @@ function duIsGuestEmail(){
   if(typeof mem==='function'&&mem())return false; /* ficha na equipe prevalece */
   return true;
 }
-function duIsGuest(){const c=duCfg();return duIsGuestEmail()&&c.status!=='revoked'}
+function duIsGuest(){const c=duCfg();return duIsGuestEmail()&&c.status==='active'}
+function duIsPending(){const c=duCfg();return duIsGuestEmail()&&c.status==='sent'}
 function duIsRevoked(){const c=duCfg();return duIsGuestEmail()&&c.status==='revoked'}
-function duMode(){return duIsGuest()||duIsRevoked()}
+function duMode(){return duIsGuest()||duIsPending()||duIsRevoked()}
 
 /* Retrato filtrado: só a parte do Du. */
 function duSnapshot(){
@@ -77,12 +78,18 @@ function duGuestDoc(){
   const c=duCfg();
   if(!c||!c.email)return null;
   if(c.status==='revoked')return {email:c.email,status:'revoked',snapshot:null};
+  const codeFields={inviteStatus:c.inviteStatus||'',inviteEmail:c.inviteEmail||'',inviteSentAt:c.inviteSentAt||'',inviteCodeSalt:c.inviteCodeSalt||'',inviteCodeHash:c.inviteCodeHash||'',inviteCodeExpiresAt:c.inviteCodeExpiresAt||'',inviteCodeUsedAt:c.inviteCodeUsedAt||''};
+  if(c.status!=='active'){
+    const docP=Object.assign({email:c.email,status:c.status||'sent',sentAt:c.sentAt||'',uid:'',acceptedAt:'',snapshot:null},codeFields);
+    if(typeof CL!=='undefined')CL.duGuest=docP;
+    return docP;
+  }
   const snap=duSnapshot();
   const antes=c.snapshot?Object.assign({},c.snapshot):null;
   const updatedAt=antes&&JSON.stringify(Object.assign({},antes,{updatedAt:''}))===JSON.stringify(Object.assign({},snap,{updatedAt:''}))
     ?(antes.updatedAt||new Date().toISOString()):new Date().toISOString();
   snap.updatedAt=updatedAt;
-  const doc={email:c.email,status:c.status||'sent',sentAt:c.sentAt||'',uid:c.uid||'',acceptedAt:c.acceptedAt||'',snapshot:snap};
+  const doc=Object.assign({email:c.email,status:c.status||'sent',sentAt:c.sentAt||'',uid:c.uid||'',acceptedAt:c.acceptedAt||'',snapshot:snap},codeFields);
   if(typeof CL!=='undefined')CL.duGuest=doc;
   return doc;
 }
@@ -90,50 +97,48 @@ function duGuestDoc(){
 /* ===== lado da proprietária: convidar, reenviar, revogar ===== */
 function duAccessCardHtml(){
   const c=duCfg(),st=!c?'none':c.status==='revoked'?'revoked':c.status==='active'?'active':'sent';
-  const chip={none:'Sem convite',sent:'Convite enviado',active:'Acesso ativo',revoked:'Acesso revogado'}[st];
+  const chip={none:'Sem convite',sent:'Código aguardando uso',active:'Acesso ativo',revoked:'Acesso revogado'}[st];
   const txt=st==='active'
     ?`O Du já entra com <b>${esc(c.email)}</b> e vê só o financeiro dele e as faturas dos cartões, somente leitura. Sem cadastro na equipe.`
     :st==='sent'
-      ?`O link foi enviado para <b>${esc(c.email)}</b>. Quando ele abrir, cria a própria senha e cai direto no financeiro dele, somente leitura.`
+      ?`Código gerado para <b>${esc(c.email)}</b>${c.inviteCodeExpiresAt?', válido até '+fd(String(c.inviteCodeExpiresAt).slice(0,10)):''}. Ele cria a conta na tela de login com o código e cai direto no financeiro dele, somente leitura. Gerar outro invalida o anterior.`
       :st==='revoked'
         ?`O acesso de <b>${esc(c.email)}</b> foi revogado e o retrato publicado foi limpo. Para liberar de novo, convide outra vez.`
-        :'Convide o Du pelo e-mail dele, sem criar cadastro na equipe. Ele cria a própria senha e vê só o financeiro dele e as faturas dos cartões, somente leitura.';
+        :'Gere um código de convite pro Du, sem criar cadastro na equipe e sem link de e-mail. Ele cria a própria conta e senha e vê só o financeiro dele e as faturas dos cartões, somente leitura.';
   return `<div class="tcard" style="margin-bottom:14px"><h3 style="margin-top:0">Acesso do Du</h3>
     <p class="more" style="margin:0 0 10px">${txt}</p>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <span class="chip">${chip}</span>
       <input id="duGuestEmail" type="email" class="ci" style="flex:1;min-width:220px" placeholder="E-mail do Du" value="${esc(c?c.email:'')}" aria-label="E-mail do Du">
       ${inviteCan()
-        ?`<button type="button" class="btn ghost" onclick="duInvite(this)">${st==='sent'||st==='active'?'Reenviar convite':'Convidar o Du'}</button>`+
+        ?(st==='active'?'':`<button type="button" class="btn ghost" onclick="duInvite(this)">${st==='sent'?'Gerar novo código':'Gerar código pro Du'}</button>`)+
           (st==='sent'||st==='active'?`<button type="button" class="btn ghost" onclick="duRevoke(this)">Revogar acesso</button>`:'')
-        :'<small>só a proprietária logada na nuvem pode convidar</small>'}
+        :'<small>só a proprietária logada na nuvem pode gerar código</small>'}
+      ${typeof inviteCodeBox==='function'?inviteCodeBox('du'):''}
     </div>
     <p class="more" style="margin:10px 0 0">Nas faturas ele vê o total, a parte dele, o vencimento e as compras que têm parte dele. O financeiro seu e o do escritório não aparecem.</p>
   </div>`;
 }
 async function duInvite(btn){
-  if(!inviteCan()){toast('Só a proprietária pode convidar o Du.');return false}
+  if(!inviteCan()){toast('Só a proprietária pode gerar código pro Du.');return false}
   const el=document.getElementById('duGuestEmail');
   const email=inviteNormEmail(el?el.value:(duCfg()||{}).email);
-  if(!inviteEmailOk(email)){toast('Informe um e-mail válido do Du antes de convidar.');return false}
+  if(!inviteEmailOk(email)){toast('Informe um e-mail válido do Du antes de gerar o código.');return false}
   if(email===duMyEmail()){toast('Esse é o seu e-mail. Informe o e-mail do Du.');return false}
   const naEquipe=db.people.find(p=>inviteNormEmail(p.email)===email);
   if(naEquipe){toast('Esse e-mail já está na equipe ('+naEquipe.nome+'). O acesso do Du é fora da equipe; use outro e-mail ou tire o cadastro dele de lá.');return false}
   const old=btn?btn.textContent:'';
-  if(btn){btn.disabled=true;btn.textContent='Enviando convite…'}
+  if(btn){btn.disabled=true;btn.textContent='Gerando…'}
   try{
-    const r=await window.NL_SB.auth.signInWithOtp({
-      email,
-      options:{shouldCreateUser:true,emailRedirectTo:inviteRedirectUrl(),data:{nome:'Du',nl_guest:'du'}}
-    });
-    if(r&&r.error)throw r.error;
+    const made=await inviteMakeCode(email,'du');
     const antes=duCfg(),mesmo=antes&&inviteNormEmail(antes.email)===email;
-    duSetCfg({email,status:mesmo&&antes.status==='active'?'active':'sent',sentAt:new Date().toISOString(),uid:mesmo?(antes.uid||''):'',acceptedAt:mesmo?(antes.acceptedAt||''):''});
+    duSetCfg(Object.assign({email,status:'sent',sentAt:new Date().toISOString(),uid:'',acceptedAt:''},made.fields));
+    inviteLastCode={key:'du',code:made.code,expiresAt:made.fields.inviteCodeExpiresAt};
     save();render();
-    toast('Convite enviado para '+email+'. O Du abre o link, cria a senha e vê só o financeiro dele e as faturas.');
+    toast('Código gerado pro Du. Ele aparece uma vez só aqui: copie e passe pra ele.');
     return true;
   }catch(e){
-    toast(inviteErrorText(e));
+    toast('Não foi possível gerar o código neste navegador. Abra o sistema pelo endereço oficial (https) e tente de novo.');
     return false;
   }finally{
     if(btn){btn.disabled=false;btn.textContent=old}
@@ -143,7 +148,7 @@ function duRevoke(btn){
   const c=duCfg();
   if(!c||!inviteCan())return;
   if(typeof sure==='function'&&!sure(btn,'duRevoke','Revogar acesso?'))return;
-  duSetCfg({email:c.email,status:'revoked',sentAt:c.sentAt||'',uid:'',acceptedAt:''});
+  duSetCfg({email:c.email,status:'revoked',sentAt:c.sentAt||'',uid:'',acceptedAt:''});if(typeof inviteLastCode!=='undefined'&&inviteLastCode&&inviteLastCode.key==='du')inviteLastCode=null;
   if(typeof CL!=='undefined'&&CL.duGuest)CL.duGuest.snapshot=null;
   save();render();
   toast('Acesso do Du revogado. Na próxima vez que ele abrir, vê só o aviso de acesso revogado.');
@@ -151,23 +156,20 @@ function duRevoke(btn){
 
 /* ===== lado do Du: tela única, somente leitura ===== */
 function duShift(n){duMo=nxM(duMo,n);render()}
-function duActivate(){
-  const c=duCfg();
-  if(duActTried||!c||c.status!=='sent'||typeof CL==='undefined'||!CL.db)return;
-  duActTried=true;
-  const doc=Object.assign({},c,{status:'active',uid:CL.uid||'',acceptedAt:new Date().toISOString()});
-  CL.db.doc('meta/duGuest').set(doc).then(()=>{CL.duGuest=doc}).catch(()=>{/* sem permissão de escrita: a dona continua vendo "convite enviado" */});
-}
+function duActivate(){/* ativação só pelo código, em inviteRedeem (convite.js) */}
 function duGuestView(){
   try{localStorage.removeItem(KEY)}catch(e){}
   const sair=`<button class="btn ghost" onclick="if(window.NL_LOGOUT)NL_LOGOUT()">Sair</button>`;
   if(duIsRevoked()){
     return `<div class="top"><div><h1>Financeiro do Du</h1><p class="lead" style="text-transform:none">Este acesso foi revogado. Fale com a Nathália se precisar liberar de novo.</p></div><div class="tools">${sair}</div></div>`;
   }
-  duActivate();
+  if(duIsPending()){
+    return `<div class="top"><div><h1>Financeiro do Du</h1><p class="lead" style="text-transform:none">Falta vincular seu acesso com o código de convite.</p></div><div class="tools">${sair}</div></div>`
+      +(typeof invitePendingView==='function'?invitePendingView():'<p class="empty">Peça um código de convite pra Nathália.</p>');
+  }
   const c=duCfg(),snap=c&&c.snapshot;
   const head=`<div class="top"><div><h1>Financeiro do Du</h1><p class="lead" style="text-transform:none">Só o seu financeiro e as faturas dos cartões. Somente leitura.</p></div><div class="tools"><span class="chip">somente leitura</span>${sair}</div></div>`;
-  if(!snap)return head+'<p class="empty">Ainda não há dados publicados para você. Peça para a Nathália abrir o sistema e salvar uma vez no financeiro.</p>';
+  if(!snap)return head+'<p class="empty">Acesso liberado. Os dados aparecem assim que a Nathália abrir o sistema uma vez depois da liberação.</p>';
   const mes=duMo,lbm=new Date(mes+'-01T12:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
   const doMes=(snap.lanc||[]).filter(x=>(x.data||'').slice(0,7)===mes);
   const rec=doMes.filter(x=>x.tipo==='Receita'),des=doMes.filter(x=>x.tipo!=='Receita');

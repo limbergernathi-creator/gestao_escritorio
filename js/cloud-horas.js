@@ -6,7 +6,7 @@ function ordFix(arr){let last=null;arr.forEach((x,i)=>{if(x._o!=null){last=x._o;
 function cloudBn(){let h='';
 if(CL.offer&&CL.owner)h+=`<div class="bn">Seus dados estão <b>só neste navegador</b>. Para ter login, equipe e recados compartilhados, envie-os para a nuvem. <button class="btn" style="margin-left:10px" onclick="cloudPush()"${CL.busy?' disabled':''}>Enviar para a nuvem</button></div>`;
 else if(CL.offer)h+=`<div class="bn">A nuvem ainda não foi ativada pela proprietária. Você está vendo uma cópia local deste navegador.</div>`;
-if(CL.on&&!CL.owner&&!mem()&&!(typeof duMode==='function'&&duMode()))h+=`<div class="bn">Seu login ainda não está ligado a uma pessoa da equipe. Peça à proprietária para enviar o convite para o seu e-mail na aba Equipe.</div>`;
+if(CL.on&&!CL.owner&&!mem()&&!(typeof duMode==='function'&&duMode()))h+=`<div class="bn">Seu login ainda não está ligado a um convite. Digite o código que a proprietária te passou pra liberar o acesso.</div>`;
 if(CL.on&&CL.err)h+=`<div class="bn" style="color:var(--late)">Erro de sincronização (${esc(CL.err)}). Algumas alterações podem não ter chegado à nuvem.</div>`;
 return h}
 function cloudSave(){
@@ -51,7 +51,7 @@ if(db.cfg)await CL.db.doc('meta/cfg').set(clone(db.cfg));if(db.look&&Object.keys
 if(CL.uid)for(const x of (db.quick||[]))await CL.db.doc('data/users/'+CL.uid+'/'+x.id).set(Object.assign({kind:'quick'},clone(x)));
 if(CL.uid)for(const x of (db.pessoal||[]))await CL.db.doc('data/users/'+CL.uid+'/'+x.id).set(Object.assign({kind:'pess'},clone(x)));CL.offer=false;CL.snap={};await cloudStart();toast('Pronto: seus dados agora estão na nuvem.')}catch(e){CL.err=(e&&e.code)||'erro';toast('Não foi possível enviar para a nuvem: '+((e&&e.message)||'erro'))}CL.busy=false;render()}
 async function loadNames(){if(!CL.user||!CL.user.profiles)return;const ids=[...new Set(db.people.map(p=>p.uid).filter(x=>x&&CL.names[x]==null))];if(!ids.length)return;ids.forEach(i=>CL.names[i]='');try{const ps=await CL.user.profiles(ids);ids.forEach(i=>{CL.names[i]=(ps&&ps[i]&&ps[i].name)||'Pessoa vinculada'});render()}catch(e){ids.forEach(i=>{CL.names[i]='Pessoa vinculada'})}}
-/* Manutenção interna de vínculo, sem interface: o acesso da equipe é só por convite por e-mail (convite.js). */
+/* Manutenção interna de vínculo, sem interface: o acesso da equipe é só por código de convite (convite.js). */
 function linkSet(id,uid){const m=db.people.find(p=>p.id===id);if(!m||!uid)return;db.people.forEach(p=>{if(p.uid===uid&&p!==m){p.uid='';if(p.inviteStatus==='active')p.inviteStatus='sent'}});m.uid=uid;m.inviteStatus='active';m.inviteAcceptedAt=m.inviteAcceptedAt||new Date().toISOString();save();render()}
 const DOCC=['Contratos','Propostas e orçamentos','Briefing e atendimento','Apresentações','Projeto executivo','Obra','Financeiro','Outros'];
 const MSGC=['Atendimento','Orçamento','Cobrança','Obra','Pós-entrega','Outros'];

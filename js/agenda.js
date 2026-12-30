@@ -12,16 +12,23 @@ const tm=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2
 function cmShift(n){const [y,m]=cm.split('-').map(Number);cm=iso(new Date(y,m-1+n,1)).slice(0,7);render()}
 function monthCal(pf){
 const [y,m]=cm.split('-').map(Number),first=new Date(y,m-1,1),st=addD(first,-first.getDay()),nw=Math.ceil((first.getDay()+new Date(y,m,0).getDate())/7),hoje=iso(new Date());
+/* legenda etapas 1: arq+interiores, etapa de mesmo nome aparece uma vez
+   na legenda e usa a mesma cor nos dois blocos. A cor vem da primeira
+   ocorrência da etapa na lista do projeto. */
+const etapasCal=pf?stgOf(db.projects.find(x=>x.id===pf)||{}):[];
+const corEtapa={},legendaEtapas=[];
+etapasCal.forEach(([k,n],j)=>{const nome=etNome(n),chave=nome.trim().toLocaleLowerCase('pt-BR');if(!(chave in corEtapa)){corEtapa[chave]=PAL[j%PAL.length];legendaEtapas.push(nome)}});
+const corDaEtapa=(n,j)=>corEtapa[etNome(n).trim().toLocaleLowerCase('pt-BR')]||PAL[j%PAL.length];
 const R=[];db.projects.filter(p=>!pf||p.id===pf).forEach(p=>{stgOf(p).forEach(([k,n],j)=>{const c=(p.cr||{})[k]||{},f=fim(c.ini,cDias(c));if(c.ini&&f)R.push({p,n,j,a:c.ini,b:f})});
 if(typeof marcosDe==='function')marcosDe(p).forEach(m=>{if(m.criado&&(m.prazo||m.resolvidoEm))R.push({p,n:'◆ Cliente: '+m.titulo,j:0,a:m.criado,b:m.resolvidoEm||m.prazo,cli:true})})});
 let out='';
 for(let w=0;w<nw;w++){const ws=addD(st,w*7),a=iso(ws),b=iso(addD(ws,6));
 const dy=[...Array(7)].map((_,i)=>{const d=addD(ws,i),k=iso(d);return `<div class="cd${k===hoje?' today':''}${d.getMonth()!==m-1?' oth':''}" style="grid-row:1;grid-column:${i+1}">${d.getDate()}</div>`}).join('');
-const bars=R.filter(r=>r.a<=b&&r.b>=a).map(r=>`<div class="cb" style="grid-column:${(r.a>a?parse(r.a).getDay():0)+1}/${(r.b<b?parse(r.b).getDay():6)+2};background:${r.cli?(typeof MARCO_COR!=='undefined'?MARCO_COR:'#a38a3c'):pf?PAL[r.j%PAL.length]:pcol(r.p.id)}" title="${esc(r.p.nome)} · ${esc(etNome(r.n))}: ${fd(r.a)} a ${fd(r.b)}"${pf?'':` onclick="nav('project','${r.p.id}')"`}>${pf?esc(etNome(r.n)):esc(r.p.nome)+' · '+esc(etNome(r.n))}</div>`).join('');
+const bars=R.filter(r=>r.a<=b&&r.b>=a).map(r=>`<div class="cb" style="grid-column:${(r.a>a?parse(r.a).getDay():0)+1}/${(r.b<b?parse(r.b).getDay():6)+2};background:${r.cli?(typeof MARCO_COR!=='undefined'?MARCO_COR:'#a38a3c'):pf?corDaEtapa(r.n,r.j):pcol(r.p.id)}" title="${esc(r.p.nome)} · ${esc(etNome(r.n))}: ${fd(r.a)} a ${fd(r.b)}"${pf?'':` onclick="nav('project','${r.p.id}')"`}>${pf?esc(etNome(r.n)):esc(r.p.nome)+' · '+esc(etNome(r.n))}</div>`).join('');
 out+=`<div class="cw">${dy}${bars}</div>`}
 const lb=first.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
 return `<div class="tools" style="margin-bottom:12px"><button class="btn ghost" onclick="cmShift(-1)">Anterior</button><button class="btn ghost" onclick="cm=iso(new Date()).slice(0,7);render()">Hoje</button><button class="btn ghost" onclick="cmShift(1)">Próximo</button><b style="align-self:center;text-transform:capitalize;margin-left:8px">${lb}</b></div>
-<div class="lg">${pf?stgOf(db.projects.find(x=>x.id===pf)||{}).map(([k,n],j)=>`<span><i style="background:${PAL[j%PAL.length]}"></i>${esc(etNome(n))}</span>`).join(''):db.projects.map(p=>`<span><i style="background:${pcol(p.id)}"></i>${esc(p.nome)}</span>`).join('')||'<span style="color:var(--muted)">Cadastre projetos e preencha o cronograma de cada um para vê-los aqui.</span>'}</div>
+<div class="lg">${pf?legendaEtapas.map(nome=>`<span><i style="background:${corDaEtapa(nome,0)}"></i>${esc(nome)}</span>`).join(''):db.projects.map(p=>`<span><i style="background:${pcol(p.id)}"></i>${esc(p.nome)}</span>`).join('')||'<span style="color:var(--muted)">Cadastre projetos e preencha o cronograma de cada um para vê-los aqui.</span>'}</div>
 <div class="tw"><div style="min-width:680px"><div class="cmh">${['dom.','seg.','ter.','qua.','qui.','sex.','sáb.'].map(x=>`<span>${x}</span>`).join('')}</div>${out}</div></div>`;
 }
 const CAT=['Tarefa','Reunião','Compromisso','Pessoal'];

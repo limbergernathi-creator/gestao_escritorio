@@ -812,15 +812,44 @@ function ntLink(id){
   const titulo=(prompt('Título do card (opcional)',host)||host).trim()||host;
   ntInsert(id,`<p><a class="nt-bm" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><b>${esc(titulo)}</b><small>${esc(url)}</small></a></p><p><br></p>`);
 }
-async function ntImg(input,id){
-  const f=input.files&&input.files[0];input.value='';
-  if(!f)return;
+const ntImgHtml=src=>`<p class="nt-img" contenteditable="false"><img src="${esc(src)}" alt=""><button type="button" class="nt-img-x" title="Excluir imagem" aria-label="Excluir imagem">×</button></p><p><br></p>`;
+async function ntImgFile(id,f){
+  if(!f||!/^image\//.test(f.type||''))return;
   toast('Enviando imagem…');
   try{
     const src=await imgUp(f); /* NL_UPLOAD existente, com fallback embutido */
-    ntInsert(id,` <p class="nt-img"><img src="${esc(src)}" alt=""></p><p><br></p>`.trim());
+    ntInsert(id,ntImgHtml(src));
   }catch(e){toast('Não foi possível ler essa imagem.')}
 }
+async function ntImg(input,id){
+  const f=input.files&&input.files[0];input.value='';
+  ntImgFile(id,f);
+}
+/* colar imagem em qualquer pagina livre de escrever (30/12/2026):
+   Ctrl+V dentro do editor e botao Colar imagem na barra; a imagem
+   entra no cursor, salva junto do texto e exclui pelo x nela */
+function ntPaste(ev,id){
+  const items=(ev.clipboardData&&ev.clipboardData.items)||[];
+  const files=[...items].filter(i=>/^image\//.test(i.type||'')).map(i=>i.getAsFile()).filter(Boolean);
+  if(!files.length)return; /* texto colado segue o caminho normal */
+  ev.preventDefault();
+  files.reduce((pr,f)=>pr.then(()=>ntImgFile(id,f)),Promise.resolve());
+}
+async function ntPasteBtn(id){
+  try{
+    const f=typeof clipImgFile==='function'?await clipImgFile():null;
+    if(!f){toast('Não tem imagem copiada. Copia a foto e tenta de novo, ou clica na página e aperta Ctrl+V.');return}
+    ntImgFile(id,f);
+  }catch(e){toast('Teu navegador não deixou ler a área de transferência. Clica na página e aperta Ctrl+V.')}
+}
+document.addEventListener('click',e=>{
+  const x=e.target&&e.target.closest?e.target.closest('.nt-img-x'):null;
+  if(!x)return;
+  e.preventDefault();e.stopPropagation();
+  const fig=x.closest('.nt-img'),root=fig&&fig.closest('.nt');
+  if(fig)fig.remove();
+  if(root)ntFire(root);
+});
 function ntClick6(ev,id){
   const a=ev.target&&ev.target.closest?ev.target.closest('a.nt-bm,a[href]'):null;
   if(a&&/^https?:\/\//i.test(a.href||'')){ev.preventDefault();window.open(a.href,'_blank','noopener,noreferrer');return}
@@ -841,7 +870,9 @@ function ntPanel(id){
 }
 function ntEditor(id,html,oninput){
   const B=(l,fn)=>`<button onmousedown="event.preventDefault();${fn}">${l}</button>`;
-  const conteudo=cleanHtml(html||'')||'<p><br></p>';
+  let conteudo=cleanHtml(html||'')||'<p><br></p>';
+  /* imagem antiga, sem o x de excluir, ganha um ao abrir */
+  conteudo=conteudo.replace(/<p class="nt-img"(?: contenteditable="false")?>(<img[^>]*>)<\/p>/g,'<p class="nt-img" contenteditable="false">$1<button type="button" class="nt-img-x" title="Excluir imagem" aria-label="Excluir imagem">×</button></p>');
   return `<div class="ntw">
   <div class="ntb ntb6">
     ${B('<b>N</b>',`ntCmd('bold')`)}${B('<i>I</i>',`ntCmd('italic')`)}${B('<u>S</u>',`ntCmd('underline')`)}
@@ -850,6 +881,7 @@ function ntEditor(id,html,oninput){
     ${B('○ Checklist',`ntChecklist('${id}')`)}
     ${B('Cor',`ntPanel('${id}')`)}
     <label class="ntfile" title="Inserir imagem">Imagem<input type="file" accept="image/*" style="display:none" onchange="ntImg(this,'${id}')"></label>
+    ${B('📋 Colar imagem',`ntPasteBtn('${id}')`)}
     ${B('Link',`ntLink('${id}')`)}
     ${B('— Divisória',`ntHr('${id}')`)}
     <div class="ntpanel" hidden></div>
@@ -859,7 +891,7 @@ function ntEditor(id,html,oninput){
       onmousedown="event.preventDefault()" onclick="ntMenu(event,'${id}')" ondragstart="ntDragStart(event,'${id}')">⠿</button>
     <div id="${id}" class="nt" contenteditable="true" oninput="${oninput}"
       onmousemove="ntHover(event,this)" onmouseleave="ntHideHandle(this)"
-      onclick="ntClick6(event,'${id}')" ondragover="event.preventDefault()" ondrop="ntDrop(event,'${id}')">${conteudo}</div>
+      onclick="ntClick6(event,'${id}')" onpaste="ntPaste(event,'${id}')" ondragover="event.preventDefault()" ondrop="ntDrop(event,'${id}')">${conteudo}</div>
     <div class="ntmenu" hidden></div>
   </div></div>`;
 }
@@ -867,7 +899,7 @@ function ntEditor(id,html,oninput){
 function ntHtml(p,fld,title){
   fld=fld||'notas';
   return `<h2>${title||'Bloco de notas'}</h2>${ntEditor('nt',p[fld],`ntSave('${p.id}','${fld}')`)}
-  <p class="more" style="margin-top:8px">Salva sozinho enquanto você escreve. Passe o mouse na lateral da linha para arrastar, duplicar ou colorir. Para marcar um item do checklist, clique na bolinha.</p>`;
+  <p class="more" style="margin-top:8px">Salva sozinho enquanto você escreve. Ctrl+V cola imagem na página, ou usa o botão Colar imagem; o × na imagem exclui. Passe o mouse na lateral da linha para arrastar, duplicar ou colorir. Para marcar um item do checklist, clique na bolinha.</p>`;
 }
 
 syncEtSt();

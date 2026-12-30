@@ -10,8 +10,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Gestão NL">
-<link id="favicon-dark" rel="icon" type="image/png" sizes="512x512" media="(prefers-color-scheme: dark)" href="icons/favicon.png?v=92">
-<link id="favicon-light" rel="icon" type="image/png" sizes="512x512" media="(prefers-color-scheme: light)" href="icons/favicon-claro.png?v=92">
+<link id="favicon-dark" rel="icon" type="image/png" sizes="512x512" media="(prefers-color-scheme: dark)" href="icons/favicon.png?v=99">
+<link id="favicon-light" rel="icon" type="image/png" sizes="512x512" media="(prefers-color-scheme: light)" href="icons/favicon-claro.png?v=99">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-180.png">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Caveat:wght@600&family=Inter:wght@400;500;700&family=Poppins:wght@400;500;600&family=Montserrat:wght@400;500;600&family=Lora:wght@400;600&family=Playfair+Display:wght@500;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -982,7 +982,11 @@ select.etl-pill{max-width:100%}
 .ntno{background:var(--surface);color:var(--muted);text-align:center!important;line-height:20px}
 .nt-hl{border-radius:6px;padding:2px 8px}
 .nt-hr{border:0;border-top:1.5px solid var(--line);margin:18px 0}
-.nt-img img{max-width:100%;border-radius:12px;display:block}
+.nt-img{position:relative;margin:10px 0}.nt-img img{max-width:100%;border-radius:12px;display:block}
+.nt-img-x{position:absolute;top:8px;right:8px;width:28px;height:28px;border:0;border-radius:50%;background:rgba(40,25,10,.65);color:#fff;font-size:17px;line-height:1;cursor:pointer;opacity:0;transition:opacity .15s}
+.nt-img:hover .nt-img-x,.nt-img-x:focus-visible{opacity:1}
+@media(hover:none){.nt-img-x{opacity:.85}}
+.ckgrp-tog{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;flex:1;min-width:0}
 .nt-bm{display:flex;flex-direction:column;gap:2px;max-width:420px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--surface);color:var(--ink);text-decoration:none}
 .nt-bm:hover{background:var(--chip)}
 .nt-bm small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1174,10 +1178,10 @@ main>.tabs2:not(.sub) button{padding:10px 14px 11px;font-size:13.5px}
 <input type="file" id="fileU" accept="image/*" hidden>
 <div id="toast" class="toast" hidden></div>
 <dialog id="dlg"><form id="frm"></form></dialog>
-<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="color:#3b3028;background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">O link do convite expirou ou já foi usado. Alguns aplicativos de e-mail abrem o link sozinhos antes de você. Digite seu e-mail acima e toque em <b>Receber novo link</b> para criar sua senha.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Cheguei pelo convite, criar minha senha</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 29/12/2026 · ambientes repetir 1</p></form></div>
-<script src="config.js?v=92"></script>
+<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="color:#3b3028;background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">Esse link antigo não é mais o caminho. Toque em <b>Tenho um código de convite, criar minha conta</b> e use o código que a proprietária te passou.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Tenho um código de convite, criar minha conta</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 30/12/2026 · secoes notas img 1</p></form></div>
+<script src="config.js?v=99"></script>
 <script src="vendor/supabase.js"></script>
-<script src="obra.js?v=92"></script>
+<script src="obra.js?v=99"></script>
 <script>
 (function(){
 var C=window.NL_CONFIG||{},L=document.getElementById('login');
@@ -1226,12 +1230,12 @@ window.NL_UPLOAD=async function(blob){var path=uid+'/'+Date.now()+'-'+Math.rando
 window.NL_UPLOAD_FILE=async function(file){var nome=(file.name||'arquivo').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9._-]+/g,'-').slice(-80);var path=uid+'/arquivos/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'-'+nome;var r=await sb.storage.from('fotos').upload(path,file,{contentType:file.type||'application/octet-stream'});if(r.error)throw r.error;return {url:sb.storage.from('fotos').getPublicUrl(path).data.publicUrl,path:path}};
 window.NL_DELETE_FILE=async function(path){var r=await sb.storage.from('fotos').remove([path]);if(r.error)throw r.error};
 window.NL_LOGOUT=async function(){try{localStorage.removeItem('nl-gestao-v2');localStorage.removeItem('nl-uid')}catch(e){}await sb.auth.signOut();location.reload()};
-window.__nlStarted=true;var NL_FILES=['js/core.js','js/inicio.js','js/clientes.js','js/projetos.js','js/agenda.js','js/equipe-horas.js','js/orcamentos.js','js/conversas.js','js/financeiro.js','js/padroes.js','js/pessoal-config.js','js/administracao.js','js/freelas.js','js/cloud-horas.js','js/formularios.js','js/geral.js','js/etapa6.js','js/integracoes.js','js/briefing.js','js/escopo.js','js/convite.js','js/du.js','js/crm.js','js/contas-esc.js','js/analise3.js','js/init.js'];function nlLoad(i){if(i>=NL_FILES.length){L.style.display='none';return}var s=document.createElement('script');s.src=NL_FILES[i]+'?v=92';s.onload=function(){nlLoad(i+1)};s.onerror=function(){box('Não foi possível carregar o arquivo <b>'+NL_FILES[i]+'</b>. Confira se a pasta <b>js</b> foi enviada ao GitHub junto com o index.html.')};document.body.appendChild(s)}nlLoad(0)}
+window.__nlStarted=true;var NL_FILES=['js/core.js','js/inicio.js','js/clientes.js','js/projetos.js','js/agenda.js','js/equipe-horas.js','js/orcamentos.js','js/conversas.js','js/financeiro.js','js/padroes.js','js/pessoal-config.js','js/administracao.js','js/freelas.js','js/cloud-horas.js','js/formularios.js','js/geral.js','js/etapa6.js','js/integracoes.js','js/briefing.js','js/escopo.js','js/convite.js','js/du.js','js/crm.js','js/contas-esc.js','js/analise3.js','js/init.js'];function nlLoad(i){if(i>=NL_FILES.length){L.style.display='none';return}var s=document.createElement('script');s.src=NL_FILES[i]+'?v=99';s.onload=function(){nlLoad(i+1)};s.onerror=function(){box('Não foi possível carregar o arquivo <b>'+NL_FILES[i]+'</b>. Confira se a pasta <b>js</b> foi enviada ao GitHub junto com o index.html.')};document.body.appendChild(s)}nlLoad(0)}
 function escHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function showPassword(sess){
  if(pwShown||started)return;pwShown=true;
  var email=(sess&&sess.user&&sess.user.email)||'';
- L.innerHTML='<form class="lbx" id="pwf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>'+(authType==='recovery'?'Criar nova senha':'Criar sua senha')+'</h2><p>'+(email?'Acesso para <b>'+escHtml(email)+'</b>. ':'')+'Escolha a senha que você vai usar para entrar no sistema.</p><label for="pwn">Nova senha</label><input id="pwn" type="password" autocomplete="new-password" minlength="8" required><label for="pwc">Repita a senha</label><input id="pwc" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Salvar senha e entrar</button><button type="button" id="pwskip" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px">Entrar sem criar senha agora</button><div class="err" id="pwx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 29/12/2026 · ambientes repetir 1</p></form>';
+ L.innerHTML='<form class="lbx" id="pwf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>'+(authType==='recovery'?'Criar nova senha':'Criar sua senha')+'</h2><p>'+(email?'Acesso para <b>'+escHtml(email)+'</b>. ':'')+'Escolha a senha que você vai usar para entrar no sistema.</p><label for="pwn">Nova senha</label><input id="pwn" type="password" autocomplete="new-password" minlength="8" required><label for="pwc">Repita a senha</label><input id="pwc" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Salvar senha e entrar</button><button type="button" id="pwskip" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px">Entrar sem criar senha agora</button><div class="err" id="pwx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 30/12/2026 · secoes notas img 1</p></form>';
  L.style.display='flex';
  document.getElementById('pwskip').addEventListener('click',function(){try{history.replaceState(null,'',location.pathname)}catch(err){}start(sess)});
  document.getElementById('pwf').addEventListener('submit',async function(e){
@@ -1260,7 +1264,96 @@ function inviteRedirect(){return location.origin+location.pathname+'?nl_convite=
    que nada tinha acontecido. Agora o clique SEMPRE troca a tela: com sessão
    vai pra criar senha; sem sessão, abre este painel com campo de e-mail,
    botão grande e confirmação visível do envio. */
+
+/* Convite por código (30/12/2026): criar conta sem link de e-mail.
+   O código fica só nesta aba (sessionStorage) até o sistema conferir o
+   hash depois do login; ele nunca vai na URL nem é gravado no banco. */
+function showCodePanel(notice){
+ var prev=document.getElementById('lge');
+ var em=prev?prev.value.trim():'';
+ if(!em){try{em=sessionStorage.getItem('nl-invite-email')||localStorage.getItem('nl-convite-email')||''}catch(e){}}
+ L.innerHTML='<form class="lbx" id="cdf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div>'
+ +'<h2>Criar minha conta</h2>'
+ +'<p>Use o <b>mesmo e-mail do convite</b>, escolha sua senha e digite o código que a proprietária te passou. Sem link de e-mail.</p>'
+ +'<label for="cde">E-mail</label><input id="cde" type="email" autocomplete="email" required value="'+escHtml(em)+'">'
+ +'<label for="cdc">Código de convite</label><input id="cdc" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" style="font-family:ui-monospace,monospace;letter-spacing:1px;text-transform:uppercase">'
+ +'<label for="cdp">Senha</label><input id="cdp" type="password" autocomplete="new-password" minlength="8" required>'
+ +'<label for="cdp2">Repita a senha</label><input id="cdp2" type="password" autocomplete="new-password" minlength="8" required>'
+ +'<button type="submit" id="cdgo">Criar conta e entrar</button>'
+ +'<button type="button" id="cdlink" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px;width:100%">Já tenho conta, só vincular com o código</button>'
+ +'<div id="cdmsg" aria-live="polite" style="display:'+(notice?'block':'none')+';color:#3b3028;background:#f6e3d8;border:1px solid #d8c9ae;border-radius:12px;padding:12px;margin-top:14px;font-size:14px;line-height:1.5">'+(notice||'')+'</div>'
+ +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 30/12/2026 · secoes notas img 1</p>'
+ +'<button type="button" id="cdback" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px;width:100%">Voltar pra tela de login</button></form>';
+ L.style.display='flex';
+ var inp=document.getElementById('cde');inp.focus();
+ document.getElementById('cdback').addEventListener('click',function(){location.href=location.pathname});
+ function ler(){
+  var email=document.getElementById('cde').value.trim().toLowerCase();
+  var code=document.getElementById('cdc').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  var pass=document.getElementById('cdp').value,pass2=document.getElementById('cdp2').value;
+  return {email:email,code:code,pass:pass,pass2:pass2};
+ }
+ function guardar(d){try{sessionStorage.setItem('nl-invite-code',d.code);sessionStorage.setItem('nl-invite-email',d.email);localStorage.setItem('nl-convite-email',d.email)}catch(e){}}
+ function msg(html,ok){var m=document.getElementById('cdmsg');m.style.display='block';m.style.background=ok?'#e7efdd':'#f6e3d8';m.innerHTML=html}
+ function detalhe(err){var raw=String((err&&err.message)||err||'');return '<br><small>Detalhe do Supabase: '+escHtml(raw||'sem mensagem')+((err&&err.code)?' ('+escHtml(err.code)+')':'')+((err&&err.status)?' · código '+escHtml(err.status):'')+'</small>'}
+ function erro(err,jaTem){
+  var raw=String((err&&err.message)||err||''),m=raw.toLowerCase();
+  if(/signups not allowed|signup.*disabled|not allowed.*sign/.test(m)){
+   msg('<b>O cadastro de contas está desligado no Supabase.</b><br>Isso a proprietária resolve <b>uma única vez</b>: no Supabase, <b>Authentication, Providers, Email</b>, ligar <b>Allow new users to sign up</b> e desligar <b>Confirm email</b>. Depois é só tentar de novo aqui, sem mexer no Supabase a cada convite.'+detalhe(err));
+  }else if(/rate|limit|too many|only request|seconds|security purposes/.test(m)){
+   msg('<b>Muitas tentativas em seguida.</b><br>Espere alguns minutos e tente uma vez só.'+detalhe(err));
+  }else if(/password|weak|least/.test(m)){
+   msg('<b>Senha recusada.</b><br>Use pelo menos 8 caracteres, misturando letras e números.'+detalhe(err));
+  }else if(/invalid|format/.test(m)&&/email/.test(m)){
+   msg('<b>Confira o e-mail digitado.</b><br>Tem que ser o mesmo e-mail que a proprietária cadastrou no convite.'+detalhe(err));
+  }else if(jaTem){
+   msg('<b>Já existe conta com esse e-mail, e a senha não conferiu.</b><br>Use a senha atual da conta no botão <b>Já tenho conta, só vincular com o código</b>. Se não lembra a senha, volte e use <b>Esqueci minha senha</b>; o código fica guardado neste navegador pra vincular depois.'+detalhe(err));
+  }else{
+   msg('<b>Não foi possível criar a conta agora.</b><br>Confira e-mail, código e internet e tente de novo. Se repetir, mande uma captura desta tela pra proprietária.'+detalhe(err));
+  }
+ }
+ async function entrarExistente(d){
+  var r=await sb.auth.signInWithPassword({email:d.email,password:d.pass});
+  if(r.error)throw r.error;
+  start(r.data.session);
+ }
+ document.getElementById('cdlink').addEventListener('click',async function(){
+  var d=ler(),btn=this;
+  if(!d.email||!d.code||!d.pass){msg('<b>Preencha e-mail, código e senha.</b>');return}
+  guardar(d);btn.disabled=true;btn.textContent='Entrando…';
+  try{await entrarExistente(d)}catch(err){btn.disabled=false;btn.textContent='Já tenho conta, só vincular com o código';erro(err,true)}
+ });
+ document.getElementById('cdf').addEventListener('submit',async function(e){
+  e.preventDefault();
+  var d=ler(),btn=document.getElementById('cdgo');
+  if(!d.email||!d.code){msg('<b>Preencha e-mail e código de convite.</b>');return}
+  if(d.pass.length<8){msg('<b>Use uma senha com pelo menos 8 caracteres.</b>');return}
+  if(d.pass!==d.pass2){msg('<b>As senhas não conferem.</b> Confira e tente de novo.');return}
+  guardar(d);btn.disabled=true;btn.textContent='Criando conta…';msg('Criando sua conta…',true);
+  try{
+   var r=await sb.auth.signUp({email:d.email,password:d.pass,options:{data:{nl_invite:'codigo'}}});
+   if(r&&r.error)throw r.error;
+   var sess=r&&r.data&&r.data.session;
+   if(sess){start(sess);return}
+   var ident=r&&r.data&&r.data.user&&r.data.user.identities;
+   if(ident&&ident.length===0){
+    /* Conta já existia: tenta entrar com a senha digitada. */
+    try{await entrarExistente(d);return}catch(err2){btn.disabled=false;btn.textContent='Criar conta e entrar';erro(err2,true);return}
+   }
+   btn.disabled=false;btn.textContent='Criar conta e entrar';
+   msg('<b>Conta criada, mas o Supabase pediu confirmação por e-mail.</b><br>Pra convite por código funcionar direto, a proprietária desliga isso <b>uma única vez</b>: no Supabase, <b>Authentication, Providers, Email</b>, desligar <b>Confirm email</b> (e deixar <b>Allow new users to sign up</b> ligado).<br>Enquanto isso: abra o e-mail de confirmação que chegou, confirme, volte aqui neste mesmo navegador e entre com e-mail e senha. O código fica guardado nesta aba pra vincular seu acesso. Se trocar de aparelho, use <b>Já tenho conta, só vincular com o código</b>.');
+  }catch(err){
+   var m=String((err&&err.message)||err||'').toLowerCase();
+   if(/already registered|already exists|user already/.test(m)){
+    try{await entrarExistente(d);return}catch(err2){btn.disabled=false;btn.textContent='Criar conta e entrar';erro(err2,true);return}
+   }
+   btn.disabled=false;btn.textContent='Criar conta e entrar';erro(err,false);
+  }
+ });
+}
+
 function showAccessPanel(kind,notice){
+ if(kind!=='recovery'){showCodePanel(notice);return}
  var prev=document.getElementById('lge');
  var em=prev?prev.value.trim():'';
  if(!em){try{em=localStorage.getItem('nl-convite-email')||''}catch(e){}}
@@ -1271,7 +1364,7 @@ function showAccessPanel(kind,notice){
  +'<label for="ace">E-mail</label><input id="ace" type="email" autocomplete="email" required value="'+escHtml(em)+'">'
  +'<button type="submit" id="acsend">Receber novo link</button>'
  +'<div id="acmsg" aria-live="polite" style="display:'+(notice?'block':'none')+';color:#3b3028;background:#f6e3d8;border:1px solid #d8c9ae;border-radius:12px;padding:12px;margin-top:14px;font-size:14px;line-height:1.5">'+(notice||'')+'</div>'
- +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 29/12/2026 · ambientes repetir 1</p>'
+ +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 30/12/2026 · secoes notas img 1</p>'
  +'<button type="button" id="acback" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px;width:100%">Voltar pra tela de login</button></form>';
  L.style.display='flex';
  var inp=document.getElementById('ace');inp.focus();
@@ -1317,8 +1410,8 @@ document.getElementById('lginv').addEventListener('click',async function(){
  /* Com a sessão do link, vai direto pra criar senha. Sem sessão, abre o
     painel de novo link. Nunca volta pro login sem explicação. */
  try{var r=await sb.auth.getSession();var sess=r.data&&r.data.session;
-  if(sess){needPassword=true;pwShown=false;showPassword(sess);return}}catch(e){}
- showAccessPanel('invite');
+  if(sess){start(sess);return}}catch(e){}
+ showCodePanel();
 });
 document.getElementById('lgforgot').addEventListener('click',function(){showAccessPanel('recovery')});
 function authFailNotice(title,detail){
@@ -1349,7 +1442,8 @@ function authFailNotice(title,detail){
  if(!sess){
   try{var r=await sb.auth.getSession();sess=r.data&&r.data.session}catch(e){}
  }
- if(sess&&needPassword){cleanAuthUrl();showPassword(sess);return}
+ var temCodigo=false;try{temCodigo=!!sessionStorage.getItem('nl-invite-code')}catch(e){}
+ if(sess&&needPassword&&!(authType==='signup'&&temCodigo)){cleanAuthUrl();showPassword(sess);return}
  if(sess){start(sess);return}
  if(authErr||authErrCode||retErr||needPassword){
   /* Nunca cair no login comum sem explicação: painel de criar senha com o

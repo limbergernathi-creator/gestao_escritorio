@@ -111,21 +111,9 @@ function escPadItDel(eid,iid,btn){if(!sure(btn,'escpadit'+iid))return;const et=e
 function escPadItMove(eid,iid,d){const et=escPadrao().etapas.find(x=>x.id===eid);if(!et)return;const i=et.itens.findIndex(x=>x.id===iid),j=i+d;if(i<0||j<0||j>=et.itens.length)return;[et.itens[i],et.itens[j]]=[et.itens[j],et.itens[i]];escPadSave()}
 function escPadItSet(eid,iid,f,v){const et=escPadrao().etapas.find(x=>x.id===eid),it=et&&et.itens.find(x=>x.id===iid);if(it){it[f]=v;escPadSave()}}
 function escPadHtml(){
-  const pad=escPadrao();
-  return `<p class="more" style="margin-bottom:12px">Etapas e serviços que já vêm preenchidos quando um projeto abre o Escopo de obra pela primeira vez. Projeto que já tem escopo não muda.</p>
-  <div class="ofg" style="margin-bottom:12px"><div><label>Subtítulo padrão</label><input class="ci" style="width:100%" value="${esc(pad.sub||'')}" placeholder="Opcional" onchange="escPadSet('sub',this.value)"></div>
-  <div><label>Observação padrão</label><input class="ci" style="width:100%" value="${esc(pad.nota||'')}" placeholder="Opcional" onchange="escPadSet('nota',this.value)"></div></div>
-  ${pad.etapas.map(et=>`<div class="cks"><div class="cks-h" style="gap:8px"><input class="ci" style="flex:1;font-weight:600" value="${esc(et.nome)}" onchange="escPadEtSet('${et.id}','nome',this.value)" aria-label="Nome da etapa">
-  <input class="ci" style="width:170px" value="${esc(et.prof||'')}" placeholder="Profissional" onchange="escPadEtSet('${et.id}','prof',this.value)" aria-label="Profissional">
-  <button class="x" onclick="escPadEtMove('${et.id}',-1)" aria-label="Subir etapa">↑</button><button class="x" onclick="escPadEtMove('${et.id}',1)" aria-label="Descer etapa">↓</button><button class="x" onclick="escPadEtDel('${et.id}',this)" aria-label="Excluir etapa">×</button></div>
-  ${(et.itens||[]).map(it=>`<div style="display:flex;gap:8px;align-items:center;padding:6px 4px;flex-wrap:wrap">
-    <input class="ci" style="flex:2;min-width:180px" value="${esc(it.serv||'')}" placeholder="Serviço" onchange="escPadItSet('${et.id}','${it.id}','serv',this.value)" aria-label="Serviço">
-    <input class="ci" style="flex:1;min-width:110px" value="${esc(it.amb||'')}" placeholder="Ambiente" onchange="escPadItSet('${et.id}','${it.id}','amb',this.value)" aria-label="Ambiente">
-    <select class="ci" onchange="escPadItSet('${et.id}','${it.id}','status',this.value)" aria-label="Status">${ESC_ST.map(x=>`<option${x===it.status?' selected':''}>${x}</option>`).join('')}</select>
-    <input class="ci" style="flex:2;min-width:150px" value="${esc(it.obs||'')}" placeholder="Observação" onchange="escPadItSet('${et.id}','${it.id}','obs',this.value)" aria-label="Observação">
-    <button class="x" onclick="escPadItMove('${et.id}','${it.id}',-1)" aria-label="Subir serviço">↑</button><button class="x" onclick="escPadItMove('${et.id}','${it.id}',1)" aria-label="Descer serviço">↓</button><button class="x" onclick="escPadItDel('${et.id}','${it.id}',this)" aria-label="Excluir serviço">×</button></div>`).join('')}
-  <button class="esc-add" onclick="escPadItAdd('${et.id}')">+ serviço nesta etapa</button></div>`).join('')}
-  <button class="btn ghost" onclick="escPadEtAdd()">+ Nova etapa</button>`;
+  escCssInject();
+  return `<div class="esc-bar"><span class="mu" style="font-size:13px">Clique nos textos do documento pra editar o modelo. Projeto que já tem escopo não muda.</span></div>
+  ${escDoc(null,'edit',{padrao:true})}`;
 }
 const escProj=pid=>db.projects.find(x=>x.id===pid);
 function escSave(){save();render()}
@@ -233,21 +221,27 @@ const escTag=s=>{const c=escStC(s);return `<span class="esc-tag" style="backgrou
 const escObsHtml=obs=>esc(obs||'').replace(/(Fotos?\s+[\d]+(?:\s*,\s*\d+)*(?:\s+e\s+\d+)?)/g,'<span class="esc-foto-ref">$1</span>');
 
 /* Documento do escopo. mode: 'edit' (campos editáveis), 'portal' ou 'pdf' (leitura). */
-function escDoc(p,mode){
-  const e=escopoOf(p),ed=mode==='edit',L=escLook();
+function escDoc(p,mode,opt){
+  const padrao=!!(opt&&opt.padrao),e=padrao?escPadrao():escopoOf(p),ed=mode==='edit',L=escLook();
+  const codigo=padrao?'MODELO':escCodigo(p),projetoNome=padrao?'Nome do projeto':(p.nome||''),clienteNome=padrao?'Nome do cliente':(cn(p.cid)||'—');
+  const setF=f=>padrao?`escPadSet('${f}',this.value)`:`escSet('${p.id}','${f}',this.value)`;
+  const etSet=(et,f)=>padrao?`escPadEtSet('${et.id}','${f}',this.value)`:`escEtSet('${p.id}','${et.id}','${f}',this.value)`;
+  const itSet=(et,it,f)=>padrao?`escPadItSet('${et.id}','${it.id}','${f}',this.value)`:`escItSet('${p.id}','${et.id}','${it.id}','${f}',this.value)`;
   const contato=[L.idCidade,L.idTel,L.idEmail].filter(Boolean).join(' · ');
-  const dataTxt=e.data?fd(e.data):fd(iso(new Date()));
+  const dataTxt=padrao?fd(iso(new Date())):(e.data?fd(e.data):fd(iso(new Date())));
   const itensDe=et=>ed?(et.itens||[]):(et.itens||[]).filter(it=>it.serv);
   const linha=(et,it)=>{
     const feito=!!it.feito;
     const foto=it.foto?`<img class="esc-thumb" src="${esc(it.foto)}" alt="">`:'';
     if(ed)return `<tr>
-      <td style="width:38px"><input type="checkbox" class="esc-box" ${feito?'checked':''} onchange="escItSet('${p.id}','${et.id}','${it.id}','feito',this.checked)" aria-label="Feito"></td>
-      <td style="width:33%"><textarea class="esc-in esc-serv${feito?' feito':''}" rows="1" placeholder="Descreva o serviço" onchange="escItSet('${p.id}','${et.id}','${it.id}','serv',this.value)">${esc(it.serv||'')}</textarea>${foto}<label class="esc-foto-lnk">${it.foto?'trocar foto':'adicionar foto'}<input type="file" accept="image/*" style="display:none" onchange="escFoto('${p.id}','${et.id}','${it.id}',this)"></label></td>
-      <td style="width:19%"><textarea class="esc-in" rows="1" placeholder="Ambiente" onchange="escItSet('${p.id}','${et.id}','${it.id}','amb',this.value)">${esc(it.amb||'')}</textarea></td>
-      <td style="width:15%"><select class="esc-tag-sel" style="background:${escStC(it.status)[0]};color:${escStC(it.status)[1]}" onchange="escItSet('${p.id}','${et.id}','${it.id}','status',this.value)" aria-label="Status">${ESC_ST.map(s=>`<option${s===it.status?' selected':''}>${s}</option>`).join('')}</select></td>
-      <td><textarea class="esc-in" rows="1" placeholder="Observação, referência de foto…" onchange="escItSet('${p.id}','${et.id}','${it.id}','obs',this.value)">${esc(it.obs||'')}</textarea></td>
-      <td style="width:30px;white-space:nowrap"><button class="esc-act" onclick="escItMove('${p.id}','${et.id}','${it.id}',-1)" aria-label="Subir serviço">↑</button><button class="esc-act" onclick="escItMove('${p.id}','${et.id}','${it.id}',1)" aria-label="Descer serviço">↓</button><button class="esc-act" onclick="escItDel('${p.id}','${et.id}','${it.id}',this)" aria-label="Excluir serviço">×</button></td></tr>`;
+      <td style="width:38px">${padrao?'<span class="esc-box"></span>':`<input type="checkbox" class="esc-box" ${feito?'checked':''} onchange="escItSet('${p.id}','${et.id}','${it.id}','feito',this.checked)" aria-label="Feito">`}</td>
+      <td style="width:33%"><textarea class="esc-in esc-serv${feito?' feito':''}" rows="1" placeholder="Descreva o serviço" onchange="${itSet(et,it,'serv')}">${esc(it.serv||'')}</textarea>${padrao?'':`${foto}<label class="esc-foto-lnk">${it.foto?'trocar foto':'adicionar foto'}<input type="file" accept="image/*" style="display:none" onchange="escFoto('${p.id}','${et.id}','${it.id}',this)"></label>`}</td>
+      <td style="width:19%"><textarea class="esc-in" rows="1" placeholder="Ambiente" onchange="${itSet(et,it,'amb')}">${esc(it.amb||'')}</textarea></td>
+      <td style="width:15%"><select class="esc-tag-sel" style="background:${escStC(it.status)[0]};color:${escStC(it.status)[1]}" onchange="${itSet(et,it,'status')}" aria-label="Status">${ESC_ST.map(s=>`<option${s===it.status?' selected':''}>${s}</option>`).join('')}</select></td>
+      <td><textarea class="esc-in" rows="1" placeholder="Observação, referência de foto…" onchange="${itSet(et,it,'obs')}">${esc(it.obs||'')}</textarea></td>
+      <td style="width:30px;white-space:nowrap">${padrao
+        ?`<button class="esc-act" onclick="escPadItMove('${et.id}','${it.id}',-1)" aria-label="Subir serviço">↑</button><button class="esc-act" onclick="escPadItMove('${et.id}','${it.id}',1)" aria-label="Descer serviço">↓</button><button class="esc-act" onclick="escPadItDel('${et.id}','${it.id}',this)" aria-label="Excluir serviço">×</button>`
+        :`<button class="esc-act" onclick="escItMove('${p.id}','${et.id}','${it.id}',-1)" aria-label="Subir serviço">↑</button><button class="esc-act" onclick="escItMove('${p.id}','${et.id}','${it.id}',1)" aria-label="Descer serviço">↓</button><button class="esc-act" onclick="escItDel('${p.id}','${et.id}','${it.id}',this)" aria-label="Excluir serviço">×</button>`}</td></tr>`;
     return `<tr>
       <td style="width:38px"><span class="esc-box${feito?' feito':''}"></span></td>
       <td style="width:33%"><span class="esc-serv${feito?' feito':''}">${esc(it.serv)}</span>${foto}</td>
@@ -258,47 +252,47 @@ function escDoc(p,mode){
   const etapa=(et,i)=>{
     const itens=itensDe(et);
     const prof=ed
-      ?`<span class="esc-prof"><input class="esc-in esc-prof-in" size="${Math.max(12,(et.prof||'').length+1)}" placeholder="Profissional" value="${esc(et.prof||'')}" onchange="escEtSet('${p.id}','${et.id}','prof',this.value)" aria-label="Profissional responsável"></span>`
+      ?`<span class="esc-prof"><input class="esc-in esc-prof-in" size="${Math.max(12,(et.prof||'').length+1)}" placeholder="Profissional" value="${esc(et.prof||'')}" onchange="${etSet(et,'prof')}" aria-label="Profissional responsável"></span>`
       :(et.prof?`<span class="esc-prof">${esc(et.prof)}</span>`:'');
     const nome=ed
-      ?`<input class="esc-in esc-et-tit" value="${esc(et.nome)}" onchange="escEtSet('${p.id}','${et.id}','nome',this.value)" aria-label="Nome da etapa">`
+      ?`<input class="esc-in esc-et-tit" value="${esc(et.nome)}" onchange="${etSet(et,'nome')}" aria-label="Nome da etapa">`
       :`<span class="esc-et-tit">${esc(et.nome)}</span>`;
-    const acoes=ed?`<span style="white-space:nowrap"><button class="esc-act" onclick="escEtMove('${p.id}','${et.id}',-1)" aria-label="Subir etapa">↑</button><button class="esc-act" onclick="escEtMove('${p.id}','${et.id}',1)" aria-label="Descer etapa">↓</button><button class="esc-act" onclick="escEtDel('${p.id}','${et.id}',this)" aria-label="Excluir etapa">×</button></span>`:'';
-    return `<section class="esc-et" id="esc-${et.id}">
+    const acoes=ed?`<span style="white-space:nowrap">${padrao?`<button class="esc-act" onclick="escPadEtMove('${et.id}',-1)" aria-label="Subir etapa">↑</button><button class="esc-act" onclick="escPadEtMove('${et.id}',1)" aria-label="Descer etapa">↓</button><button class="esc-act" onclick="escPadEtDel('${et.id}',this)" aria-label="Excluir etapa">×</button>`:`<button class="esc-act" onclick="escEtMove('${p.id}','${et.id}',-1)" aria-label="Subir etapa">↑</button><button class="esc-act" onclick="escEtMove('${p.id}','${et.id}',1)" aria-label="Descer etapa">↓</button><button class="esc-act" onclick="escEtDel('${p.id}','${et.id}',this)" aria-label="Excluir etapa">×</button>`}</span>`:'';
+    return `<section class="esc-et" id="esc-${padrao?'pad-':''}${et.id}">
     <div class="esc-et-hd"><div class="esc-et-nome"><span class="esc-et-num">${String(i+1).padStart(2,'0')}</span>${nome}</div><span style="display:flex;align-items:center;gap:6px">${prof}${acoes}</span></div>
     <div class="esc-tw"><table class="esc-tbl"><thead><tr><th></th><th>Serviço</th><th>Ambiente</th><th>Status</th><th>Observação</th>${ed?'<th></th>':''}</tr></thead>
     <tbody>${itens.map(it=>linha(et,it)).join('')||`<tr><td colspan="${ed?6:5}" style="color:#8a8378">Nenhum serviço nesta etapa.</td></tr>`}</tbody></table></div>
-    ${ed?`<button class="esc-add" onclick="escItAdd('${p.id}','${et.id}')">+ serviço nesta etapa</button>`:''}
+    ${ed?`<button class="esc-add" onclick="${padrao?`escPadItAdd('${et.id}')`:`escItAdd('${p.id}','${et.id}')`}">+ serviço nesta etapa</button>`:''}
   </section>`;
   };
   return `<div class="esc-doc${mode==='pdf'?' esc-pdf':''}">
   <header class="esc-hd">
     <div class="esc-hdl"><div><div class="esc-logo" role="img" aria-label="Logo ${esc(escNomeEsc())}"></div>
     ${contato?`<div class="esc-esc-sub" style="margin-top:6px">${esc(contato)}</div>`:''}</div></div>
-    <div class="esc-hdr"><div class="esc-tipo"><i></i>ESCOPO DE OBRA</div><div class="esc-cod">${escCodigo(p)} · ${dataTxt}</div></div>
+    <div class="esc-hdr"><div class="esc-tipo"><i></i>ESCOPO DE OBRA</div><div class="esc-cod">${codigo} · ${dataTxt}</div></div>
   </header>
   <h2 class="esc-tit">Escopo de obra</h2>
-  ${ed?`<input class="esc-in esc-sub-in" style="margin-bottom:20px" placeholder="Subtítulo (opcional): ex. reforma para orçamento dos fornecedores, base de medição e fotos" value="${esc(e.sub||'')}" onchange="escSet('${p.id}','sub',this.value)" aria-label="Subtítulo do escopo">`
+  ${ed?`<input class="esc-in esc-sub-in" style="margin-bottom:20px" placeholder="Subtítulo (opcional): ex. reforma para orçamento dos fornecedores, base de medição e fotos" value="${esc(e.sub||'')}" onchange="${setF('sub')}" aria-label="Subtítulo do escopo">`
       :(e.sub?`<p class="esc-sub">${esc(e.sub)}</p>`:'<div style="margin-bottom:20px"></div>')}
   <div class="esc-faixa">
-    <div><small>Projeto</small><div class="esc-fv">${esc(p.nome||'')}</div></div>
-    <div><small>Cliente</small><div class="esc-fv">${esc(cn(p.cid)||'—')}</div></div>
-    <div><small>Revisão</small><div class="esc-fv">${ed?`<input class="esc-in esc-rev" value="${esc(e.rev||'R00')}" onchange="escSet('${p.id}','rev',this.value)" aria-label="Revisão"> · <input class="esc-in esc-data" type="date" value="${esc(e.data||'')}" onchange="escSet('${p.id}','data',this.value)" aria-label="Data">`:`${esc(e.rev||'R00')} · ${dataTxt}`}</div></div>
+    <div><small>Projeto</small><div class="esc-fv">${esc(projetoNome)}</div></div>
+    <div><small>Cliente</small><div class="esc-fv">${esc(clienteNome)}</div></div>
+    <div><small>Revisão</small><div class="esc-fv">${padrao?`R00 · ${dataTxt}`:(ed?`<input class="esc-in esc-rev" value="${esc(e.rev||'R00')}" onchange="escSet('${p.id}','rev',this.value)" aria-label="Revisão"> · <input class="esc-in esc-data" type="date" value="${esc(e.data||'')}" onchange="escSet('${p.id}','data',this.value)" aria-label="Data">`:`${esc(e.rev||'R00')} · ${dataTxt}`)}</div></div>
     <div><small>Etapas</small><div class="esc-fv">${e.etapas.length}, na ordem da obra</div></div>
   </div>
   <div class="esc-oliva">
     <h4>COMO USAR ESTE ESCOPO</h4>
     <p>A lista segue a <b>ordem em que a obra acontece</b>. Cada etapa indica o profissional responsável, pra cada fornecedor orçar só a sua parte.</p>
     <p class="esc-leg"><b>REPARO</b> conserta o que já existe · <b>NOVO</b> é feito do zero · <b>OPÇÃO A</b> e <b>B</b> são alternativas, orçar separadas sem somar · <b>A DEFINIR</b> ainda falta fechar</p>
-    ${ed?`<textarea class="esc-in" rows="1" style="margin-top:9px;font-size:14.5px;line-height:1.55" placeholder="Observação do escopo (opcional): base de medição, fotos de referência, o que conferir no local…" onchange="escSet('${p.id}','nota',this.value)" aria-label="Observação do escopo">${esc(e.nota||'')}</textarea>`
+    ${ed?`<textarea class="esc-in" rows="1" style="margin-top:9px;font-size:14.5px;line-height:1.55" placeholder="Observação do escopo (opcional): base de medição, fotos de referência, o que conferir no local…" onchange="${setF('nota')}" aria-label="Observação do escopo">${esc(e.nota||'')}</textarea>`
         :(e.nota?`<p>${esc(e.nota)}</p>`:'')}
   </div>
   <div class="esc-pills">${e.etapas.map((et,i)=>ed
-    ?`<button onclick="document.getElementById('esc-${et.id}').scrollIntoView({behavior:'smooth'})">${i+1} ${esc(et.nome)}</button>`
+    ?`<button onclick="document.getElementById('esc-${padrao?'pad-':''}${et.id}').scrollIntoView({behavior:'smooth'})">${i+1} ${esc(et.nome)}</button>`
     :`<span>${i+1} ${esc(et.nome)}</span>`).join('')}</div>
   ${e.etapas.map(etapa).join('')}
-  ${ed?`<div style="margin-top:26px"><button class="esc-add" style="font-size:14.5px" onclick="escEtAdd('${p.id}')">+ nova etapa</button></div>`:''}
-  ${mode==='pdf'?'':`<footer class="esc-ft"><span>${esc(p.nome||'')} · Escopo de obra · emitido por ${esc(escEmitido())}</span><span>${escCodigo(p)}</span></footer>`}
+  ${ed?`<div style="margin-top:26px"><button class="esc-add" style="font-size:14.5px" onclick="${padrao?'escPadEtAdd()':`escEtAdd('${p.id}')`}">+ nova etapa</button></div>`:''}
+  ${mode==='pdf'?'':`<footer class="esc-ft"><span>${esc(projetoNome)} · Escopo de obra · emitido por ${esc(escEmitido())}</span><span>${codigo}</span></footer>`}
 </div>`;
 }
 
