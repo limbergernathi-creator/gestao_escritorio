@@ -76,16 +76,58 @@ $('#pop').innerHTML=`<div class="ptt" style="cursor:default;font-size:14px">Etap
 pops={id:pid,kind:'etapa'};popPlace(btn.getBoundingClientRect())}
 function etapaSet(pid,j){const p=db.projects.find(x=>x.id===pid);if(!p)return;p.etapa=j<0?'Entregue':(stgL(p)[j]||{}).n||p.etapa;save();popClose();render()}
 const avatar=n=>`<span class="av" title="${esc(n)}" style="background:${colOf(n)}">${esc(initials(n))}</span>`;
-/* calendário único da tarefa e da subtarefa: só o ícone padronizado;
-   data definida aparece discreta ao lado, sem dd/mm/aaaa nem campos
-   de horário vazios poluindo a linha (horário já definido segue no
-   título e editável ao abrir a tarefa) */
+/* calendário único da tarefa e da subtarefa, na estética da referência:
+   mês e ano roxos no topo, dia escolhido em círculo roxo, hoje com
+   contorno e "Hoje" roxo no rodapé. Junto vai a seleção de horário
+   (início e fim), igual nas duas. Só o ícone na linha, com data e
+   horário discretos ao lado quando definidos. */
 const calSvg='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
-function dataAbrir(btn){const i=btn.parentElement.querySelector('.sdata-i');if(!i)return;try{if(i.showPicker){i.showPicker();return}}catch(e){}i.focus();i.click()}
-function dataBtnHtml(prazo,late,titulo,aria,onchange,limpar,extra){return `<span class="sdata${prazo?' tem':''}${late?' late':''}"><button type="button" class="sdata-b" title="${titulo}" aria-label="${aria}" onclick="dataAbrir(this)">${calSvg}${prazo?`<span>${fd(prazo).slice(0,5)}${extra||''}</span>`:''}</button><input type="date" class="sdata-i" value="${prazo||''}" tabindex="-1" aria-hidden="true" onchange="${onchange}">${prazo?`<button type="button" class="sdata-x" title="Limpar data" aria-label="Limpar data" onclick="${limpar}">×</button>`:''}</span>`}
-function taskDataHtml(t,hoje){const late=t.prazo&&t.prazo<hoje&&!dn(t),hor=t.bi?' · '+t.bi+(t.bf?'–'+t.bf:''):'';
-return dataBtnHtml(t.prazo,late,t.prazo?'Prazo '+fd(t.prazo)+hor+' (clique para trocar)':'Definir data da tarefa',t.prazo?'Trocar data da tarefa, atual '+fd(t.prazo):'Definir data da tarefa',`setTkDate('${t.id}',this.value)`,`setTkDate('${t.id}','')`)}
-const trow0=(t,hoje)=>`<div class="tr${dn(t)?' dn':''}" ondragstart="event.dataTransfer.setData('text','mv:${t.id}')" ondragover="event.preventDefault();this.classList.add('dov')" ondragleave="this.classList.remove('dov')" ondragend="this.removeAttribute('draggable')" ondrop="dropMv(event,'${t.id}')"><div class="lc"><span class="hd" title="Arrastar para reordenar" onmousedown="this.closest('.tr').setAttribute('draggable','true')">⠿</span><button class="cko" onclick="tgS('${t.id}')" aria-label="Concluir">${dn(t)?'✓':''}</button></div><div class="tmain"><div class="tnrow"><input class="ti" value="${esc(t.txt)}" onchange="ed('tasks','${t.id}','txt',this.value)" aria-label="Tarefa"><input class="to" placeholder="Observação…" value="${esc(t.obs||'')}" onchange="ed('tasks','${t.id}','obs',this.value)" aria-label="Observação"></div><div class="sl2"><button class="lnk" style="margin:0;text-decoration:none" onclick="tgT('${t.id}')">${tOp[t.id]?'▾':'▸'} Subtarefas ${(t.sub||[]).filter(x=>typeof subFeita==='function'?subFeita(x):x.done).length}/${(t.sub||[]).length}</button><select class="ci" style="font-size:12px;padding:2px 6px;margin-left:8px" onchange="ed('tasks','${t.id}','tipo',this.value)" aria-label="Tipo na agenda" title="Tipo na agenda (cor no calendário)">${opts(TAGT,t.tipo||'Tarefa')}</select></div></div>${taskDataHtml(t,hoje)}<select class="ci ${stc(t.status)}" aria-label="Status" onchange="ed('tasks','${t.id}','status',this.value)">${opts(ST,t.status)}</select>${rb(t)}<span style="display:flex"><button class="x" title="Duplicar tarefa com subtarefas" onclick="dupTask('${t.id}')">⧉</button><button class="x" title="Editar" onclick="openF('tasks','${t.id}')">✎</button><button class="x" title="Excluir tarefa" onclick="delRow('tasks','${t.id}',this)" aria-label="Excluir tarefa">×</button></span></div>`;
+function dataBtnHtml(prazo,late,titulo,aria,abrir,limpar,extra){return `<span class="sdata${prazo?' tem':''}${late?' late':''}"><button type="button" class="sdata-b" title="${titulo}" aria-label="${aria}" onclick="${abrir}">${calSvg}${prazo?`<span>${fd(prazo).slice(0,5)}${extra||''}</span>`:''}</button>${prazo?`<button type="button" class="sdata-x" title="Limpar data e horário" aria-label="Limpar data e horário" onclick="${limpar}">×</button>`:''}</span>`}
+const statusTagHtml=(st,onchange,aria)=>`<select class="ci status-tag ${stc(st)}" aria-label="${aria||'Status'}" onchange="${onchange}">${opts(ST,st)}</select>`;
+let calSel=null;
+const CAL_MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function calAbrir(kind,tid,sid,btn){
+  const t=typeof anyTask==='function'?anyTask(tid):db.tasks.find(x=>x.id===tid);
+  const o=kind==='sub'?(t&&(t.sub||[]).find(x=>x.id===sid)):t;
+  if(!o)return;
+  const data=o.prazo||o.bd||'',base=data?parse(data):new Date();
+  calSel={kind,tid,sid,data,ini:o.bi||'',fim:o.bf||'',y:base.getFullYear(),m:base.getMonth(),rect:btn.getBoundingClientRect()};
+  pops={id:tid,kind:'cal'};calRender(false);popPlace(calSel.rect);
+}
+function calLerHora(){if(!calSel)return;const a=document.getElementById('cal_ini'),b=document.getElementById('cal_fim');if(a)calSel.ini=a.value;if(b)calSel.fim=b.value}
+function calRender(ler){
+  if(!calSel)return;if(ler!==false)calLerHora();
+  const {y,m,data}=calSel,hoje=iso(new Date()),primeiro=new Date(y,m,1),inicio=new Date(y,m,1-primeiro.getDay());
+  const dias=[...Array(42)].map((_,i)=>{const d=new Date(inicio.getFullYear(),inicio.getMonth(),inicio.getDate()+i),k=iso(d);
+    return `<button type="button" class="cal-d${d.getMonth()!==m?' fora':''}${k===data?' sel':''}${k===hoje?' hoje':''}" onclick="calDia('${k}')" aria-label="${fd(k)}" aria-pressed="${k===data}">${d.getDate()}</button>`}).join('');
+  const anos=[...Array(21)].map((_,i)=>y-10+i);
+  $('#pop').innerHTML=`<div class="calpop">
+    <div class="cal-h"><button type="button" class="cal-nav" onclick="calMes(-1)" aria-label="Mês anterior">‹</button>
+    <select class="cal-mes" onchange="calSel.m=Number(this.value);calRender()" aria-label="Mês">${CAL_MESES.map((n,i)=>`<option value="${i}"${i===m?' selected':''}>${n}</option>`).join('')}</select>
+    <select class="cal-ano" onchange="calSel.y=Number(this.value);calRender()" aria-label="Ano">${anos.map(a=>`<option${a===y?' selected':''}>${a}</option>`).join('')}</select>
+    <button type="button" class="cal-nav" onclick="calMes(1)" aria-label="Próximo mês">›</button></div>
+    <div class="cal-sem">${['dom','seg','ter','qua','qui','sex','sáb'].map(d=>`<span>${d}</span>`).join('')}</div>
+    <div class="cal-grid">${dias}</div>
+    <div class="cal-hora"><span>Horário</span><input type="time" id="cal_ini" value="${calSel.ini||''}" aria-label="Horário de início"><span class="cal-ate">–</span><input type="time" id="cal_fim" value="${calSel.fim||''}" aria-label="Horário de fim"></div>
+    <div class="cal-pe"><button type="button" class="cal-hoje" onclick="calHoje()">Hoje</button><span><button type="button" class="btn ghost" onclick="calLimpar()">Limpar</button> <button type="button" class="btn" onclick="calSalvar()">Salvar</button></span></div>
+  </div>`;
+}
+function calMes(d){if(!calSel)return;const dt=new Date(calSel.y,calSel.m+d,1);calSel.y=dt.getFullYear();calSel.m=dt.getMonth();calRender()}
+function calDia(k){if(!calSel)return;calSel.data=k;const d=parse(k);calSel.y=d.getFullYear();calSel.m=d.getMonth();calRender()}
+function calHoje(){calDia(iso(new Date()))}
+function calAlvo(){if(!calSel)return null;const t=typeof anyTask==='function'?anyTask(calSel.tid):db.tasks.find(x=>x.id===calSel.tid);if(!t)return null;return calSel.kind==='sub'?(t.sub||[]).find(x=>x.id===calSel.sid)||null:t}
+function calSalvar(){
+  if(!calSel)return;calLerHora();const o=calAlvo();if(!o){popClose();return}
+  if(!calSel.data&&(calSel.ini||calSel.fim))calSel.data=iso(new Date());
+  o.prazo=calSel.data||'';if(calSel.kind==='task')o.bd=calSel.data||'';
+  o.bi=calSel.data?calSel.ini||'':'';
+  o.bf=o.bi?(calSel.fim&&calSel.fim>o.bi?calSel.fim:(typeof tm==='function'&&typeof mins==='function'?tm(Math.min(mins(o.bi)+60,1439)):'')):'';
+  calSel=null;save();popClose();render();
+}
+function calLimpar(){const o=calAlvo();if(o){o.prazo='';if(calSel.kind==='task')o.bd='';o.bi='';o.bf=''}calSel=null;save();popClose();render()}
+function taskDataHtml(t,hoje){const late=t.prazo&&t.prazo<hoje&&!dn(t),hor=t.bi?' '+t.bi:'';
+return dataBtnHtml(t.prazo,late,t.prazo?'Prazo '+fd(t.prazo)+(t.bi?' · '+t.bi+(t.bf?'–'+t.bf:''):'')+' (clique para trocar)':'Definir data e horário da tarefa',t.prazo?'Trocar data e horário da tarefa, atual '+fd(t.prazo):'Definir data e horário da tarefa',`calAbrir('task','${t.id}','',this)`,`setTkDate('${t.id}','')`,hor)}
+const trow0=(t,hoje)=>`<div class="tr${dn(t)?' dn':''}" ondragstart="event.dataTransfer.setData('text','mv:${t.id}')" ondragover="event.preventDefault();this.classList.add('dov')" ondragleave="this.classList.remove('dov')" ondragend="this.removeAttribute('draggable')" ondrop="dropMv(event,'${t.id}')"><div class="lc"><span class="hd" title="Arrastar para reordenar" onmousedown="this.closest('.tr').setAttribute('draggable','true')">⠿</span><button class="cko" onclick="tgS('${t.id}')" aria-label="Concluir">${dn(t)?'✓':''}</button></div><div class="tmain"><div class="tnrow"><input class="ti" value="${esc(t.txt)}" onchange="ed('tasks','${t.id}','txt',this.value)" aria-label="Tarefa"><input class="to" placeholder="Observação…" value="${esc(t.obs||'')}" onchange="ed('tasks','${t.id}','obs',this.value)" aria-label="Observação"></div><div class="sl2"><button class="lnk" style="margin:0;text-decoration:none" onclick="tgT('${t.id}')">${tOp[t.id]?'▾':'▸'} Subtarefas ${(t.sub||[]).filter(x=>typeof subFeita==='function'?subFeita(x):x.done).length}/${(t.sub||[]).length}</button><select class="ci" style="font-size:12px;padding:2px 6px;margin-left:8px" onchange="ed('tasks','${t.id}','tipo',this.value)" aria-label="Tipo na agenda" title="Tipo na agenda (cor no calendário)">${opts(TAGT,t.tipo||'Tarefa')}</select></div></div>${taskDataHtml(t,hoje)}${statusTagHtml(t.status,`ed('tasks','${t.id}','status',this.value)`)}${rb(t)}<span style="display:flex"><button class="x" title="Duplicar tarefa com subtarefas" onclick="dupTask('${t.id}')">⧉</button><button class="x" title="Editar" onclick="openF('tasks','${t.id}')">✎</button><button class="x" title="Excluir tarefa" onclick="delRow('tasks','${t.id}',this)" aria-label="Excluir tarefa">×</button></span></div>`;
 function addHP(pid){db.hours.push({id:'i'+Date.now(),pessoa:OW()?'':ME(),data:iso(new Date()),ini:'',fim:'',pid,tid:'',etapa:'',amb:''});save();render()}
 const bub=n=>{const m=db.people.find(p=>p.nome===n);return m&&m.foto?`<span class="bub" title="${esc(n)}" style="background:url('${m.foto}') center/cover"></span>`:`<span class="bub" title="${esc(n)}" style="background:${colOf(n)}">${esc(initials(n))}</span>`};
 const rbResp=(resp,onclick)=>`<button class="rbtn" title="${resp?esc(resp):'Atribuir responsável'}" aria-label="${resp?'Responsável: '+esc(resp):'Atribuir responsável'}" onclick="${onclick}">${resp?bub(resp):'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.5-3.6 3-5.5 6.5-5.5M18 8v6M15 11h6"/></svg>'}</button>`;

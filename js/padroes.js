@@ -16,7 +16,21 @@ const ckExe=e=>e==='Projeto executivo'||(typeof etapasAtuais==='function'&&etapa
 const ckAmb=e=>/^(levantamento|estudo preliminar|layout|projeto criativo|projeto 3d|3d|projeto executivo|executivo)$/i.test(String(e||'').trim())||(typeof etapasAtuais==='function'&&etapasAtuais().some(x=>['lev','est','cri','exe'].includes(x.k)&&x.n===e));
 const CKT=['Geral','Sala','Cozinha','Quarto','Banheiro','Lavabo','Área externa','Escritório','Lavanderia'];
 const DET=['Geral','Demolição','Construção','Pontos elétricos','Pontos hidráulicos','Gesso e forro','Iluminação','Revestimentos','Marcenaria','Marmoraria','Esquadrias e vidros','Louças e metais','Pintura','Ar-condicionado'];
-const detL=()=>[...DET,...(((db.look||{}).detX)||[])];
+/* disciplinas renomear 1: nome atual de cada disciplina guardado em
+   db.look.detRen (nome de origem -> nome atual, vai pra nuvem junto do
+   look). Renomear migra modelo geral, especificos por ambiente, secoes
+   dos projetos e ordem, sem perder item, marcado nem posicao. A
+   semeadura traduz o nome de origem pro atual, entao nao recria a
+   disciplina com o nome antigo. */
+const ckDiscRen=()=>((db.look||{}).detRen)||{};
+const ckDiscNome=d=>ckDiscRen()[d]||d;
+const ckDiscCanon=d=>{const r=ckDiscRen(),k=Object.keys(r).find(x=>r[x]===d);return k||d};
+/* disciplinas excluir 1: disciplina excluida fica registrada em
+   db.look.detDel (nome de origem), entao a semeadura nao recria nem o
+   modelo nem os especificos por ambiente. Criar de novo com o mesmo
+   nome, de proposito, tira da lista de excluidas. */
+const ckDiscDel=()=>(((db.look||{}).detDel)||[]);
+const detL=()=>[...DET,...(((db.look||{}).detX)||[])].filter(d=>!ckDiscDel().includes(d)).map(ckDiscNome);
 const ckTipos=e=>ckExe(e)?ckExeTypes():(ckAmb(e)?CKT:['Geral']);
 /* checklist executivo amb 1: primeiro o ambiente, dentro as disciplinas.
    PEX OBRA entra uma vez (disciplinas gerais do projeto inteiro) e cada
@@ -49,12 +63,86 @@ let ckd='Pontos elétricos';
    ambiente, igual vistas. Disciplina nova entra em Executivo obra. */
 const ckNome=t=>t===PEX_OBRA?'Executivo obra':t===PEX_AMB?'Executivo ambiente':t;
 const CK_AMB_DISC=['Marcenaria','Marmoraria','Esquadrias e vidros','Louças e metais'];
-const ckDiscObra=()=>ckDisc().filter(d=>!CK_AMB_DISC.includes(d));
-const ckDiscAmb=()=>ckDisc().filter(d=>CK_AMB_DISC.includes(d));
-const ckDiscGrupo=d=>CK_AMB_DISC.includes(d)?'amb':'obra';
+/* disciplinas ambiente 1: disciplina criada no campo do Executivo
+   ambiente guarda o nome de origem em db.look.detAmb (vai pra nuvem
+   junto do look), entao continua nesse grupo ao renomear, reordenar,
+   excluir e gerar nos projetos, igual marcenaria e afins. */
+const ckDiscAmbX=()=>(((db.look||{}).detAmb)||[]);
+const ckDiscEhAmb=d=>CK_AMB_DISC.includes(ckDiscCanon(d))||ckDiscAmbX().includes(ckDiscCanon(d));
+const ckDiscObra=()=>ckDisc().filter(d=>!ckDiscEhAmb(d));
+const ckDiscAmb=()=>ckDisc().filter(ckDiscEhAmb);
+const ckDiscGrupo=d=>ckDiscEhAmb(d)?'amb':'obra';
 /* reordenar disciplina arrastando; so troca dentro do mesmo grupo
    (Executivo obra x Executivo ambiente), a classificacao nao muda */
 function ckDiscMover(scope,id,alvoId){let d,a;try{d=decodeURIComponent(id);a=decodeURIComponent(alvoId)}catch(e){d=id;a=alvoId}if(!d||!a||d===a||ckDiscGrupo(d)!==ckDiscGrupo(a))return;const lista=ckDisc(),i=lista.indexOf(d),j=lista.indexOf(a);if(i<0||j<0)return;lista.splice(i,1);lista.splice(j,0,d);db.look=db.look||{};db.look.detOrd=lista;save();render()}
+function ckDiscMigra(old,novo){let ch=0;if(!old||!novo||old===novo)return 0;
+ const trocaTipo=t=>t===old?novo:(String(t||'').startsWith(old+'::')?novo+String(t).slice(old.length):t);
+ /* modelos: geral e especificos por ambiente; se ja existir modelo com
+    o nome novo, mescla as linhas sem repetir e some o antigo */
+ (db.ckt||[]).filter(x=>trocaTipo(x.tipo)!==x.tipo).forEach(x=>{const nt=trocaTipo(x.tipo),y=db.ckt.find(z=>z!==x&&z.etapa===x.etapa&&z.tipo===nt);if(y){const have=new Set(lines(y.itens).map(l=>l.toLowerCase()));const add=lines(x.itens).filter(l=>!have.has(l.toLowerCase()));if(add.length)y.itens=(y.itens?y.itens.replace(/\n+$/,'')+'\n':'')+add.join('\n')}else x.tipo=nt;ch=1});
+ if((db.ckt||[]).some(x=>trocaTipo(x.tipo)!==x.tipo)){db.ckt=db.ckt.filter(x=>trocaTipo(x.tipo)===x.tipo);ch=1}
+ /* projetos: secao da disciplina troca tipo e titulo (titulo editado a
+    mao, diferente do nome antigo, fica); itens, marcados e posicao na
+    lista nao mudam. Se o mesmo ambiente ja tiver secao com o nome novo,
+    os itens juntam nela preservando o marcado, sem duplicar. */
+ (db.projects||[]).forEach(pr=>{Object.values(pr.ckl||{}).forEach(L=>{if(!Array.isArray(L))return;for(let i=L.length-1;i>=0;i--){const sec=L[i];if(!sec||sec.tipo!==old)continue;const dest=L.find((z,j)=>j!==i&&z&&z.tipo===novo&&(z.amb||'')===(sec.amb||''));if(dest){(sec.items||[]).forEach(it=>{const ex=(dest.items||[]).find(x=>x.txt.toLowerCase()===String(it.txt||'').toLowerCase()&&!!x.h===!!it.h);if(ex){if(it.done&&!ex.done)ex.done=true}else dest.items.push(it)});L.splice(i,1)}else{sec.tipo=novo;if(sec.t===old)sec.t=novo}ch=1}})});
+ db.look=db.look||{};
+ if(Array.isArray(db.look.detOrd)){const ord=[...new Set(db.look.detOrd.map(d=>d===old?novo:d))];if(JSON.stringify(ord)!==JSON.stringify(db.look.detOrd)){db.look.detOrd=ord;ch=1}}
+ if(ckopen[old]){ckopen[novo]=true;delete ckopen[old]}
+ if(typeof ckd!=='undefined'&&ckd===old)ckd=novo;
+ return ch}
+function ckDiscRenomear(oldEnc,v){let old;try{old=decodeURIComponent(oldEnc)}catch(e){old=oldEnc}const novo=String(v||'').replace(/\s+/g,' ').trim();
+ if(!old||!novo||novo===old){render();return}
+ if(novo.includes('::')||['geral','pex obra','pex ambiente','arquitetônico','arquitetonico'].includes(novo.toLowerCase())){toast('Esse nome não pode ser usado numa disciplina.');render();return}
+ if(ckDisc().some(d=>d!==old&&d.toLowerCase()===novo.toLowerCase())){toast('Já existe uma disciplina com esse nome.');render();return}
+ const canon=ckDiscCanon(old);db.look=db.look||{};db.look.detRen=db.look.detRen||{};
+ if(novo===canon)delete db.look.detRen[canon];else db.look.detRen[canon]=novo;
+ ckDiscMigra(old,novo);save();render();toast('Disciplina renomeada para '+novo+'. Vale nos modelos e nos projetos.')}
+function ckDiscNova(inp,grupo){const nome=String(inp.value||'').replace(/\s+/g,' ').trim();if(!nome)return;
+ if(nome.includes('::')||ckDisc().some(d=>d.toLowerCase()===nome.toLowerCase())){toast('Já existe uma disciplina com esse nome.');return}
+ db.look=db.look||{};const canon=ckDiscCanon(nome);
+ if(ckDiscDel().includes(canon))db.look.detDel=ckDiscDel().filter(d=>d!==canon);
+ if(grupo==='amb')db.look.detAmb=[...new Set([...ckDiscAmbX(),canon])];else if(Array.isArray(db.look.detAmb))db.look.detAmb=db.look.detAmb.filter(d=>d!==canon);
+ ckopen[nome]=true;
+ if(DET.includes(canon)){save();render()}else lookSet('detX',[...((db.look||{}).detX||[]),nome])}
+/* excluir disciplina: apaga modelo geral, especificos por ambiente e
+   secoes dela nos projetos, registra a exclusao pra semeadura nao
+   recriar e tira da ordem. Outras disciplinas nao sao tocadas. */
+function ckDiscApagar(d){const canon=ckDiscCanon(d);db.look=db.look||{};
+ db.look.detDel=[...new Set([...ckDiscDel(),canon])];
+ if(Array.isArray(db.look.detX))db.look.detX=db.look.detX.filter(x=>x!==d&&x!==canon);
+ if(Array.isArray(db.look.detAmb))db.look.detAmb=db.look.detAmb.filter(x=>x!==canon);
+ if(db.look.detRen)delete db.look.detRen[canon];
+ if(Array.isArray(db.look.detOrd))db.look.detOrd=db.look.detOrd.filter(x=>x!==d);
+ const ehTipo=t=>t===d||String(t||'').startsWith(d+'::');
+ db.ckt=(db.ckt||[]).filter(x=>!(ckExe(x.etapa)&&ehTipo(x.tipo)));
+ (db.projects||[]).forEach(pr=>{Object.keys(pr.ckl||{}).forEach(e=>{if(Array.isArray(pr.ckl[e]))pr.ckl[e]=pr.ckl[e].filter(sec=>!sec||sec.tipo!==d)})});
+ delete ckopen[d];if(typeof ckd!=='undefined'&&ckd===d)ckd='Pontos elétricos';
+ return 1}
+function ckDiscExcluir(enc,btn){let d;try{d=decodeURIComponent(enc)}catch(e){d=enc}
+ if(!d||!ckDisc().includes(d))return;
+ const ehTipo=t=>t===d||String(t||'').startsWith(d+'::');
+ const itensModelo=(db.ckt||[]).filter(x=>ckExe(x.etapa)&&ehTipo(x.tipo)).reduce((a,x)=>a+lines(x.itens).filter(l=>l.trim()&&!/^#/.test(l.trim())).length,0);
+ let secoes=0,itensProj=0,marcados=0;
+ (db.projects||[]).forEach(pr=>Object.values(pr.ckl||{}).forEach(L=>{if(Array.isArray(L))L.filter(sec=>sec&&sec.tipo===d).forEach(sec=>{secoes++;(sec.items||[]).forEach(i=>{if(!i.h){itensProj++;if(i.done)marcados++}})})}));
+ if(!sure(btn,'ckdisc:'+d)){toast('Excluir a disciplina '+d+'? Apaga '+itensModelo+' item(ns) do modelo e '+secoes+' seção(ões) nos projetos ('+itensProj+' itens, '+marcados+' marcados). Clique no × de novo para confirmar.');return}
+ ckDiscApagar(d);save();render();toast('Disciplina '+d+' excluída dos modelos e dos projetos.')}
+ /* Ar-condicionado padrao duplicava a Climatizacao criada por ela:
+   exclui uma vez, so quando a Climatizacao existe, preservando a dela
+   inteira (modelo, itens e secoes). Sem Climatizacao, nao mexe. */
+function ckDiscSemArCond(){db.look=db.look||{};if(db.look.detSemArCond1)return 0;
+ if(ckDiscNome('Ar-condicionado')!=='Ar-condicionado'||!ckDisc().includes('Ar-condicionado')){db.look.detSemArCond1=1;return 1}
+ if(!ckDisc().some(d=>d.toLowerCase()==='climatização'))return 0;
+ db.look.detSemArCond1=1;ckDiscApagar('Ar-condicionado');return 1}
+/* renomes padrao pedidos por ela, uma vez cada, no padrao, nos modelos
+   e nos projetos existentes; marcador impede reaplicar se ela renomear
+   de volta depois: Revestimentos -> Paginacao de pisos e
+   Pintura -> Acabamentos de paredes */
+function ckDiscPisosRev(){db.look=db.look||{};let ch=0;
+ const aplica=(marcador,canon,aceitos,novo)=>{if(db.look[marcador])return;db.look[marcador]=1;ch=1;const atual=ckDiscNome(canon);if(!aceitos.includes(atual))return;db.look.detRen=db.look.detRen||{};db.look.detRen[canon]=novo;ckDiscMigra(atual,novo)};
+ aplica('detPaginacaoPisos1','Revestimentos',['Revestimentos','Pisos e revestimentos'],'Paginação de pisos');
+ aplica('detAcabParedes1','Pintura',['Pintura','Pinturas'],'Acabamentos de paredes');
+ return ch}
 const ckDiscHd=(d,scope)=>`<span class="cfghd" draggable="false" ondragstart="return false" tabindex="0" role="button" aria-label="Arrastar disciplina para reordenar" title="Arrastar disciplina para reordenar" onpointerdown="cfgDrag(event,'ckdisc','${encodeURIComponent(d)}')" onkeydown="cfgDragKey(event,'ckdisc','${encodeURIComponent(d)}')">⠿</span>`;
 let ckex='amb',ckty='Geral',ckopen={};
 function ckDiscTog(d){ckopen[d]=!ckopen[d];render()}
@@ -171,13 +259,13 @@ const discHtml=d=>{const open=!!ckopen[d];if(!CKT.includes(ckty))ckty='Geral';co
  const linha=`<div class="ckambline">${CKT.map(t=>`<button class="${ckty===t?'on':''}" onclick="ckty='${t}';render()">${esc(t)}</button>`).join('')}</div>`;
  const sel=ckty==='Geral'?d:ckDiscTipo(d,ckty);
  const dScope='cfg|'+ckDiscGrupo(d);
- return `<div class="cksubsec" data-cfgdrag="ckdisc" data-cfgid="${encodeURIComponent(d)}" data-cfgscope="${dScope}"><div class="cksubsec-h">${ckDiscHd(d,dScope)}<button class="chvb" onclick="ckDiscTog('${d.replace(/'/g,"\\'")}')" aria-label="Abrir ou fechar"><span class="chv${open?' o':''}">›</span></button><div class="cki-t" style="font-weight:600">${esc(d)}</div><span class="cnt">${tot} ite${tot===1?'m':'ns'}</span></div>${open?linha+bloco(sel,ckty==='Geral'?'Geral · vale pra todo ambiente':ckty):''}</div>`};
+ return `<div class="cksubsec" data-cfgdrag="ckdisc" data-cfgid="${encodeURIComponent(d)}" data-cfgscope="${dScope}"><div class="cksubsec-h">${ckDiscHd(d,dScope)}<button class="chvb" onclick="ckDiscTog('${d.replace(/'/g,"\\'")}')" aria-label="Abrir ou fechar"><span class="chv${open?' o':''}">›</span></button>${ow?`<div class="cki-t" style="font-weight:600" contenteditable="true" title="Clique para renomear a disciplina" aria-label="Nome da disciplina" onblur="ckDiscRenomear('${encodeURIComponent(d)}',this.textContent)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}else if(event.key==='Escape'){this.textContent='${esc(d).replace(/'/g,"\\'")}';this.blur()}">${esc(d)}</div>`:`<div class="cki-t" style="font-weight:600">${esc(d)}</div>`}<span class="cnt">${tot} ite${tot===1?'m':'ns'}</span>${ow?`<button class="x" title="Excluir disciplina" aria-label="Excluir disciplina ${esc(d)}" onclick="ckDiscExcluir('${encodeURIComponent(d)}',this)">×</button>`:''}</div>${open?linha+bloco(sel,ckty==='Geral'?'Geral · vale pra todo ambiente':ckty):''}</div>`};
 const baseHtml=(t,rot)=>{const open=!!ckopen[t];const x=db.ckt.find(y=>y.etapa===ckes&&y.tipo===t),n=((x&&x.itens)||'').split('\n').filter(l=>l.trim()&&!/^#/.test(l.trim())).length;
  return `<div class="cksubsec"><div class="cksubsec-h"><button class="chvb" onclick="ckDiscTog('${t}')" aria-label="Abrir ou fechar"><span class="chv${open?' o':''}">›</span></button><div class="cki-t" style="font-weight:600">${esc(rot)}</div><span class="cnt">${n} ite${n===1?'m':'ns'}</span></div>${open?lnHtml('ck',encodeURIComponent(ckes+'|'+t),x?x.itens:'',!ow):''}</div>`};
 const exeHtml=()=>`<div class="ckp-pills"><button class="${ckex==='arq'?'on':''}" onclick="ckex='arq';render()">${CK_ARQ}</button><button class="${ckex==='amb'?'on':''}" onclick="ckex='amb';render()">Template ambiente</button></div>`+(ckex==='arq'?bloco(CK_ARQ,CK_ARQ):
- `<div class="cks cksub"><div class="cks-h cksub-h"><div class="cks-t" style="cursor:default">Executivo obra</div></div>${baseHtml(PEX_OBRA,'Arquivo e disciplinas gerais')}${ckDiscObra().map(discHtml).join('')}${ow?`<div class="tctop" style="margin-top:10px"><input class="ci" style="width:260px" placeholder="+ Nova disciplina (Enter)" onkeydown="if(event.key==='Enter'&&this.value.trim()){ckopen[this.value.trim()]=true;lookSet('detX',[...((db.look||{}).detX||[]),this.value.trim()])}"></div>`:''}</div><div class="cks cksub"><div class="cks-h cksub-h"><div class="cks-t" style="cursor:default">Executivo ambiente</div></div>${baseHtml(PEX_AMB,'Organização e vistas')}${ckDiscAmb().map(discHtml).join('')}</div>`);
+ `<div class="cks cksub"><div class="cks-h cksub-h"><div class="cks-t" style="cursor:default">Executivo obra</div></div>${baseHtml(PEX_OBRA,'Arquivo e disciplinas gerais')}${ckDiscObra().map(discHtml).join('')}${ow?`<div class="tctop" style="margin-top:10px"><input class="ci" style="width:260px" placeholder="+ Nova disciplina (Enter)" onkeydown="if(event.key==='Enter')ckDiscNova(this,'obra')"></div>`:''}</div><div class="cks cksub"><div class="cks-h cksub-h"><div class="cks-t" style="cursor:default">Executivo ambiente</div></div>${baseHtml(PEX_AMB,'Organização e vistas')}${ckDiscAmb().map(discHtml).join('')}${ow?`<div class="tctop" style="margin-top:10px"><input class="ci" style="width:320px" placeholder="+ Nova disciplina no Executivo ambiente (Enter)" onkeydown="if(event.key==='Enter')ckDiscNova(this,'amb')"></div>`:''}</div>`);
 const T=dt?[]:ckTipos(ckes).map(t=>[t,t]);
-return `${bare?'':'<h2 style="margin-bottom:4px">Checklists por etapa e tipo</h2>'}<p class="more" style="margin-bottom:12px">Modelos usados para criar o checklist de cada projeto (botão “Gerar a partir dos modelos” na aba Checklists do projeto). ${dt?'No Executivo, <b>Arquitetônico</b> é o modelo do projeto arquitetônico e <b>Template ambiente</b> é o que entra em cada ambiente, dividido em Executivo obra e Executivo ambiente igual no projeto. Dentro de cada disciplina, clique no ambiente (Geral, Sala, Cozinha…) e edite só aquele bloco; o Geral vale pra todo ambiente e o ambiente recebe geral + específico do tipo dele. Living soma Sala + Cozinha + Lavanderia e suíte soma Quarto + Banheiro. Arraste a disciplina pelo ⠿ para reordenar; a ordem vale aqui e no projeto.':(amb?'Nesta etapa, cada bloco é um tipo de ambiente; “Geral” entra uma vez por projeto. O tipo é reconhecido pelo nome do ambiente (ex.: “Cozinha”, “Suíte master”); “Living” junta Sala + Cozinha + Área de serviço e suíte junta Quarto + Banheiro.':'Nesta etapa o modelo é geral e único, sem separação por ambiente; ele entra uma vez por projeto. Modelos antigos por ambiente ficam guardados, sem serem gerados.')} Clique num item para editar, arraste pelo ⠿ para reordenar, Enter cria o próximo e <b>##</b> no início cria um subtítulo (ex.: ## Instalação).</p><div class="ckp-pills">${E.map(([e,l])=>`<button class="${ckes===e?'on':''}" onclick="ckes='${e.replace(/'/g,"\\'")}';render()">${esc(l)}</button>`).join('')}</div>${dt?exeHtml():T.map(([t,rot])=>bloco(t,rot)).join('')}`}
+return `${bare?'':'<h2 style="margin-bottom:4px">Checklists por etapa e tipo</h2>'}<p class="more" style="margin-bottom:12px">Modelos usados para criar o checklist de cada projeto (botão “Gerar a partir dos modelos” na aba Checklists do projeto). ${dt?'No Executivo, <b>Arquitetônico</b> é o modelo do projeto arquitetônico e <b>Template ambiente</b> é o que entra em cada ambiente, dividido em Executivo obra e Executivo ambiente igual no projeto. Dentro de cada disciplina, clique no ambiente (Geral, Sala, Cozinha…) e edite só aquele bloco; o Geral vale pra todo ambiente e o ambiente recebe geral + específico do tipo dele. Living soma Sala + Cozinha + Lavanderia e suíte soma Quarto + Banheiro. Arraste a disciplina pelo ⠿ para reordenar, clique no nome dela para renomear e no × para excluir (pede confirmação mostrando quantos itens apaga); ordem e nome valem aqui e nos projetos, sem perder itens nem marcados.':(amb?'Nesta etapa, cada bloco é um tipo de ambiente; “Geral” entra uma vez por projeto. O tipo é reconhecido pelo nome do ambiente (ex.: “Cozinha”, “Suíte master”); “Living” junta Sala + Cozinha + Área de serviço e suíte junta Quarto + Banheiro.':'Nesta etapa o modelo é geral e único, sem separação por ambiente; ele entra uma vez por projeto. Modelos antigos por ambiente ficam guardados, sem serem gerados.')} Clique num item para editar, arraste pelo ⠿ para reordenar, Enter cria o próximo e <b>##</b> no início cria um subtítulo (ex.: ## Instalação).</p><div class="ckp-pills">${E.map(([e,l])=>`<button class="${ckes===e?'on':''}" onclick="ckes='${e.replace(/'/g,"\\'")}';render()">${esc(l)}</button>`).join('')}</div>${dt?exeHtml():T.map(([t,rot])=>bloco(t,rot)).join('')}`}
 const J=(...a)=>a.join('\n');
 const CKD={
 'Levantamento':{'Geral':J('## Dados do local','Confirmar endereço e acesso ao imóvel','Solicitar plantas existentes, matrícula e habite-se','Fotografar todos os ambientes e fachadas','## Medição','Medir todos os ambientes (largura, comprimento e pé-direito)','Marcar portas, janelas e alturas de peitoril','Levantar pontos de elétrica, hidráulica e ar-condicionado existentes','Verificar vigas, pilares e shafts'),
@@ -286,14 +374,14 @@ if((db.ckt||[]).some(x=>trocaTipo(x.tipo)!==x.tipo)){db.ckt=db.ckt.filter(x=>tro
 Object.values(p.ckl||{}).forEach(L=>(L||[]).forEach(sec=>{if(sec.tipo){const nt=mp(sec.tipo);if(nt!==sec.tipo){sec.tipo=nt;ch=1}}}))});
 if(typeof ckty!=='undefined'&&ckty==='Closet')ckty='Quarto';
 return ch}
-function seedCkt2(){if(CL.on&&!CL.owner)return;let ch=ckSemHomeOffice()|ckSemCloset()|ckMerge3d();const nomes=(typeof etapasAtuais==='function'?etapasAtuais().map(x=>x.n):[]);Object.entries(CKD).forEach(([e,o])=>{let ee=e;if(e==='Projeto criativo'){const alvo=ckAlvo3d(nomes);if(alvo)ee=alvo}if(nomes.length&&!nomes.some(n=>n.toLowerCase()===ee.toLowerCase()))return;Object.entries(o).forEach(([t,v])=>{if(ckExe(ee)&&t==='Geral')return;if(ckTipos(ee).includes(t)&&!db.ckt.some(x=>x.etapa===ee&&x.tipo===t)){db.ckt.push({id:uid(),etapa:ee,tipo:t,itens:v});ch=1}})});
+function seedCkt2(){if(CL.on&&!CL.owner)return;let ch=ckDiscPisosRev()|ckDiscSemArCond()|ckSemHomeOffice()|ckSemCloset()|ckMerge3d();const nomes=(typeof etapasAtuais==='function'?etapasAtuais().map(x=>x.n):[]);Object.entries(CKD).forEach(([e,o])=>{let ee=e;if(e==='Projeto criativo'){const alvo=ckAlvo3d(nomes);if(alvo)ee=alvo}if(nomes.length&&!nomes.some(n=>n.toLowerCase()===ee.toLowerCase()))return;Object.entries(o).forEach(([t0,v])=>{const t=ckExe(ee)?ckDiscNome(t0):t0;if(ckExe(ee)&&t==='Geral')return;if(ckTipos(ee).includes(t)&&!db.ckt.some(x=>x.etapa===ee&&x.tipo===t)){db.ckt.push({id:uid(),etapa:ee,tipo:t,itens:v});ch=1}})});
 const exeNome=nomes.find(n=>ckExe(n))||(nomes.length?'':'Projeto executivo');
 /* modelo Geral do Executivo (revisao final) entra no PEX OBRA, sem
    modelo geral solto; itens dela preservados, sem repetir */
-if(exeNome){const g=db.ckt.find(x=>x.etapa===exeNome&&x.tipo==='Geral');if(g){let po=db.ckt.find(x=>x.etapa===exeNome&&x.tipo===PEX_OBRA);if(!po){po={id:uid(),etapa:exeNome,tipo:PEX_OBRA,itens:''};db.ckt.push(po)}const have=new Set(lines(po.itens).map(l=>l.toLowerCase()));const add=lines(g.itens).filter(l=>!have.has(l.toLowerCase()));if(add.length)po.itens=(po.itens?po.itens.replace(/\n+$/,'')+'\n':'')+add.join('\n');db.ckt=db.ckt.filter(x=>x!==g);ch=1}}if(exeNome)Object.entries(CKD_EXE).forEach(([d,o])=>Object.entries(o).forEach(([t,v])=>{const tipo=ckDiscTipo(d,t);if(!db.ckt.some(x=>x.etapa===exeNome&&x.tipo===tipo)){db.ckt.push({id:uid(),etapa:exeNome,tipo,itens:v});ch=1}}));
+if(exeNome){const g=db.ckt.find(x=>x.etapa===exeNome&&x.tipo==='Geral');if(g){let po=db.ckt.find(x=>x.etapa===exeNome&&x.tipo===PEX_OBRA);if(!po){po={id:uid(),etapa:exeNome,tipo:PEX_OBRA,itens:''};db.ckt.push(po)}const have=new Set(lines(po.itens).map(l=>l.toLowerCase()));const add=lines(g.itens).filter(l=>!have.has(l.toLowerCase()));if(add.length)po.itens=(po.itens?po.itens.replace(/\n+$/,'')+'\n':'')+add.join('\n');db.ckt=db.ckt.filter(x=>x!==g);ch=1}}if(exeNome)Object.entries(CKD_EXE).forEach(([d0,o])=>{if(ckDiscDel().includes(d0))return;Object.entries(o).forEach(([t,v])=>{const tipo=ckDiscTipo(ckDiscNome(d0),t);if(!db.ckt.some(x=>x.etapa===exeNome&&x.tipo===tipo)){db.ckt.push({id:uid(),etapa:exeNome,tipo,itens:v});ch=1}})});
 /* padrao ja salvo dela ganha o item uma vez; marcador impede voltar
    se ela excluir depois */
-if(exeNome&&!(db.look||{}).ckEscNicho1){db.look=db.look||{};const rec=db.ckt.find(x=>x.etapa===exeNome&&x.tipo===ckDiscTipo('Pontos elétricos','Escritório'));if(rec&&!lines(rec.itens).some(l=>l.toLowerCase()==='prever nicho de tomadas na bancada'))rec.itens=(rec.itens?rec.itens.replace(/\n+$/,'')+'\n':'')+'Prever nicho de tomadas na bancada';db.look.ckEscNicho1=1;ch=1}
+if(exeNome&&!(db.look||{}).ckEscNicho1){db.look=db.look||{};const rec=db.ckt.find(x=>x.etapa===exeNome&&x.tipo===ckDiscTipo(ckDiscNome('Pontos elétricos'),'Escritório'));if(rec&&!lines(rec.itens).some(l=>l.toLowerCase()==='prever nicho de tomadas na bancada'))rec.itens=(rec.itens?rec.itens.replace(/\n+$/,'')+'\n':'')+'Prever nicho de tomadas na bancada';db.look.ckEscNicho1=1;ch=1}
 if(ch)save()}
 /* ===== playbook e fluxograma ===== */
 const PLE=['Comercial',...GN,'Administrativo'];

@@ -447,8 +447,7 @@ function vHome(){
   </div>
   ${pendHtml}
   <h2 style="margin-top:30px">Agenda e cronograma</h2>
-  <div style="margin-bottom:34px">${homeAgendaHtml()}</div>
-  <p class="mu" style="font-size:12px;text-align:right">versão 30/12/2026 · sub contador linha 1</p>`;
+  <div style="margin-bottom:34px">${homeAgendaHtml()}</div>`;
 }
 
 /* ================= feriados e cronograma (base existente) ================= */

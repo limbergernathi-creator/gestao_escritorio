@@ -138,6 +138,6 @@ S.tasks.f.splice(4,0,['status','Status','sel',ST]);
 const TAGT=['Tarefa','Reunião','Compromisso'];
 S.tasks.f.push(['tipo','Tipo na agenda','sel',TAGT]); /* etapa 2: bd/bi/bf fora do formulário; dados existentes preservados */
 const stc=x=>'st-'+Math.max(0,ST.indexOf(x));
-const taskRow=t=>`<div class="task"><span>${esc(t.txt)}<small>${[pn(t.pid),etNome(t.gp),t.prazo?'até '+fd(t.prazo):''].filter(Boolean).map(esc).join(' · ')}</small></span><select class="rs ${stc(t.status)}" aria-label="Status" onchange="ed('tasks','${t.id}','status',this.value)">${opts(ST,t.status)}</select></div>`;
+const taskRow=t=>`<div class="task"><span>${esc(t.txt)}<small>${[pn(t.pid),etNome(t.gp),t.prazo?'até '+fd(t.prazo):''].filter(Boolean).map(esc).join(' · ')}</small></span>${typeof statusTagHtml==='function'?statusTagHtml(t.status,`ed('tasks','${t.id}','status',this.value)`):''}</div>`;
 const evRow=e=>`<div class="row" style="cursor:pointer" onclick="openF('events','${e.id}')"><span>${esc(e.titulo)}<small>${esc(cn(e.cid)||e.tipo)}</small></span><span>${fd(e.data)} ${esc(e.hora)}</span></div>`;
 const seg=c=>{const E=etOf(c),i=E.indexOf(c.etapa);return `<div class="seg" title="${esc(etNome(c.etapa))}">${E.map((_,j)=>`<i class="${j<i?'on':j===i?'cur':''}"></i>`).join('')}</div>`};

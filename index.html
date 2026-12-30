@@ -776,7 +776,7 @@ main>.tabs2:not(.sub) .n{background:var(--line)}
 @media (min-width:821px){
 .app{padding:12px 12px 12px 6px}
 .pa{grid-template-columns:290px 1fr}
-.tr{grid-template-columns:46px minmax(0,1fr) 96px 130px 40px 84px}
+.tr{grid-template-columns:46px minmax(0,1fr) 122px 132px 40px 84px}
 .tr.fr{grid-template-columns:30px minmax(0,1fr) 152px 125px 112px 28px}
 aside{top:12px;height:calc(100vh - 24px);padding:18px 12px 18px 14px}
 main{max-width:none;padding:62px var(--mp) 40px;min-height:calc(100vh - 24px)}
@@ -1155,6 +1155,30 @@ main>.tabs2:not(.sub) button{padding:10px 14px 11px;font-size:13.5px}
    mesma largura da grade inteira, sem sobra nem falta. */
 .cpt{border-collapse:collapse}
 .cpt .cpb th,.cpt .cph th,.cpt .cpg td{box-sizing:border-box}
+.tr .lc>.hd,.sbr>.hd{opacity:0;transition:opacity .12s}.tr:hover .lc>.hd,.tr:focus-within .lc>.hd,.sbr:hover>.hd,.sbr:focus-within>.hd,.tr .lc>.hd:focus-visible,.sbr>.hd:focus-visible{opacity:1}@media(hover:none){.tr .lc>.hd,.sbr>.hd{opacity:.45}}
+
+/* calendario roxo (referencia) + status em tag colorida, tarefa e subtarefa iguais */
+.calpop{--cal-roxo:#9b59c9}
+.cal-h{display:flex;align-items:center;gap:4px;margin-bottom:10px}
+.cal-nav{all:unset;cursor:pointer;color:var(--cal-roxo);font-size:22px;line-height:1;padding:2px 8px;border-radius:8px}
+.cal-nav:hover{background:color-mix(in srgb,var(--cal-roxo) 12%,transparent)}
+.pop select.cal-mes,.pop select.cal-ano{width:auto;border:0;background:transparent;color:var(--cal-roxo);font-weight:600;font-size:15px;padding:4px 2px;cursor:pointer}
+.cal-sem,.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
+.cal-sem span{font-size:12px;color:var(--muted);padding:4px 0}
+.cal-d{all:unset;cursor:pointer;width:34px;height:34px;margin:1px auto;border-radius:50%;font-size:14px;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+.cal-d:hover{background:color-mix(in srgb,var(--cal-roxo) 14%,transparent)}
+.cal-d.fora{color:var(--muted);opacity:.55}
+.cal-d.hoje{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.cal-d.sel{background:var(--cal-roxo);color:#fff;font-weight:600;box-shadow:none}
+.cal-hora{display:flex;align-items:center;gap:6px;margin-top:12px;font-size:13px;color:var(--muted)}
+.pop .cal-hora input[type=time]{flex:1;min-width:0}
+.cal-pe{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
+.cal-hoje{all:unset;cursor:pointer;color:var(--cal-roxo);font-size:15px;padding:4px 6px}
+select.status-tag,.tr select.status-tag,.sbr select.status-tag{appearance:none;-webkit-appearance:none;border:0!important;border-radius:999px;padding:5px 24px 5px 11px;font-size:12px;font-weight:600;cursor:pointer;width:132px;flex:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23666' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center;background-size:9px}
+select.status-tag.st-0{background-color:#e8e2d8!important;color:#7d7168}
+select.status-tag.st-1{background-color:#cfe3f7!important;color:#1f5fa8}
+select.status-tag.st-2{background-color:#e6d4f5!important;color:#7b3fb3}
+select.status-tag.st-3{background-color:#d3e6cc!important;color:#47703c}
 </style>
 </head>
 <body>
@@ -1195,7 +1219,7 @@ main>.tabs2:not(.sub) button{padding:10px 14px 11px;font-size:13.5px}
 <input type="file" id="fileU" accept="image/*" hidden>
 <div id="toast" class="toast" hidden></div>
 <dialog id="dlg"><form id="frm"></form></dialog>
-<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="color:#3b3028;background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">Esse link antigo não é mais o caminho. Toque em <b>Tenho um código de convite, criar minha conta</b> e use o código que a proprietária te passou.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Tenho um código de convite, criar minha conta</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 30/12/2026 · sub contador linha 1</p></form></div>
+<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="color:#3b3028;background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">Esse link antigo não é mais o caminho. Toque em <b>Tenho um código de convite, criar minha conta</b> e use o código que a proprietária te passou.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Tenho um código de convite, criar minha conta</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 30/12/2026 · disciplinas ambiente 1</p></form></div>
 <script src="config.js?v=99"></script>
 <script src="vendor/supabase.js"></script>
 <script src="obra.js?v=99"></script>
@@ -1247,12 +1271,12 @@ window.NL_UPLOAD=async function(blob){var path=uid+'/'+Date.now()+'-'+Math.rando
 window.NL_UPLOAD_FILE=async function(file){var nome=(file.name||'arquivo').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9._-]+/g,'-').slice(-80);var path=uid+'/arquivos/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'-'+nome;var r=await sb.storage.from('fotos').upload(path,file,{contentType:file.type||'application/octet-stream'});if(r.error)throw r.error;return {url:sb.storage.from('fotos').getPublicUrl(path).data.publicUrl,path:path}};
 window.NL_DELETE_FILE=async function(path){var r=await sb.storage.from('fotos').remove([path]);if(r.error)throw r.error};
 window.NL_LOGOUT=async function(){try{localStorage.removeItem('nl-gestao-v2');localStorage.removeItem('nl-uid')}catch(e){}await sb.auth.signOut();location.reload()};
-window.__nlStarted=true;var NL_FILES=['js/core.js','js/inicio.js','js/clientes.js','js/projetos.js','js/agenda.js','js/equipe-horas.js','js/orcamentos.js','js/conversas.js','js/financeiro.js','js/padroes.js','js/pessoal-config.js','js/administracao.js','js/freelas.js','js/cloud-horas.js','js/formularios.js','js/geral.js','js/etapa6.js','js/integracoes.js','js/briefing.js','js/escopo.js','js/convite.js','js/du.js','js/crm.js','js/contas-esc.js','js/analise3.js','js/init.js'];function nlLoad(i){if(i>=NL_FILES.length){L.style.display='none';return}var s=document.createElement('script');s.src=NL_FILES[i]+'?v=102';s.onload=function(){nlLoad(i+1)};s.onerror=function(){box('Não foi possível carregar o arquivo <b>'+NL_FILES[i]+'</b>. Confira se a pasta <b>js</b> foi enviada ao GitHub junto com o index.html.')};document.body.appendChild(s)}nlLoad(0)}
+window.__nlStarted=true;var NL_FILES=['js/core.js','js/inicio.js','js/clientes.js','js/projetos.js','js/agenda.js','js/equipe-horas.js','js/orcamentos.js','js/conversas.js','js/financeiro.js','js/padroes.js','js/pessoal-config.js','js/administracao.js','js/freelas.js','js/cloud-horas.js','js/formularios.js','js/geral.js','js/etapa6.js','js/integracoes.js','js/briefing.js','js/escopo.js','js/convite.js','js/du.js','js/crm.js','js/contas-esc.js','js/analise3.js','js/init.js'];function nlLoad(i){if(i>=NL_FILES.length){L.style.display='none';return}var s=document.createElement('script');s.src=NL_FILES[i]+'?v=105';s.onload=function(){nlLoad(i+1)};s.onerror=function(){box('Não foi possível carregar o arquivo <b>'+NL_FILES[i]+'</b>. Confira se a pasta <b>js</b> foi enviada ao GitHub junto com o index.html.')};document.body.appendChild(s)}nlLoad(0)}
 function escHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function showPassword(sess){
  if(pwShown||started)return;pwShown=true;
  var email=(sess&&sess.user&&sess.user.email)||'';
- L.innerHTML='<form class="lbx" id="pwf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>'+(authType==='recovery'?'Criar nova senha':'Criar sua senha')+'</h2><p>'+(email?'Acesso para <b>'+escHtml(email)+'</b>. ':'')+'Escolha a senha que você vai usar para entrar no sistema.</p><label for="pwn">Nova senha</label><input id="pwn" type="password" autocomplete="new-password" minlength="8" required><label for="pwc">Repita a senha</label><input id="pwc" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Salvar senha e entrar</button><button type="button" id="pwskip" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px">Entrar sem criar senha agora</button><div class="err" id="pwx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 30/12/2026 · sub contador linha 1</p></form>';
+ L.innerHTML='<form class="lbx" id="pwf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>'+(authType==='recovery'?'Criar nova senha':'Criar sua senha')+'</h2><p>'+(email?'Acesso para <b>'+escHtml(email)+'</b>. ':'')+'Escolha a senha que você vai usar para entrar no sistema.</p><label for="pwn">Nova senha</label><input id="pwn" type="password" autocomplete="new-password" minlength="8" required><label for="pwc">Repita a senha</label><input id="pwc" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Salvar senha e entrar</button><button type="button" id="pwskip" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px">Entrar sem criar senha agora</button><div class="err" id="pwx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 30/12/2026 · disciplinas ambiente 1</p></form>';
  L.style.display='flex';
  document.getElementById('pwskip').addEventListener('click',function(){try{history.replaceState(null,'',location.pathname)}catch(err){}start(sess)});
  document.getElementById('pwf').addEventListener('submit',async function(e){
@@ -1299,7 +1323,7 @@ function showCodePanel(notice){
  +'<button type="submit" id="cdgo">Criar conta e entrar</button>'
  +'<button type="button" id="cdlink" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px;width:100%">Já tenho conta, só vincular com o código</button>'
  +'<div id="cdmsg" aria-live="polite" style="display:'+(notice?'block':'none')+';color:#3b3028;background:#f6e3d8;border:1px solid #d8c9ae;border-radius:12px;padding:12px;margin-top:14px;font-size:14px;line-height:1.5">'+(notice||'')+'</div>'
- +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 30/12/2026 · sub contador linha 1</p>'
+ +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 30/12/2026 · disciplinas ambiente 1</p>'
  +'<button type="button" id="cdback" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px;width:100%">Voltar pra tela de login</button></form>';
  L.style.display='flex';
  var inp=document.getElementById('cde');inp.focus();
@@ -1381,7 +1405,7 @@ function showAccessPanel(kind,notice){
  +'<label for="ace">E-mail</label><input id="ace" type="email" autocomplete="email" required value="'+escHtml(em)+'">'
  +'<button type="submit" id="acsend">Receber novo link</button>'
  +'<div id="acmsg" aria-live="polite" style="display:'+(notice?'block':'none')+';color:#3b3028;background:#f6e3d8;border:1px solid #d8c9ae;border-radius:12px;padding:12px;margin-top:14px;font-size:14px;line-height:1.5">'+(notice||'')+'</div>'
- +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 30/12/2026 · sub contador linha 1</p>'
+ +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 30/12/2026 · disciplinas ambiente 1</p>'
  +'<button type="button" id="acback" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px;width:100%">Voltar pra tela de login</button></form>';
  L.style.display='flex';
  var inp=document.getElementById('ace');inp.focus();
