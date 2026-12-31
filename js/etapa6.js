@@ -117,7 +117,9 @@ function permActor(){
   if(typeof CL!=='undefined'&&CL.on){
     if(CL.owner)return null; /* proprietária logada */
     const m=typeof mem==='function'?mem():null;
-    return m||{nome:'',papel:'Colaborador'};
+    if(m)return m;
+    if(typeof approvedActor==='function'){const a=approvedActor();if(a)return a}
+    return {nome:'',papel:'Colaborador'};
   }
   return null; /* sem nuvem: uso local da proprietária */
 }

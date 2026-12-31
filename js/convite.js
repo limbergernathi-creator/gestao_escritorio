@@ -19,6 +19,48 @@ const inviteNormCode=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const inviteCodeDisplay=v=>inviteNormCode(v).replace(/(.{4})(?=.)/g,'$1-');
 let inviteLastCode=null; /* {key,code,expiresAt} só na memória, pra mostrar uma vez */
 let inviteRedeemError='';
+/* Acesso aprovado sem ficha (31/12/2026): proprietária aprova um e-mail em
+   Configurações > Equipe. Não cria pessoa na Equipe, não entra em tarefas/
+   horas/responsáveis. Somente leitura, revogável. */
+function approvedLogins(){const l=db.look&&db.look.approvedLogins;return Array.isArray(l)?l:[]}
+function approvedLogin(email,uid){
+ const em=inviteNormEmail(email||(typeof CL!=='undefined'&&CL.email)||window.NL_USER_EMAIL||'');
+ const id=uid||(typeof CL!=='undefined'&&CL.uid)||'';
+ return approvedLogins().find(x=>x&&x.status!=='revoked'&&((id&&x.uid===id)||(em&&inviteNormEmail(x.email)===em)))||null;
+}
+function approvedActor(){
+ if(typeof CL==='undefined'||!CL.on||CL.owner)return null;
+ const a=approvedLogin(); if(!a)return null;
+ return {nome:a.nome||'Acesso aprovado',papel:'Somente leitura',readOnly:true,approvedEmail:a.email,
+  perms:{projVerTodos:true,projAtua:false,projArquivos:true,agendaVer:true,clientesVer:true,conversasVer:true,padroesVer:true,equipeVer:true,horasVer:true}};
+}
+function approvedAdd(){
+ if(!inviteCan()){toast('Só a proprietária pode aprovar acesso.');return}
+ const emEl=document.getElementById('approvedEmail'),nmEl=document.getElementById('approvedName');
+ const email=inviteNormEmail(emEl&&emEl.value),nome=String(nmEl&&nmEl.value||'').trim()||'Acesso aprovado';
+ if(!inviteEmailOk(email)){toast('Digite um e-mail válido pra aprovar.');return}
+ if(db.people.some(x=>inviteNormEmail(x.email)===email)){toast('Esse e-mail já tem ficha na Equipe.');return}
+ db.look=db.look||{};db.look.approvedLogins=approvedLogins();
+ const old=db.look.approvedLogins.find(x=>inviteNormEmail(x.email)===email);
+ if(old){old.nome=nome;old.status='active';old.approvedAt=new Date().toISOString()}
+ else db.look.approvedLogins.push({id:'a'+Date.now(),email,nome,status:'active',uid:'',approvedAt:new Date().toISOString()});
+ save();render();toast('E-mail aprovado. A pessoa entra normal com e-mail e senha, sem código e sem ficha na Equipe.');
+}
+function approvedRevoke(id){
+ if(!inviteCan())return;
+ const a=approvedLogins().find(x=>x.id===id);if(!a)return;
+ a.status='revoked';a.revokedAt=new Date().toISOString();save();render();toast('Acesso revogado para '+a.email+'.');
+}
+function approvedDelete(id){
+ if(!inviteCan())return;
+ db.look.approvedLogins=approvedLogins().filter(x=>x.id!==id);save();render();
+}
+function approvedHtml(){
+ const list=approvedLogins();
+ return `<p class="more" style="margin-bottom:10px">Pra login que só precisa consultar, como o colaborador da Muse: aprove o e-mail aqui. <b>Não cria ficha na Equipe</b>, não vira responsável nem entra em horas. Entra normal com e-mail e senha, <b>somente leitura</b>, e tu revoga quando quiser.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><input id="approvedName" class="ci" placeholder="Nome (ex.: Muse)" style="flex:1;min-width:160px"><input id="approvedEmail" type="email" class="ci" placeholder="E-mail do login" style="flex:2;min-width:220px"><button type="button" class="btn" onclick="approvedAdd()">Aprovar e-mail</button></div>
+ ${list.length?list.map(a=>`<div class="row"><span><b>${esc(a.nome||'Acesso aprovado')}</b><small>${esc(a.email)} · somente leitura${a.uid?' · já entrou':''}</small></span><span>${a.status==='revoked'?`<span class="chip">Revogado</span> <button class="btn ghost" onclick="approvedDelete('${a.id}')">Excluir</button>`:`<span class="chip">Aprovado</span> <button class="btn ghost" onclick="approvedRevoke('${a.id}')">Revogar</button>`}</span></div>`).join(''):'<p class="empty" style="padding:6px 0">Nenhum e-mail aprovado sem ficha.</p>'}`;
+}
 
 function inviteCodeState(o){
   if(!o||!o.inviteCodeHash||!o.inviteCodeSalt||!o.inviteCodeExpiresAt)return 'none';
@@ -232,6 +274,8 @@ async function inviteCodeMatches(code,o,email,target){
 async function inviteRedeem(codeInput){
   if(typeof CL==='undefined'||!CL.on||!CL.uid||CL.owner)return false;
   const email=inviteNormEmail(window.NL_USER_EMAIL||CL.email||'');
+  const approved=approvedLogin(email,CL.uid);
+  if(approved){if(!approved.uid){approved.uid=CL.uid;approved.firstAt=new Date().toISOString();save()}inviteForgetCode();inviteRedeemError='';return true}
   const mine=Array.isArray(db.people)?db.people.find(p=>p.uid===CL.uid):null;
   if(mine){
     inviteForgetCode();
@@ -278,14 +322,21 @@ async function inviteRedeem(codeInput){
       return true;
     }
   }
-  inviteRedeemError='Código inválido, vencido ou já usado, ou o e-mail da conta não é o mesmo do convite. Confira o código e o e-mail; se continuar, peça um código novo pra proprietária.';
+  const dcDiag=(typeof duCfg==='function')?duCfg():null;
+  const pessoaDiag=(db.people||[]).find(p=>inviteNormEmail(p.email)===email);
+  if(code.length!==20)inviteRedeemError='O código tem 20 letras/números, sem contar os tracinhos. Confira se copiou inteiro e tente de novo.';
+  else if(dcDiag&&inviteNormEmail(dcDiag.email)!==email&&!pessoaDiag)inviteRedeemError='Tu entrou com '+email+', mas o convite do Du foi gerado pra outro e-mail. Saia e entre/crie a conta com o e-mail exato do convite, ou peça pra proprietária gerar o código pro e-mail certo.';
+  else if(dcDiag&&inviteNormEmail(dcDiag.email)===email&&inviteCodeState(dcDiag)==='expired')inviteRedeemError='Esse código venceu. Peça um código novo pra proprietária e digite aqui, sem criar outra conta.';
+  else if(dcDiag&&inviteNormEmail(dcDiag.email)===email&&dcDiag.status==='active')inviteRedeemError='Esse acesso já foi vinculado a outra conta. Entre com a conta que usou o código, ou peça pra proprietária revogar e gerar um código novo.';
+  else if(dcDiag&&inviteNormEmail(dcDiag.email)===email)inviteRedeemError='O e-mail está certo, mas o código digitado não confere com o último gerado. Confira letra por letra; se a proprietária gerou outro depois, só o mais novo vale.';
+  else inviteRedeemError='Não achei convite ativo pra '+email+'. Confira o e-mail da conta e peça um código novo pra proprietária.';
   inviteForgetCode();
   render();
   return false;
 }
 function inviteAutoLink(){return inviteRedeem()}
 function inviteNeedsLink(){
-  return !!(typeof CL!=='undefined'&&CL.on&&!CL.owner&&typeof mem==='function'&&!mem()&&
+  return !!(typeof CL!=='undefined'&&CL.on&&!CL.owner&&!approvedLogin()&&typeof mem==='function'&&!mem()&&
     !(typeof duMode==='function'&&duMode()));
 }
 async function inviteRedeemFromPending(btn){
@@ -300,7 +351,7 @@ async function inviteRedeemFromPending(btn){
 function invitePendingView(){
   const email=inviteNormEmail((typeof CL!=='undefined'&&CL.email)||window.NL_USER_EMAIL||'');
   return `<div class="top"><div><h1>Quase lá</h1>
-    <p class="lead" style="text-transform:none">Sua conta <b>${esc(email)}</b> ainda não está ligada a um convite. Digite o código que a proprietária te passou pra liberar o acesso certo.</p></div>
+    <p class="lead" style="text-transform:none">Tu já entrou com <b>${esc(email)}</b>. Agora digite o código mais novo que a proprietária te passou. Não precisa criar outra conta.</p></div>
     <div class="tools"><button class="btn ghost" onclick="if(window.NL_LOGOUT)NL_LOGOUT()">Sair</button></div></div>
   <div class="tcard" style="max-width:560px">
     <label for="invitePendingCode" style="display:block;margin-bottom:6px"><b>Código de convite</b></label>

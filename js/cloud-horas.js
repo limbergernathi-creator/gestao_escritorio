@@ -6,11 +6,11 @@ function ordFix(arr){let last=null;arr.forEach((x,i)=>{if(x._o!=null){last=x._o;
 function cloudBn(){let h='';
 if(CL.offer&&CL.owner)h+=`<div class="bn">Seus dados estão <b>só neste navegador</b>. Para ter login, equipe e recados compartilhados, envie-os para a nuvem. <button class="btn" style="margin-left:10px" onclick="cloudPush()"${CL.busy?' disabled':''}>Enviar para a nuvem</button></div>`;
 else if(CL.offer)h+=`<div class="bn">A nuvem ainda não foi ativada pela proprietária. Você está vendo uma cópia local deste navegador.</div>`;
-if(CL.on&&!CL.owner&&!mem()&&!(typeof duMode==='function'&&duMode()))h+=`<div class="bn">Seu login ainda não está ligado a um convite. Digite o código que a proprietária te passou pra liberar o acesso.</div>`;
+if(CL.on&&!CL.owner&&!mem()&&!(typeof approvedLogin==='function'&&approvedLogin())&&!(typeof duMode==='function'&&duMode()))h+=`<div class="bn">Seu login ainda não está ligado a um convite. Digite o código que a proprietária te passou pra liberar o acesso.</div>`;
 if(CL.on&&CL.err)h+=`<div class="bn" style="color:var(--late)">Erro de sincronização (${esc(CL.err)}). Algumas alterações podem não ter chegado à nuvem.</div>`;
 return h}
 function cloudSave(){
-if(!CL.on||!CL.db)return;if(typeof duMode==='function'&&duMode())return;const jobs=[];
+if(!CL.on||!CL.db)return;if(typeof duMode==='function'&&duMode())return;if(typeof approvedActor==='function'&&approvedActor())return;const jobs=[];
 const put=(key,path,fn,sn)=>jobs.push({key,path,fn,sn});
 SHARED.forEach(c=>{const arr=(db[c]||[]).filter(x=>x&&x.id);if(c==='tpl'&&typeof tplOrd==='function')tplOrd(arr);ordFix(arr);const sn=CL.snap[c]=CL.snap[c]||{},cur={};
  arr.forEach(x=>{cur[x.id]=1;const s=stab(x);if(sn[x.id]!==s){sn[x.id]=s;put(c+'/'+x.id,c+'/'+x.id,()=>CL.db.doc(c+'/'+x.id).set(clone(x)),()=>{delete sn[x.id]})}});

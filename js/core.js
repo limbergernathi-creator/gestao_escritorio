@@ -7,7 +7,7 @@ db.quick=(db.quick||[]).filter(q=>!q.done);
 db.events.forEach(e=>{if(String(e.id).startsWith('m')&&e.off===undefined)e.off=false});
 (()=>{db.events.filter(e=>String(e.id).startsWith('m')).forEach(e=>{const t=db.tasks.find(x=>'m'+x.id===e.id);if(!t)return;if(t.pid){t.bd=e.data;t.bi=e.hora;t.bf=e.fim||'';db.events=db.events.filter(x=>x!==e)}else{db.tasks=db.tasks.filter(x=>x!==t)}})})();
 var CL={on:false,db:null,user:null,uid:'',owner:false,snap:{},subs:[],offer:false,err:'',q:Promise.resolve(),seq:0,pend:{},names:{},busy:false};
-const save=()=>{if(typeof duMode==='function'&&duMode())return;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Não foi possível salvar neste navegador: o armazenamento está cheio (imagens de capa muito pesadas?).')}if(CL.on)cloudSave();if(typeof gcalTarefasCheck==='function')gcalTarefasCheck()}; /* 28/12/2026: tarefa com prazo sincroniza no Google Agenda a cada salvamento, por diferença */
+const save=()=>{if(typeof duMode==='function'&&duMode())return;if(typeof approvedActor==='function'&&approvedActor())return;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Não foi possível salvar neste navegador: o armazenamento está cheio (imagens de capa muito pesadas?).')}if(CL.on)cloudSave();if(typeof gcalTarefasCheck==='function')gcalTarefasCheck()}; /* 28/12/2026: tarefa com prazo sincroniza no Google Agenda a cada salvamento, por diferença */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* nome da etapa pra tela: o sufixo (arquitetônico)/(interiores) fica só

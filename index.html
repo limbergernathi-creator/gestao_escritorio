@@ -1219,7 +1219,7 @@ select.status-tag.st-3{background-color:#d3e6cc!important;color:#47703c}
 <input type="file" id="fileU" accept="image/*" hidden>
 <div id="toast" class="toast" hidden></div>
 <dialog id="dlg"><form id="frm"></form></dialog>
-<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="color:#3b3028;background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">Esse link antigo não é mais o caminho. Toque em <b>Tenho um código de convite, criar minha conta</b> e use o código que a proprietária te passou.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Tenho um código de convite, criar minha conta</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 30/12/2026 · disciplinas ambiente 1</p></form></div>
+<div id="login"><form class="lbx" id="lgf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>Entrar</h2><p>Acesse o sistema de gestão do escritório.</p><label for="lge">E-mail</label><input id="lge" type="email" autocomplete="username" required><label for="lgp">Senha</label><input id="lgp" type="password" autocomplete="current-password" required><button type="submit">Entrar</button><div id="lginvite" hidden style="color:#3b3028;background:#f3ead9;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px">Esse link antigo não é mais o caminho. Toque em <b>Tenho um código de convite, criar minha conta</b> e use o código que a proprietária te passou.</div><div style="display:flex;flex-direction:column;gap:2px;margin-top:10px"><button type="button" id="lginv" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Tenho um código de convite, criar minha conta</button><button type="button" id="lgforgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:8px">Esqueci minha senha</button></div><div class="err" id="lgx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 31/12/2026 · acesso sem ficha 1</p></form></div>
 <script src="config.js?v=99"></script>
 <script src="vendor/supabase.js"></script>
 <script src="obra.js?v=99"></script>
@@ -1271,12 +1271,12 @@ window.NL_UPLOAD=async function(blob){var path=uid+'/'+Date.now()+'-'+Math.rando
 window.NL_UPLOAD_FILE=async function(file){var nome=(file.name||'arquivo').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9._-]+/g,'-').slice(-80);var path=uid+'/arquivos/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'-'+nome;var r=await sb.storage.from('fotos').upload(path,file,{contentType:file.type||'application/octet-stream'});if(r.error)throw r.error;return {url:sb.storage.from('fotos').getPublicUrl(path).data.publicUrl,path:path}};
 window.NL_DELETE_FILE=async function(path){var r=await sb.storage.from('fotos').remove([path]);if(r.error)throw r.error};
 window.NL_LOGOUT=async function(){try{localStorage.removeItem('nl-gestao-v2');localStorage.removeItem('nl-uid')}catch(e){}await sb.auth.signOut();location.reload()};
-window.__nlStarted=true;var NL_FILES=['js/core.js','js/inicio.js','js/clientes.js','js/projetos.js','js/agenda.js','js/equipe-horas.js','js/orcamentos.js','js/conversas.js','js/financeiro.js','js/padroes.js','js/pessoal-config.js','js/administracao.js','js/freelas.js','js/cloud-horas.js','js/formularios.js','js/geral.js','js/etapa6.js','js/integracoes.js','js/briefing.js','js/escopo.js','js/convite.js','js/du.js','js/crm.js','js/contas-esc.js','js/analise3.js','js/init.js'];function nlLoad(i){if(i>=NL_FILES.length){L.style.display='none';return}var s=document.createElement('script');s.src=NL_FILES[i]+'?v=105';s.onload=function(){nlLoad(i+1)};s.onerror=function(){box('Não foi possível carregar o arquivo <b>'+NL_FILES[i]+'</b>. Confira se a pasta <b>js</b> foi enviada ao GitHub junto com o index.html.')};document.body.appendChild(s)}nlLoad(0)}
+window.__nlStarted=true;var NL_FILES=['js/core.js','js/inicio.js','js/clientes.js','js/projetos.js','js/agenda.js','js/equipe-horas.js','js/orcamentos.js','js/conversas.js','js/financeiro.js','js/padroes.js','js/pessoal-config.js','js/administracao.js','js/freelas.js','js/cloud-horas.js','js/formularios.js','js/geral.js','js/etapa6.js','js/integracoes.js','js/briefing.js','js/escopo.js','js/convite.js','js/du.js','js/crm.js','js/contas-esc.js','js/analise3.js','js/init.js'];function nlLoad(i){if(i>=NL_FILES.length){L.style.display='none';return}var s=document.createElement('script');s.src=NL_FILES[i]+'?v=108';s.onload=function(){nlLoad(i+1)};s.onerror=function(){box('Não foi possível carregar o arquivo <b>'+NL_FILES[i]+'</b>. Confira se a pasta <b>js</b> foi enviada ao GitHub junto com o index.html.')};document.body.appendChild(s)}nlLoad(0)}
 function escHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function showPassword(sess){
  if(pwShown||started)return;pwShown=true;
  var email=(sess&&sess.user&&sess.user.email)||'';
- L.innerHTML='<form class="lbx" id="pwf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>'+(authType==='recovery'?'Criar nova senha':'Criar sua senha')+'</h2><p>'+(email?'Acesso para <b>'+escHtml(email)+'</b>. ':'')+'Escolha a senha que você vai usar para entrar no sistema.</p><label for="pwn">Nova senha</label><input id="pwn" type="password" autocomplete="new-password" minlength="8" required><label for="pwc">Repita a senha</label><input id="pwc" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Salvar senha e entrar</button><button type="button" id="pwskip" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px">Entrar sem criar senha agora</button><div class="err" id="pwx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 30/12/2026 · disciplinas ambiente 1</p></form>';
+ L.innerHTML='<form class="lbx" id="pwf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div><h2>'+(authType==='recovery'?'Criar nova senha':'Criar sua senha')+'</h2><p>'+(email?'Acesso para <b>'+escHtml(email)+'</b>. ':'')+'Escolha a senha que você vai usar para entrar no sistema.</p><label for="pwn">Nova senha</label><input id="pwn" type="password" autocomplete="new-password" minlength="8" required><label for="pwc">Repita a senha</label><input id="pwc" type="password" autocomplete="new-password" minlength="8" required><button type="submit">Salvar senha e entrar</button><button type="button" id="pwskip" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px">Entrar sem criar senha agora</button><div class="err" id="pwx"></div><p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 31/12/2026 · acesso sem ficha 1</p></form>';
  L.style.display='flex';
  document.getElementById('pwskip').addEventListener('click',function(){try{history.replaceState(null,'',location.pathname)}catch(err){}start(sess)});
  document.getElementById('pwf').addEventListener('submit',async function(e){
@@ -1315,15 +1315,15 @@ function showCodePanel(notice){
  if(!em){try{em=sessionStorage.getItem('nl-invite-email')||localStorage.getItem('nl-convite-email')||''}catch(e){}}
  L.innerHTML='<form class="lbx" id="cdf"><div class="brand" role="img" aria-label="Nathália Limberger Arquitetura e Interiores"></div>'
  +'<h2>Criar minha conta</h2>'
- +'<p>Use o <b>mesmo e-mail do convite</b>, escolha sua senha e digite o código que a proprietária te passou. Sem link de e-mail.</p>'
+ +'<p>Um passo só: <b>mesmo e-mail do convite</b> + código mais novo + senha. Se a conta já existe, usa a senha dela e toca no segundo botão.</p>'
  +'<label for="cde">E-mail</label><input id="cde" type="email" autocomplete="email" required value="'+escHtml(em)+'">'
  +'<label for="cdc">Código de convite</label><input id="cdc" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" style="font-family:ui-monospace,monospace;letter-spacing:1px;text-transform:uppercase">'
  +'<label for="cdp">Senha</label><input id="cdp" type="password" autocomplete="new-password" minlength="8" required>'
  +'<label for="cdp2">Repita a senha</label><input id="cdp2" type="password" autocomplete="new-password" minlength="8" required>'
  +'<button type="submit" id="cdgo">Criar conta e entrar</button>'
- +'<button type="button" id="cdlink" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px;width:100%">Já tenho conta, só vincular com o código</button>'
+ +'<button type="button" id="cdlink" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px;width:100%">Já tenho conta: entrar e vincular</button>'
  +'<div id="cdmsg" aria-live="polite" style="display:'+(notice?'block':'none')+';color:#3b3028;background:#f6e3d8;border:1px solid #d8c9ae;border-radius:12px;padding:12px;margin-top:14px;font-size:14px;line-height:1.5">'+(notice||'')+'</div>'
- +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 30/12/2026 · disciplinas ambiente 1</p>'
+ +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 31/12/2026 · acesso sem ficha 1</p>'
  +'<button type="button" id="cdback" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px;width:100%">Voltar pra tela de login</button></form>';
  L.style.display='flex';
  var inp=document.getElementById('cde');inp.focus();
@@ -1348,7 +1348,7 @@ function showCodePanel(notice){
   }else if(/invalid|format/.test(m)&&/email/.test(m)){
    msg('<b>Confira o e-mail digitado.</b><br>Tem que ser o mesmo e-mail que a proprietária cadastrou no convite.'+detalhe(err));
   }else if(jaTem){
-   msg('<b>Já existe conta com esse e-mail, e a senha não conferiu.</b><br>Use a senha atual da conta no botão <b>Já tenho conta, só vincular com o código</b>. Se não lembra a senha, volte e use <b>Esqueci minha senha</b>; o código fica guardado neste navegador pra vincular depois.'+detalhe(err));
+   msg('<b>Já existe conta com esse e-mail, e a senha não conferiu.</b><br>Use a senha atual da conta no botão <b>Já tenho conta: entrar e vincular</b>. Se não lembra a senha, volte e use <b>Esqueci minha senha</b>; o código fica guardado neste navegador pra vincular depois.'+detalhe(err));
   }else{
    msg('<b>Não foi possível criar a conta agora.</b><br>Confira e-mail, código e internet e tente de novo. Se repetir, mande uma captura desta tela pra proprietária.'+detalhe(err));
   }
@@ -1362,12 +1362,13 @@ function showCodePanel(notice){
   var d=ler(),btn=this;
   if(!d.email||!d.code||!d.pass){msg('<b>Preencha e-mail, código e senha.</b>');return}
   guardar(d);btn.disabled=true;btn.textContent='Entrando…';
-  try{await entrarExistente(d)}catch(err){btn.disabled=false;btn.textContent='Já tenho conta, só vincular com o código';erro(err,true)}
+  try{await entrarExistente(d)}catch(err){btn.disabled=false;btn.textContent='Já tenho conta: entrar e vincular';erro(err,true)}
  });
  document.getElementById('cdf').addEventListener('submit',async function(e){
   e.preventDefault();
   var d=ler(),btn=document.getElementById('cdgo');
   if(!d.email||!d.code){msg('<b>Preencha e-mail e código de convite.</b>');return}
+  if(d.code.length!==20){msg('<b>O código está incompleto.</b><br>São 20 letras/números, sem contar os tracinhos. Confira se copiou inteiro.');return}
   if(d.pass.length<8){msg('<b>Use uma senha com pelo menos 8 caracteres.</b>');return}
   if(d.pass!==d.pass2){msg('<b>As senhas não conferem.</b> Confira e tente de novo.');return}
   guardar(d);btn.disabled=true;btn.textContent='Criando conta…';msg('Criando sua conta…',true);
@@ -1382,7 +1383,7 @@ function showCodePanel(notice){
     try{await entrarExistente(d);return}catch(err2){btn.disabled=false;btn.textContent='Criar conta e entrar';erro(err2,true);return}
    }
    btn.disabled=false;btn.textContent='Criar conta e entrar';
-   msg('<b>Conta criada, mas o Supabase pediu confirmação por e-mail.</b><br>Pra convite por código funcionar direto, a proprietária desliga isso <b>uma única vez</b>: no Supabase, <b>Authentication, Providers, Email</b>, desligar <b>Confirm email</b> (e deixar <b>Allow new users to sign up</b> ligado).<br>Enquanto isso: abra o e-mail de confirmação que chegou, confirme, volte aqui neste mesmo navegador e entre com e-mail e senha. O código fica guardado nesta aba pra vincular seu acesso. Se trocar de aparelho, use <b>Já tenho conta, só vincular com o código</b>.');
+   msg('<b>Conta criada, mas o Supabase pediu confirmação por e-mail.</b><br>Pra convite por código funcionar direto, a proprietária desliga isso <b>uma única vez</b>: no Supabase, <b>Authentication, Providers, Email</b>, desligar <b>Confirm email</b> (e deixar <b>Allow new users to sign up</b> ligado).<br>Enquanto isso: abra o e-mail de confirmação que chegou, confirme, volte aqui neste mesmo navegador e entre com e-mail e senha. O código fica guardado nesta aba pra vincular seu acesso. Se trocar de aparelho, use <b>Já tenho conta: entrar e vincular</b>.');
   }catch(err){
    var m=String((err&&err.message)||err||'').toLowerCase();
    if(/already registered|already exists|user already/.test(m)){
@@ -1405,7 +1406,7 @@ function showAccessPanel(kind,notice){
  +'<label for="ace">E-mail</label><input id="ace" type="email" autocomplete="email" required value="'+escHtml(em)+'">'
  +'<button type="submit" id="acsend">Receber novo link</button>'
  +'<div id="acmsg" aria-live="polite" style="display:'+(notice?'block':'none')+';color:#3b3028;background:#f6e3d8;border:1px solid #d8c9ae;border-radius:12px;padding:12px;margin-top:14px;font-size:14px;line-height:1.5">'+(notice||'')+'</div>'
- +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 30/12/2026 · disciplinas ambiente 1</p>'
+ +'<p style="text-align:center;opacity:.55;font-size:12px;margin:14px 0 0">versão 31/12/2026 · acesso sem ficha 1</p>'
  +'<button type="button" id="acback" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:10px;width:100%">Voltar pra tela de login</button></form>';
  L.style.display='flex';
  var inp=document.getElementById('ace');inp.focus();
