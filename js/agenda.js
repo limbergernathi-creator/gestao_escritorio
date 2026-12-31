@@ -38,9 +38,10 @@ const agcRec=()=>db.pessoal.find(x=>x.id==='agc')||{};
 const ccol=c=>(agcRec().cores||{})[c]||CC[c]||CC.Tarefa;
 function agColor(c,v){let r=db.pessoal.find(x=>x.id==='agc');if(!r){r={id:'agc',k:'agc',cores:{}};db.pessoal.push(r)}if(!c)r.cores={};else r.cores=Object.assign({},r.cores,{[c]:v});save();render()}
 const mem=()=>CL.on&&CL.uid?db.people.find(p=>p.uid===CL.uid):null;
-const prev=()=>CL.on&&!CL.owner?null:db.people.find(p=>p.id===db.preview);
-const OW=()=>{const m=prev();if(m)return m.papel==='Proprietária';if(CL.on)return !!CL.owner||(!!mem()&&mem().papel==='Proprietária');return true};
-const ME=()=>{const m=prev()||mem();if(m)return m.nome;if(CL.on&&!CL.owner)return '';const o=db.people.find(p=>p.papel==='Proprietária');return o?o.nome:''};
+const approvedMe=()=>typeof approvedActor==='function'?approvedActor():null;
+const prev=()=>approvedMe()||(typeof approvedRevokedLogin==='function'&&approvedRevokedLogin())||(CL.on&&!CL.owner)?null:db.people.find(p=>p.id===db.preview);
+const OW=()=>{if(approvedMe()||(typeof approvedRevokedLogin==='function'&&approvedRevokedLogin()))return false;const m=prev();if(m)return m.papel==='Proprietária';if(CL.on)return !!CL.owner||(!!mem()&&mem().papel==='Proprietária');return true};
+const ME=()=>{const a=approvedMe();if(a)return a.nome;const m=prev()||mem();if(m)return m.nome;if(CL.on&&!CL.owner)return '';const o=db.people.find(p=>p.papel==='Proprietária');return o?o.nome:''};
 const H=()=>OW()?db.hours:db.hours.filter(h=>h.pessoa===ME());
 const bn=()=>{const m=prev();return cloudBn()+(m?`<div class="bn">Visualizando como <b>${esc(m.nome)}</b> (${esc(m.papel||'Colaborador')}) · <button class="lnk" style="margin:0" onclick="db.preview='';save();render()">Voltar ao meu acesso</button></div>`:'')};
 function tgS(id){const x=anyTask(id);if(x){x.status=dn(x)?ST[0]:ST_DONE;save();render()}}

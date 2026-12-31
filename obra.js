@@ -117,10 +117,10 @@ telhado:{n:'Telhado',nota:'Planilha: telhas = área do telhado x rendimento (30 
  in:[obqN('area','Área do telhado',0,'m²'),obqN('tm2','Rendimento da telha',30,'un/m²'),obqN('marg','Margem das telhas',5,'%'),obqN('cum','Comprimento de cumeeira',0,'m'),obqN('cumpeca','Comprimento útil da peça de cumeeira',0.32,'m'),obqN('calha','Comprimento de calha',0,'m'),obqN('rip','Espaçamento das ripas (0 = não calcular)',0,'m'),obqN('cai','Espaçamento dos caibros (0 = não calcular)',0,'m')],
  out:[{k:'telha',l:'Telhas com margem',u:'un'},{k:'cumeeira',l:'Peças de cumeeira',u:'un'},{k:'calha',l:'Calha',u:'m'},{k:'ripas',l:'Ripas',u:'m'},{k:'caibros',l:'Caibros',u:'m'}],
  calc:i=>({telha:obqMg(i.area*i.tm2,i.marg),cumeeira:obqD(i.cum,i.cumpeca),calha:i.calha,ripas:i.rip>0?obqD(i.area,i.rip):0,caibros:i.cai>0?obqD(i.area,i.cai):0})},
-prod:{n:'Pintura por rendimento da lata',nota:'Pintura reorganizada em interna, externa e teto, cada uma com os tipos de tinta dela (branca, velvet, fundo preparador ou outra, pelo botão Adicionar tipo de tinta), cada tipo com área, rendimento, margem e item próprio. Acabamentos não tem cadastro de dados (pedido em 26/12/2026): a área de cada tipo é digitada aqui no memorial, sem puxar das faces da alvenaria nem do teto do reboco. Área extra soma na área do tipo. Planilha: latas = área x (1 + margem de 5%) / rendimento da lata. Rendimentos dela: tinta interna e externa 100 m² por lata de 18 L, velvet 14 m² por lata, fundo preparador 270 m² por lata (15 m²/L x 18 L).',
- in:[obqN('area','Área a pintar',0,'m²'),obqN('extra','Área extra (teto etc., somada à área)',0,'m²'),obqN('marg','Margem',5,'%'),obqN('rendLata','Rendimento da lata',100,'m²/lata')],
+prod:{n:'Pintura por rendimento da lata',nota:'Pintura reorganizada em interna, externa e teto, cada uma com os tipos de tinta dela (branca, velvet, fundo preparador ou outra, pelo botão Adicionar tipo de tinta), cada tipo com área, rendimento, margem e item próprio. Acabamentos não tem cadastro de dados (pedido em 26/12/2026): a área de cada tipo é digitada aqui no memorial, sem puxar das faces da alvenaria nem do teto do reboco. Área extra soma na área do tipo e o desconto de revestimento tira a área que não recebe pintura (revestimento cerâmico etc.), sem deixar a área negativa. O nome do memorial é o nome da tinta: renomear aqui renomeia o item na lista. Planilha: latas = área x (1 + margem de 5%) / rendimento da lata. Rendimentos dela: tinta interna e externa 100 m² por lata de 18 L, velvet 14 m² por lata, fundo preparador 270 m² por lata (15 m²/L x 18 L).',
+ in:[obqN('area','Área a pintar',0,'m²'),obqN('extra','Área extra (teto etc., somada à área)',0,'m²'),obqN('descRev','Descontar área de revestimento (sem pintura)',0,'m²'),obqN('marg','Margem',5,'%'),obqN('rendLata','Rendimento da lata',100,'m²/lata')],
  out:[{k:'un',l:'Latas necessárias',u:'un'}],
- calc:i=>({un:obqD(obqMg(i.area+i.extra,i.marg),i.rendLata)})},
+ calc:i=>({un:obqD(obqMg(Math.max(0,(Number(i.area)||0)+(Number(i.extra)||0)-(Number(i.descRev)||0)),i.marg),i.rendLata)})},
 areaq:{n:'Área com margem (piso e revestimentos)',nota:'Planilha: quantidade = (área - vãos) x (1 + margem). Margens dela: piso 10%, revestimento de banheiro 10%, pedra de fachada 10%, cozinha 5%. Acabamentos não tem cadastro de dados: a área é digitada aqui no memorial. AC3, espaçadores e cunhas calculam sobre a área líquida (área - vãos), sem a margem do piso, cada um com a margem própria. AC3 (regra do vendedor dela): porcelanato 90x90 rende 2,2 m² por saco de 20 kg, 120x120 rende 1,8 m² por saco; sacos = área / rendimento, com a margem da AC3. Formato diferente: informa o rendimento no campo, sem tabela inventada. Espaçadores (lógica da calculadora Cortag): por lado da peça, teto(lado em cm / 40); por peça soma os dois lados; total = teto(área / área da peça x espaçadores por peça). 90x90: 3 por lado, 6 por peça, 7,41 por m². 120x120: 3 por lado, 6 por peça, 4,17 por m². A Cortag não soma margem, o campo margem dos espaçadores nasce em 0 pra somar perda só se quiser. Cunha é reutilizável: uma por espaçador em uso ao mesmo tempo, então compra pelo que assenta por dia, não pela área total (kits comuns trazem 300 cunhas pra 1000 espaçadores). Cunhas = espaçadores por m² x área assentada por dia, arredondado pra cima. A área por dia nasce em 20 m², chute ajustável: troca pelo ritmo real da equipe. Pacotes só calculam se informar as peças por pacote.',
  in:[obqN('area','Área',0,'m²'),obqN('vaos','Desconto de vãos',0,'m²'),obqN('marg','Margem',10,'%'),
   obqH('Peça e argamassa AC3'),{k:'formato',l:'Formato da peça',t:'sel',s:1,o:['90x90','120x120','Outro'],d:'90x90'},
@@ -209,11 +209,11 @@ const OBQ_TPL=[
 {et:'acab',id:'a60',n:'Contrapiso',bl:[{id:'fu_cp',tp:'argamassa',n:'Contrapiso',i:{esp:5,marg:5,tcim:1,tcal:0,tare:2}}],
  it:[['Cimento','un','','Memorial Alvenaria','fu_cp','cim'],['Areia média','m³','','Memorial Fundação','fu_cp','amedia']]},
 {et:'acab',id:'a61',n:'Pintura interna',bl:[{id:'pi_int',tp:'prod',n:'Pintura branca',i:{rendLata:100}},{id:'pi_fun',tp:'prod',n:'Fundo preparador',i:{rendLata:270}}],
- it:[['Pintura interna','un','','Memorial revestimentos','pi_int','un'],['Fundo preparador','un','','Memorial revestimentos','pi_fun','un']]},
+ it:[['Pintura branca','un','','Memorial revestimentos','pi_int','un'],['Fundo preparador','un','','Memorial revestimentos','pi_fun','un']]},
 {et:'acab',id:'a611',n:'Pintura externa',bl:[{id:'pi_ext',tp:'prod',n:'Pintura branca',i:{rendLata:100}},{id:'pi_vel',tp:'prod',n:'Pintura velvet',i:{rendLata:14}}],
- it:[['Pintura externa','un','','Memorial revestimentos','pi_ext','un'],['Pintura velvet','un','','Memorial revestimentos','pi_vel','un']]},
+ it:[['Pintura branca','un','','Memorial revestimentos','pi_ext','un'],['Pintura velvet','un','','Memorial revestimentos','pi_vel','un']]},
 {et:'acab',id:'a612',n:'Pintura de teto',bl:[{id:'pi_teto',tp:'prod',n:'Pintura branca',i:{rendLata:100}}],
- it:[['Pintura de teto','un','','Memorial revestimentos','pi_teto','un']]},
+ it:[['Pintura branca','un','','Memorial revestimentos','pi_teto','un']]},
 {et:'acab',id:'a62',n:'Pisos e revestimentos',bl:[{id:'rv_piso',tp:'areaq',n:'Piso',i:{marg:10,areaDia:20}},{id:'rv_coz',tp:'areaq',n:'Revestimento cozinha',i:{marg:5,areaDia:0}},{id:'rv_ban',tp:'areaq',n:'Revestimento banheiro',i:{marg:10,areaDia:0}},{id:'rv_fac',tp:'areaq',n:'Revestimento fachada',i:{marg:10,areaDia:0}}],it:[['Piso','m²','','Memorial revestimentos','rv_piso','qtd'],['Revestimento cozinha','m²','','Memorial revestimentos','rv_coz','qtd'],['Revestimento banheiro','m²','','Memorial revestimentos','rv_ban','qtd'],['Revestimento fachada','m²','','Memorial revestimentos','rv_fac','qtd'],['Mão de obra pedra fachada','un','','Orçamento fornecedor'],['Rodapés','m','','Memorial revestimentos'],['Argamassa AC3 (sacos 20 kg)','un','','Memorial revestimentos','rv_piso','ac3'],['Espaçadores','un','','Memorial revestimentos','rv_piso','esp'],['Cunhas','un','','Memorial revestimentos','rv_piso','cunhas']]},
 {et:'acab',id:'a63',n:'Esquadrias',it:[['Portas internas 80x210','un','','Projeto/Fornecedor'],['Porta interna 70x210','un','','Projeto/Fornecedor'],['Porta de entrada com janela lateral','un','','Projeto/Fornecedor'],['Esquadria living','un','','Projeto/Fornecedor'],['Janelas de correr 150x120','un','','Projeto/Fornecedor'],['Janela maxim-ar 80x60','un','','Projeto/Fornecedor'],['Pingadeiras e soleiras','un','','Projeto/Fornecedor'],['Alçapão','un',1,'Projeto/Fornecedor']]},
 {et:'out',id:'o71',n:'Mão de obra e outros custos',it:[['Mão de obra pedreiro','un',1,'Orçamento fornecedor'],['Mão de obra eletricista','un',1,'Orçamento fornecedor'],['Mão de obra hidráulica','un',1,'Orçamento fornecedor'],['Mão de obra pintor','un',1,'Orçamento fornecedor'],['Vistoria mensal (engenheiro da Caixa)','un/mês','','Projeto/Fornecedor'],['Projetos complementares / honorários','un',1,'Projeto/Fornecedor']]}
@@ -281,7 +281,9 @@ function obqPad(){db.cfg=db.cfg||{};const p=db.cfg.obqPadrao;
   if(k.tp==='alv_est'&&k.i&&k.i.esccomp==null){
    k.i.esccomp=(Number(k.i.tabc)>0&&Number(k.i.tabc)!==5.4)?Number(k.i.tabc):6;delete k.i.tabc}});
   /* treliça em unidade comercial de 6 m, também no padrão salvo */
-  (g.it||[]).forEach(x=>{if((x.out==='tH6'||x.out==='tH8')&&x.und==='m'){x.und='un';
+  (g.it||[]).forEach(x=>{const blx=x.bk&&(g.bl||[]).find(k=>k.id===x.bk);
+    if(blx&&blx.tp==='prod'&&x.out==='un'&&['Pintura interna','Pintura externa','Pintura de teto'].includes(x.desc))x.desc=blx.n;
+    if((x.out==='tH6'||x.out==='tH8')&&x.und==='m'){x.und='un';
    if(Number(x.qtd)>0)x.qtd=Math.round(Number(x.qtd)/6*10000)/10000}
    if(x.out==='escoras'&&/tábua|tabua/i.test(x.desc||''))x.desc='Escoras de verga em eucalipto'})});
  /* padrão salvo antes dos memoriais do muro (pedra, aço longitudinal e
@@ -389,7 +391,7 @@ function obqPad(){db.cfg=db.cfg||{};const p=db.cfg.obqPadrao;
    g.it=g.it.filter(x=>!movidos.includes(x));
    if(!gTeto.bl.some(k=>k.id==='pi_teto')){
     gTeto.bl.push({id:'pi_teto',tp:'prod',n:'Pintura branca',i:{rendLata:100}});
-    gTeto.it.push({tid:'a612:0',desc:'Pintura de teto',und:'un',qtd:'',
+    gTeto.it.push({tid:'a612:0',desc:'Pintura branca',und:'un',qtd:'',
      fonte:'Memorial revestimentos',bk:'pi_teto',out:'un',obs:'',cat:''})}}}
  /* AC3, espacadores e cunhas calculados no memorial do piso tambem
     no padrao salvo: o item unico antigo vira tres itens ligados.
@@ -446,7 +448,7 @@ function obqEnsure(b){if(!Array.isArray(b.it)){const m=obqMk();b.gp=m.gp;b.bl=m.
  b.gp.forEach(g=>{const key='gp:'+g.id,html=b.nt[key];if(html==null)return;delete b.nt[key];
   if(!String(html).replace(/<[^>]*>/g,'').trim())return;
   b.nt[g.et]=(b.nt[g.et]||'')+'<p><b>'+esc(g.nome)+'</b></p>'+html});
- obqMigraEstacas(b);obqMigraMuro(b);obqMigraNovos(b);obqMigraContrapiso(b);obqMigraAlvenaria(b);obqImportaParedes(b);obqMigraFloreira(b);obqMigraImpFiadas(b);obqMigraImpSoAlvenaria(b);obqMigraTrelica(b);obqMigraRebocoLaje(b);obqMigraRebocoTeto(b);obqMigraTranspGraute(b);obqPreservaDerivadoNovo(b);obqMigraEscoraVao(b);obqMigraEscoraEucalipto(b);obqMigraPintura(b);obqMigraAcabSemCadastro(b);obqMigraAc3(b)}
+ obqMigraEstacas(b);obqMigraMuro(b);obqMigraNovos(b);obqMigraContrapiso(b);obqMigraAlvenaria(b);obqImportaParedes(b);obqMigraFloreira(b);obqMigraImpFiadas(b);obqMigraImpSoAlvenaria(b);obqMigraTrelica(b);obqMigraRebocoLaje(b);obqMigraRebocoTeto(b);obqMigraTranspGraute(b);obqPreservaDerivadoNovo(b);obqMigraEscoraVao(b);obqMigraEscoraEucalipto(b);obqMigraPintura(b);obqMigraNomeTinta(b);obqMigraAcabSemCadastro(b);obqMigraAc3(b)}
 /* muro de contenção: pedra grês e aço longitudinal são memoriais separados.
    Orçamento antigo tinha os dois juntos no memorial da pedra, com o nº de
    barras digitado: aqui nasce o memorial do aço com os mesmos dados (barras
@@ -501,6 +503,39 @@ function obqMigraEscoraEucalipto(b){if(!b||!b.bl)return;
  (b.it||[]).forEach(it=>{const k=it.bk&&b.bl[it.bk];
   if(k&&k.tp==='alv_est'&&it.out==='escoras'&&/tábua|tabua/i.test(it.desc||''))
    it.desc='Escoras de verga em eucalipto'})}
+/* nome da tinta: o memorial prod manda no item ligado. Renomear a
+   tinta (especificar qual e) renomeia o item na lista, sem perder
+   preco/fornecedor: oferta do nome antigo acompanha pro nome novo
+   quando ele ainda nao tem oferta; se ja tem, o preco que valia fica
+   gravado no item pra total nao mudar em silencio. */
+function obqRenomeiaTinta(b,it,novo){novo=String(novo||'').trim();if(!b||!it||!novo||it.desc===novo)return;
+ const velho=it.desc,so=obqSlug(velho),sn=obqSlug(novo);
+ if(so===sn){it.desc=novo;return}
+ const ofertas=slug=>{const L=[];(db.forn||[]).forEach(f=>(f.pl||[]).forEach(e=>{if(obqSlug(e.desc)===slug)L.push({id:f.id,x:obqEff(e)})}));
+  (b.ofs||[]).forEach(e=>{if(obqSlug(e.desc)===slug)L.push({id:'av:'+e.avId,x:obqEff(e)})});return L};
+ const antigas=ofertas(so),novas=ofertas(sn);
+ if((it.preco===''||it.preco==null)&&antigas.length&&!novas.length){
+  (db.forn||[]).forEach(f=>{f.pl=f.pl||[];const e=f.pl.find(z=>obqSlug(z.desc)===so);
+   if(e&&!f.pl.some(z=>obqSlug(z.desc)===sn))f.pl.push(Object.assign({},e,{id:uid(),desc:novo}))});
+  (b.ofs||[]).forEach(e=>{if(obqSlug(e.desc)===so&&!(b.ofs||[]).some(z=>z.avId===e.avId&&obqSlug(z.desc)===sn))
+   b.ofs.push(Object.assign({},e,{id:uid(),desc:novo}))});
+  if(b.escolha&&b.escolha[so]&&!b.escolha[sn])b.escolha[sn]=b.escolha[so];
+  if(b.cats&&b.cats[so]&&!b.cats[sn])b.cats[sn]=b.cats[so]}
+ else if((it.preco===''||it.preco==null)&&antigas.length){
+  let pick=it.forn?antigas.find(z=>z.id===it.forn):null;
+  if(!pick&&b.escolha&&b.escolha[so])pick=antigas.find(z=>z.id===b.escolha[so]);
+  if(!pick)antigas.forEach(z=>{if(z.x.pu>0&&(!pick||z.x.pu<pick.x.pu))pick=z});
+  if(pick&&pick.x.pu>0){it.preco=pick.x.pu;if(!it.forn)it.forn=pick.id}}
+ it.desc=novo}
+/* orcamento existente: item de pintura com nome generico (Pintura
+   interna/externa/de teto) passa a ter o nome da tinta do memorial.
+   Item ja especificado na mao nao e tocado. Uma vez so. */
+function obqMigraNomeTinta(b){if(!b||!b.bl||!Array.isArray(b.it))return;
+ b.mig31=b.mig31||{};if(b.mig31.nomeTinta)return;b.mig31.nomeTinta=1;
+ b.it.forEach(it=>{const k=it.bk&&b.bl[it.bk];
+  if(k&&k.tp==='prod'&&it.out==='un'
+   &&['Pintura interna','Pintura externa','Pintura de teto'].includes(it.desc))
+   obqRenomeiaTinta(b,it,k.nome)})}
 /* pintura reorganizada (pedido em 26/12/2026): pilulas pintura interna,
    externa e de teto, cada uma com os tipos de tinta dentro. A subetapa
    Pintura antiga vira a interna, externa e teto nascem depois dela,
@@ -555,9 +590,8 @@ function obqMigraPintura(b){if(!b||!b.bl||!Array.isArray(b.gp)||!Array.isArray(b
 /* adicionar tipo de tinta dentro da pilula de pintura: memorial prod
    proprio, com area, rendimento, margem e item dele na lista */
 function obqAddTinta(gid,preset){const b=obqCur(),g=b&&b.gp.find(x=>x.id===gid);if(!b||!g)return;
- const P={branca:['Pintura branca',100,'Pintura branca'],
-  velvet:['Pintura velvet',14,'Pintura velvet'],
-  fundo:['Fundo preparador',270,'Fundo preparador']}[preset]||['Pintura branca',100,'Pintura branca'];
+ const P={nova:['Nova pintura',100,'Nova pintura'],
+  fundo:['Fundo preparador',270,'Fundo preparador']}[preset]||['Nova pintura',100,'Nova pintura'];
  const bl=obqCriarCalc(b,gid,'prod',P[0],{rendLata:P[1]},[[P[2],'un','un']]);
  if(!bl)return;obqMemSub[obqEt]=bl.id;save();render();
  toast('Tipo de tinta “'+bl.nome+'” adicionado em '+g.nome+', com item próprio na lista.')}
@@ -1155,7 +1189,10 @@ function obqBIn(bid,k,v){const b=obqCur(),bl=b&&b.bl[bid],d=bl&&OBQ_BT[bl.tp];if
  else{const def=obqCadDefs(bl).find(x=>x.k===k||x.k2===k||x.k3===k);
   if(def&&(obqCadG(bl,def.k).linhas||[]).length)obqCadG(bl,def.k,1).manual=1}
  save();render()}
-function obqBSet(bid,v){const b=obqCur();if(b&&b.bl[bid]){b.bl[bid].nome=v;save()}}
+function obqBSet(bid,v){const b=obqCur();if(!b||!b.bl[bid])return;const k=b.bl[bid];k.nome=v;
+ /* tinta: renomear o memorial renomeia o item ligado na lista */
+ if(k.tp==='prod')b.it.filter(it=>it.bk===bid&&it.out==='un').forEach(it=>obqRenomeiaTinta(b,it,v));
+ save();render()}
 function obqDelB(bid,btn){const b=obqCur();if(!b||!b.bl[bid]||!sure(btn,'obqb'+bid,'Excluir cálculo'))return;
  /* item ligado não some nem zera: vira manual com a quantidade que já
     estava valendo, preço e fornecedor intactos */
@@ -1980,7 +2017,7 @@ const anotView=`<div class="tcard obq-mem-card"><div class="tctop" style="margin
 const gpPill=gs.find(g=>g.id===pill);
 const ehPintura=gpPill&&(['a61','a611','a612'].includes(gpPill.tid)
  ||/^pintura (interna|externa|de teto)$/.test(String(gpPill.nome||'').toLowerCase()));
-const addTinta=ehPintura?`<div class="tools" style="margin:0 0 12px;flex-wrap:wrap"><span class="mu" style="align-self:center">Adicionar tipo de tinta nesta pílula:</span><button class="btn ghost" onclick="obqAddTinta('${gpPill.id}','branca')">＋ Pintura branca</button><button class="btn ghost" onclick="obqAddTinta('${gpPill.id}','velvet')">＋ Pintura velvet</button><button class="btn ghost" onclick="obqAddTinta('${gpPill.id}','fundo')">＋ Fundo preparador</button></div>`:'';
+const addTinta=ehPintura?`<div class="tools" style="margin:0 0 12px;flex-wrap:wrap"><span class="mu" style="align-self:center">Adicionar tipo de tinta nesta pílula:</span><button class="btn ghost" onclick="obqAddTinta('${gpPill.id}','nova')">＋ Nova pintura</button><button class="btn ghost" onclick="obqAddTinta('${gpPill.id}','fundo')">＋ Fundo preparador</button></div>`:'';
 const corpo=pill==='Anotações'?anotView:pill==='Cadastro de dados'?cadView:(sel?subPills+addTinta+blk(sel):anotView);
 const voltar=`<button class="lnk" style="margin:0" onclick="obqEt='';obqGp='';render()">← Lista de itens</button>`;
 const titulo=`${ei+1} · ${esc(en)} <span class="cnt">${E.tot?brl(E.tot):''}</span>`;

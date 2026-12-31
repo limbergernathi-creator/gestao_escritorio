@@ -1,7 +1,7 @@
 /* du.js - Acesso exclusivo do Du, fora da equipe.
    Ele não ganha ficha em Equipe nem papel de colaborador. A proprietária
-   gera um código de convite aqui no Financeiro Du (convite.js, sem link de
-   e-mail); ele cria a conta com e-mail, senha e código. Ao entrar, cai numa tela só,
+   vincula aqui no Financeiro Du o e-mail exato de uma conta que ele já
+   criou (sem código), ou gera código pra conta nova. Ao entrar, cai numa tela só,
    somente leitura: financeiro dele e faturas dos cartões.
 
    Como os dados chegam nele: o financeiro pessoal mora nos registros
@@ -29,7 +29,7 @@ function duCfg(){
 function duSetCfg(c){
   if(typeof CL!=='undefined')CL.duGuest=c;
   db.look=db.look||{};
-  if(c)db.look.duGuestCfg={email:c.email,status:c.status,sentAt:c.sentAt||'',uid:c.uid||'',acceptedAt:c.acceptedAt||'',inviteStatus:c.inviteStatus||'',inviteEmail:c.inviteEmail||'',inviteSentAt:c.inviteSentAt||'',inviteCodeSalt:c.inviteCodeSalt||'',inviteCodeHash:c.inviteCodeHash||'',inviteCodeExpiresAt:c.inviteCodeExpiresAt||'',inviteCodeUsedAt:c.inviteCodeUsedAt||''};
+  if(c)db.look.duGuestCfg={email:c.email,status:c.status,sentAt:c.sentAt||'',uid:c.uid||'',acceptedAt:c.acceptedAt||'',inviteStatus:c.inviteStatus||'',inviteEmail:c.inviteEmail||'',inviteSentAt:c.inviteSentAt||'',inviteCodeSalt:c.inviteCodeSalt||'',inviteCodeHash:c.inviteCodeHash||'',inviteCodeExpiresAt:c.inviteCodeExpiresAt||'',inviteCodeUsedAt:c.inviteCodeUsedAt||'',linkedByOwner:!!c.linkedByOwner,linkedAt:c.linkedAt||''};
   else delete db.look.duGuestCfg;
 }
 function duMyEmail(){return inviteNormEmail((typeof CL!=='undefined'&&CL.email)||window.NL_USER_EMAIL||'')}
@@ -78,7 +78,7 @@ function duGuestDoc(){
   const c=duCfg();
   if(!c||!c.email)return null;
   if(c.status==='revoked')return {email:c.email,status:'revoked',snapshot:null};
-  const codeFields={inviteStatus:c.inviteStatus||'',inviteEmail:c.inviteEmail||'',inviteSentAt:c.inviteSentAt||'',inviteCodeSalt:c.inviteCodeSalt||'',inviteCodeHash:c.inviteCodeHash||'',inviteCodeExpiresAt:c.inviteCodeExpiresAt||'',inviteCodeUsedAt:c.inviteCodeUsedAt||''};
+  const codeFields={inviteStatus:c.inviteStatus||'',inviteEmail:c.inviteEmail||'',inviteSentAt:c.inviteSentAt||'',inviteCodeSalt:c.inviteCodeSalt||'',inviteCodeHash:c.inviteCodeHash||'',inviteCodeExpiresAt:c.inviteCodeExpiresAt||'',inviteCodeUsedAt:c.inviteCodeUsedAt||'',linkedByOwner:!!c.linkedByOwner,linkedAt:c.linkedAt||''};
   if(c.status!=='active'){
     const docP=Object.assign({email:c.email,status:c.status||'sent',sentAt:c.sentAt||'',uid:'',acceptedAt:'',snapshot:null},codeFields);
     if(typeof CL!=='undefined')CL.duGuest=docP;
@@ -97,27 +97,51 @@ function duGuestDoc(){
 /* ===== lado da proprietária: convidar, reenviar, revogar ===== */
 function duAccessCardHtml(){
   const c=duCfg(),st=!c?'none':c.status==='revoked'?'revoked':c.status==='active'?'active':'sent';
-  const chip={none:'Sem convite',sent:'Código aguardando uso',active:'Acesso ativo',revoked:'Acesso revogado'}[st];
+  const chip={none:'Sem acesso',sent:'Código aguardando uso',active:'Acesso ativo',revoked:'Acesso revogado'}[st];
   const txt=st==='active'
     ?`O Du já entra com <b>${esc(c.email)}</b> e vê só o financeiro dele e as faturas dos cartões, somente leitura. Sem cadastro na equipe.`
     :st==='sent'
-      ?`Código gerado para <b>${esc(c.email)}</b>${c.inviteCodeExpiresAt?', válido até '+fd(String(c.inviteCodeExpiresAt).slice(0,10)):''}. Ele cria a conta na tela de login com o código e cai direto no financeiro dele, somente leitura. Gerar outro invalida o anterior.`
+      ?`Código gerado para <b>${esc(c.email)}</b>${c.inviteCodeExpiresAt?', válido até '+fd(String(c.inviteCodeExpiresAt).slice(0,10)):''}. Se ele já criou a conta, não precisa código: confira o e-mail exato dele aqui e toque em <b>Vincular e-mail existente</b>. Ele entra com a senha que já criou.`
       :st==='revoked'
-        ?`O acesso de <b>${esc(c.email)}</b> foi revogado e o retrato publicado foi limpo. Para liberar de novo, convide outra vez.`
-        :'Gere um código de convite pro Du, sem criar cadastro na equipe e sem link de e-mail. Ele cria a própria conta e senha e vê só o financeiro dele e as faturas dos cartões, somente leitura.';
+        ?`O acesso de <b>${esc(c.email)}</b> foi revogado e o retrato publicado foi limpo. Para liberar de novo, vincule o e-mail existente ou gere código.`
+        :'Se o Du já criou conta, digite aqui o e-mail exato que ele vai usar e toque em <b>Vincular e-mail existente</b>: sem código, ele entra com a senha dele e vê só o financeiro dele e as faturas, somente leitura. Código fica só pra conta ainda não criada.';
   return `<div class="tcard" style="margin-bottom:14px"><h3 style="margin-top:0">Acesso do Du</h3>
     <p class="more" style="margin:0 0 10px">${txt}</p>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <span class="chip">${chip}</span>
       <input id="duGuestEmail" type="email" class="ci" style="flex:1;min-width:220px" placeholder="E-mail do Du" value="${esc(c?c.email:'')}" aria-label="E-mail do Du">
       ${inviteCan()
-        ?(st==='active'?'':`<button type="button" class="btn ghost" onclick="duInvite(this)">${st==='sent'?'Gerar novo código':'Gerar código pro Du'}</button>`)+
+        ?`<button type="button" class="btn" onclick="duLinkExisting(this)">${st==='active'?'Trocar e-mail vinculado':'Vincular e-mail existente'}</button>`+
+          (st==='active'?'':`<button type="button" class="btn ghost" onclick="duInvite(this)">${st==='sent'?'Gerar novo código':'Gerar código pra conta nova'}</button>`)+
           (st==='sent'||st==='active'?`<button type="button" class="btn ghost" onclick="duRevoke(this)">Revogar acesso</button>`:'')
-        :'<small>só a proprietária logada na nuvem pode gerar código</small>'}
+        :'<small>só a proprietária logada na nuvem pode vincular o acesso</small>'}
       ${typeof inviteCodeBox==='function'?inviteCodeBox('du'):''}
     </div>
-    <p class="more" style="margin:10px 0 0">Nas faturas ele vê o total, a parte dele, o vencimento e as compras que têm parte dele. O financeiro seu e o do escritório não aparecem.</p>
+    <p class="more" style="margin:10px 0 0">Só o e-mail exato vinculado entra. Se ele criou duas contas, escolha uma aqui; a outra continua sem acesso. Nas faturas ele vê o total, a parte dele, o vencimento e as compras que têm parte dele. O financeiro seu e o do escritório não aparecem.</p>
   </div>`;
+}
+
+function duLinkExisting(btn){
+  if(!inviteCan()){toast('Só a proprietária pode vincular o acesso do Du.');return false}
+  const el=document.getElementById('duGuestEmail');
+  const email=inviteNormEmail(el?el.value:(duCfg()||{}).email);
+  if(!inviteEmailOk(email)){toast('Digite o e-mail exato da conta que o Du já criou.');return false}
+  if(email===duMyEmail()){toast('Esse é o seu e-mail. Informe o e-mail do Du.');return false}
+  const naEquipe=db.people.find(p=>inviteNormEmail(p.email)===email);
+  if(naEquipe){toast('Esse e-mail já está na equipe ('+naEquipe.nome+'). O acesso do Du é fora da equipe; escolha o outro e-mail dele ou tire o cadastro de lá.');return false}
+  if(typeof approvedLogin==='function'&&approvedLogin(email)){toast('Esse e-mail está aprovado sem ficha e veria o sistema inteiro em leitura. Revogue aquela aprovação antes de vincular como Du.');return false}
+  const antes=duCfg();
+  if(antes&&antes.status==='active'&&inviteNormEmail(antes.email)===email){toast('Esse e-mail já está vinculado ao Acesso do Du. Ele entra normal, sem código.');return true}
+  if(antes&&antes.status==='active'&&typeof sure==='function'&&!sure(btn,'duLinkExisting','Trocar e-mail?'))return false;
+  const now=new Date().toISOString();
+  /* Conta já existe no Supabase: ativar por e-mail exato, sem código e sem
+     uid conhecido. O login dele confere e-mail+status e cai só no Du;
+     snapshot é publicado no save da proprietária. Código antigo é limpo. */
+  duSetCfg({email,status:'active',sentAt:(antes&&antes.sentAt)||now,uid:'',acceptedAt:now,linkedByOwner:true,linkedAt:now});
+  if(typeof inviteLastCode!=='undefined'&&inviteLastCode&&inviteLastCode.key==='du')inviteLastCode=null;
+  save();render();
+  toast('E-mail vinculado. O Du entra normal com '+email+' e a senha que ele já criou, sem código, só no financeiro dele.');
+  return true;
 }
 async function duInvite(btn){
   if(!inviteCan()){toast('Só a proprietária pode gerar código pro Du.');return false}
@@ -156,7 +180,7 @@ function duRevoke(btn){
 
 /* ===== lado do Du: tela única, somente leitura ===== */
 function duShift(n){duMo=nxM(duMo,n);render()}
-function duActivate(){/* ativação só pelo código, em inviteRedeem (convite.js) */}
+function duActivate(){/* ativação por vínculo direto da proprietária ou código, em inviteRedeem */}
 function duGuestView(){
   try{localStorage.removeItem(KEY)}catch(e){}
   const sair=`<button class="btn ghost" onclick="if(window.NL_LOGOUT)NL_LOGOUT()">Sair</button>`;
@@ -164,7 +188,7 @@ function duGuestView(){
     return `<div class="top"><div><h1>Financeiro do Du</h1><p class="lead" style="text-transform:none">Este acesso foi revogado. Fale com a Nathália se precisar liberar de novo.</p></div><div class="tools">${sair}</div></div>`;
   }
   if(duIsPending()){
-    return `<div class="top"><div><h1>Financeiro do Du</h1><p class="lead" style="text-transform:none">Falta vincular seu acesso com o código de convite.</p></div><div class="tools">${sair}</div></div>`
+    return `<div class="top"><div><h1>Financeiro do Du</h1><p class="lead" style="text-transform:none">Falta a Nathália vincular este e-mail ou tu digitar o código de convite.</p></div><div class="tools">${sair}</div></div>`
       +(typeof invitePendingView==='function'?invitePendingView():'<p class="empty">Peça um código de convite pra Nathália.</p>');
   }
   const c=duCfg(),snap=c&&c.snapshot;

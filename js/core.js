@@ -119,17 +119,77 @@ let pedit=true;
 let pc='',cm=iso(new Date()).slice(0,7);
 let hv='proj',hm=iso(new Date()).slice(0,7),ap='',apo=0;
 function nav(v,id){if(typeof duMode==='function'&&duMode()){render();return}if(typeof inviteNeedsLink==='function'&&inviteNeedsLink()){render();return}if(v==='tasks'){v='agenda';atab='tk'}else if(v==='agenda'){atab='pe';if(typeof ME==='function')ap=ME()}view=v;cur=id||'';Q={};etm=false;if(v==='project')ptab='vg';document.body.classList.remove('menu');render();window.scrollTo(0,0)}
+/* Acesso aprovado sem ficha: somente leitura de verdade na tela.
+   Navegar, buscar e filtrar continua; campo de edição, botão que grava,
+   arrastar, colar imagem e formulário ficam bloqueados. save()/cloudSave()
+   já não gravam pra esse acesso; isto impede a edição aparecer na tela. */
+const roAtivo=()=>typeof approvedActor==='function'&&!!approvedActor();
+const roMutante=/\b(save|cloudSave|cloudPush|openF|openEv|openQk|popSave|popQDel|del|delRow|add[A-Z]|ed|set[A-Z]|tg[A-Z]|approvedAdd|approvedRevoke|approvedDelete|inviteCodeGenerate|inviteCodeCancel|du[A-Z]\w*|pickPhoto|imgUp|ntSave|ntCmd|ntImg|ntPaste|ntDrop|cvSend|cvCreate|cvDel|cvLeave|cvAdd|cvReact|sendMsg|startT|stopT|genFixas|permSet|rolesSave|cloudPush|linkSet|gcalSync|gcalRemove)\s*\(/;
+function roHandlerOk(code){
+  code=String(code||'').trim(); if(!code)return true;
+  if(roMutante.test(code))return false;
+  /* só navegação, busca, filtro, abrir/fechar painel e imprimir/copiar */
+  return /^(nav\(|render\(\)|qSet\(|NL_LOGOUT\(\)|popClose\(\)|ajudaToggle\(|window\.print\(\)|pdf\w*\(|copy\w*\(|ckTog\w*\(|lkTog\(|scrollChat\(\)|drawUsr\(\)|drawBell\(\)|drawGcal\(\)|event\.stopPropagation\(\);?\s*(nav\(|render\(\))?|[\w.]+\s*(\+\+|--|=[^;]*);\s*render\(\)|[\w.]+\s*(\+\+|--);\s*render\(\)|usrOpen=[^;]+;\s*drawUsr\(\)|bellOpen=[^;]+;\s*drawBell\(\)|gcalOpen=[^;]+;\s*drawGcal\(\)|document\.getElementById\('dlg'\)\.close\(\)|\$\('#dlg'\)\.close\(\))/.test(code);
+}
+function roCampoOk(el){
+  if(!el||!el.tagName)return true;
+  if(el.type==='search'||/^q_/.test(el.id||''))return true;
+  const code=el.getAttribute&&(el.getAttribute('onchange')||el.getAttribute('oninput')||'');
+  return !!code&&roHandlerOk(code);
+}
+function applyReadOnly(){
+  const ro=roAtivo();
+  document.body.classList.toggle('readonly',ro);
+  if(!ro)return;
+  document.querySelectorAll('#main input,#main select,#main textarea,#pop input,#pop select,#pop textarea,#dlg input,#dlg select,#dlg textarea').forEach(el=>{
+    if(roCampoOk(el))return;
+    el.disabled=true;el.title='Somente leitura';
+  });
+  document.querySelectorAll('#main [contenteditable="true"],#pop [contenteditable="true"],#dlg [contenteditable="true"]').forEach(el=>{
+    el.setAttribute('contenteditable','false');el.title='Somente leitura';
+  });
+  document.querySelectorAll('#main button,#pop button,#dlg button,#bell button').forEach(b=>{
+    const code=b.getAttribute('onclick')||'';
+    const txt=(b.textContent||'').trim();
+    const mutante=!roHandlerOk(code)||(!code&&b.type==='submit')||
+      /^(＋|\+)?\s*(novo|nova|adicionar|editar|excluir|salvar|enviar|aprovar|revogar|gerar|vincular|registrar|iniciar|parar|alterar|trocar|remover|criar|lançar|concluir)\b/i.test(txt);
+    if(mutante){b.disabled=true;b.title='Somente leitura'}
+  });
+}
+document.addEventListener('click',e=>{
+  if(!roAtivo())return;
+  const b=e.target.closest&&e.target.closest('button');
+  if(!b||b.closest('aside nav'))return;
+  const code=b.getAttribute('onclick')||'';
+  if(!roHandlerOk(code)||(!code&&b.type==='submit')){
+    e.preventDefault();e.stopPropagation();toast('Acesso somente leitura: dá pra consultar, não editar.');
+  }
+},true);
+['change','input','submit','drop','dragstart'].forEach(ev=>document.addEventListener(ev,e=>{
+  if(!roAtivo())return;
+  if(ev==='submit'){e.preventDefault();e.stopPropagation();return}
+  if(ev==='drop'||ev==='dragstart'){e.preventDefault();e.stopPropagation();return}
+  const el=e.target;
+  if(el&&el.closest&&el.closest('#login'))return;
+  if(!roCampoOk(el)){e.preventDefault();e.stopPropagation()}
+},true));
+document.addEventListener('paste',e=>{
+  if(!roAtivo())return;
+  const el=e.target;
+  if(el&&(el.type==='search'||/^q_/.test(el.id||'')))return;
+  e.preventDefault();e.stopPropagation();
+},true);
 function render(){
 if(typeof duMode==='function'&&duMode()){document.body.classList.add('duguest');$('#main').innerHTML=duGuestView();return}
 document.body.classList.remove('duguest');
-if(typeof inviteNeedsLink==='function'&&inviteNeedsLink()){$('#main').innerHTML=invitePendingView();return}
+if(typeof inviteNeedsLink==='function'&&inviteNeedsLink()){document.body.classList.remove('readonly');$('#main').innerHTML=invitePendingView();drawUsr();return}
 if(OW())genFixas();if(view==='pess'&&!PRV())view='home';if(view==='frela'&&!PRV())view='home';if(view==='pess'&&PRV()){genFixasP();if(typeof syncFatDu==='function')syncFatDu()}
 if(typeof canView==='function'&&!canView(view))view='home'; /* etapa 6: permissões configuráveis */
 if(typeof navPerms==='function')navPerms();
 document.body.classList.toggle('collab',!OW());
 const on=({client:'clients',project:'projects',member:'team',fornpage:'forn',frmedit:'cfg2'})[view]||view;
 document.querySelectorAll('nav button[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===on));
-$('#main').innerHTML=bn()+({obq:()=>(typeof obqView==='function'?obqView():'<h1>Orçamento de obra</h1><p class="empty">Não foi possível carregar o módulo. Confira se o arquivo obra.js foi enviado ao GitHub junto com o index.html.</p>'),pess:vPess,frela:vFrela,forn:vForn,fornpage:typeof vFornPage==='function'?vFornPage:vForn,conv:vConv,team:vTeam,member:typeof vMember==='function'?vMember:vTeam,pad:vPad,cfg2:vCfg2,frmedit:()=>(typeof vFrmEdit==='function'?vFrmEdit():'<p class="empty">Não foi possível carregar o editor de modelos. Confira se o arquivo js/briefing.js foi enviado ao GitHub.</p>'),home:vHome,agenda:vAgenda,clients:vClients,client:vClient,orc:vOrc,hours:vHours,portal:vPortal,projects:vProjects,project:vProject,cfg:vCfg,tasks:vTasks,fin:vFin})[view]();drawT();drawFav();drawUsr();drawBell();if(typeof drawGcal==='function')drawGcal();scrollChat();
+$('#main').innerHTML=bn()+({obq:()=>(typeof obqView==='function'?obqView():'<h1>Orçamento de obra</h1><p class="empty">Não foi possível carregar o módulo. Confira se o arquivo obra.js foi enviado ao GitHub junto com o index.html.</p>'),pess:vPess,frela:vFrela,forn:vForn,fornpage:typeof vFornPage==='function'?vFornPage:vForn,conv:vConv,team:vTeam,member:typeof vMember==='function'?vMember:vTeam,pad:vPad,cfg2:vCfg2,frmedit:()=>(typeof vFrmEdit==='function'?vFrmEdit():'<p class="empty">Não foi possível carregar o editor de modelos. Confira se o arquivo js/briefing.js foi enviado ao GitHub.</p>'),home:vHome,agenda:vAgenda,clients:vClients,client:vClient,orc:vOrc,hours:vHours,portal:vPortal,projects:vProjects,project:vProject,cfg:vCfg,tasks:vTasks,fin:vFin})[view]();drawT();drawFav();drawUsr();drawBell();if(typeof drawGcal==='function')drawGcal();scrollChat();applyReadOnly();
 }
 const opts=(l,c)=>l.map(o=>`<option${o===c?' selected':''}>${esc(o)}</option>`).join('');
 const ST=['Não iniciada','Em andamento','Em revisão','Finalizada'];

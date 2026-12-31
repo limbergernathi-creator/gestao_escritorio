@@ -437,7 +437,7 @@ function vHome(){
   const capaClicavel=!!capa&&homeCoverPode();
   return `<div class="hm-head${capa?' cover':''}${capaClicavel?' clicavel':''}"${homeCoverPode()?` tabindex="0" onpaste="homeCoverPaste(event)"${capaClicavel?' onclick="homeCoverClique(event)" onkeydown="homeCoverTecla(event)"':''} title="${capa?'Clica na capa pra trocar, colar ou remover · Ctrl+V cola direto':'Clica aqui e aperta Ctrl+V pra colar uma capa'}"`:''}>
     ${capa?`<img class="hm-cover-img" src="${esc(capa)}" alt=""><div class="hm-cover-veil"></div>`:''}
-    <div class="hm-head-txt"><h1>${g}, Nathália</h1><p class="lead" style="text-transform:none;margin-bottom:0">Um resumo do escritório hoje.</p></div>
+    <div class="hm-head-txt"><h1>${g}, ${esc((typeof ME==='function'&&ME()?ME().split(' ')[0]:'Nathália'))}</h1><p class="lead" style="text-transform:none;margin-bottom:0">Um resumo do escritório hoje.</p></div>
     <div class="hm-head-side">${clima}${homeCoverActsHtml(!!capa)}</div>
     ${homeCoverMenuHtml()}
   </div>

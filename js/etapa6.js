@@ -79,6 +79,8 @@ function isProprietario(m){
    Proprietária. Não adivinha por nome. Idempotente. */
 function ensureProprietario(){
   if(!db||!Array.isArray(db.people))return false;
+  if(typeof approvedActor==='function'&&approvedActor())return false;
+  if(typeof approvedRevokedLogin==='function'&&approvedRevokedLogin())return false;
   let m=null;
   if(typeof CL!=='undefined'&&CL.on&&CL.owner){
     if(typeof mem==='function')m=mem();
@@ -112,13 +114,17 @@ function roleOf(m){
 }
 function permActor(){
   if(typeof duMode==='function'&&duMode())return {nome:'Du',papel:'Convidado',perms:{}};
+  /* Aprovado sem ficha vem antes da flag bruta de proprietária e da prévia:
+     identidade própria, somente leitura, sem herdar papel de ninguém. */
+  if(typeof approvedActor==='function'){const a=approvedActor();if(a)return a}
+  if(typeof approvedRevokedLogin==='function'&&approvedRevokedLogin())
+    return {nome:'',papel:'Sem acesso',readOnly:true,perms:{}};
   const pv=typeof prev==='function'?prev():null;
   if(pv)return pv;
   if(typeof CL!=='undefined'&&CL.on){
     if(CL.owner)return null; /* proprietária logada */
     const m=typeof mem==='function'?mem():null;
     if(m)return m;
-    if(typeof approvedActor==='function'){const a=approvedActor();if(a)return a}
     return {nome:'',papel:'Colaborador'};
   }
   return null; /* sem nuvem: uso local da proprietária */
@@ -126,6 +132,9 @@ function permActor(){
 function can(k){
   const a=permActor();
   if(a&&a.papel==='Convidado')return false;
+  /* Somente leitura: só a lista de visualização vale, sem cair no papel
+     colaborador (que liberava editar tarefas/projetos). */
+  if(a&&a.readOnly)return !!(a.perms&&a.perms[k]);
   if(!a||isProprietario(a))return true;
   if(a.perms&&typeof a.perms[k]==='boolean')return a.perms[k];
   if(a.roleId){const r=roleOf(a);if(r&&r.perms&&typeof r.perms[k]==='boolean')return r.perms[k]}
@@ -142,6 +151,12 @@ function projAtua(p){
 function canView(v){
   if(typeof duMode==='function'&&duMode())return false;
   const actor=permActor();
+  if(actor&&actor.papel==='Sem acesso')return false;
+  if(actor&&actor.readOnly){
+    /* Consulta sim; financeiro, CRM, orçamento de obra, fornecedores,
+       configurações, espaço pessoal, freelas e ficha completa não. */
+    return ['home','projects','project','agenda','tasks','clients','client','conv','pad','team','hours'].includes(v);
+  }
   if(v==='member')return !actor||isProprietario(actor); /* cadastro completo: só proprietária */
   v=PERM_ALIAS[v]||v;
   if(isProprietario(actor))return true;

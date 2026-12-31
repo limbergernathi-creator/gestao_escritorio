@@ -4,7 +4,7 @@ const stab=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?
 const clone=o=>JSON.parse(JSON.stringify(o));
 function ordFix(arr){let last=null;arr.forEach((x,i)=>{if(x._o!=null){last=x._o;return}let nx=null;for(let j=i+1;j<arr.length;j++)if(arr[j]._o!=null){nx=arr[j]._o;break}x._o=last!=null&&nx!=null?(last+nx)/2:last!=null?last+1:nx!=null?nx-1:Date.now()+(CL.seq++)/1000;last=x._o})}
 function cloudBn(){let h='';
-if(CL.offer&&CL.owner)h+=`<div class="bn">Seus dados estão <b>só neste navegador</b>. Para ter login, equipe e recados compartilhados, envie-os para a nuvem. <button class="btn" style="margin-left:10px" onclick="cloudPush()"${CL.busy?' disabled':''}>Enviar para a nuvem</button></div>`;
+if(CL.offer&&CL.owner&&!(typeof approvedActor==='function'&&approvedActor()))h+=`<div class="bn">Seus dados estão <b>só neste navegador</b>. Para ter login, equipe e recados compartilhados, envie-os para a nuvem. <button class="btn" style="margin-left:10px" onclick="cloudPush()"${CL.busy?' disabled':''}>Enviar para a nuvem</button></div>`;
 else if(CL.offer)h+=`<div class="bn">A nuvem ainda não foi ativada pela proprietária. Você está vendo uma cópia local deste navegador.</div>`;
 if(CL.on&&!CL.owner&&!mem()&&!(typeof approvedLogin==='function'&&approvedLogin())&&!(typeof duMode==='function'&&duMode()))h+=`<div class="bn">Seu login ainda não está ligado a um convite. Digite o código que a proprietária te passou pra liberar o acesso.</div>`;
 if(CL.on&&CL.err)h+=`<div class="bn" style="color:var(--late)">Erro de sincronização (${esc(CL.err)}). Algumas alterações podem não ter chegado à nuvem.</div>`;
@@ -27,7 +27,7 @@ let crT=null;
 function cloudRender(f){clearTimeout(crT);crT=setTimeout(()=>{const a=document.activeElement,busy=a&&((a.closest&&a.closest('#main')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||a.isContentEditable);if(busy&&!f){cloudRender();return}applyLook();render()},f?0:350)}
 function cloudStart(){return new Promise(res=>{
 const names=SHARED.concat(['meta']).concat(CL.uid?['personal']:[]);let left=names.length;
-const fin=()=>{if(--left===0){CL.on=true;CL.email=window.NL_USER_EMAIL||CL.email||'';if(typeof inviteAutoLink==='function')inviteAutoLink();if(typeof ensureProprietario==='function')ensureProprietario();if(!db.cfg&&typeof defCfg==='function')db.cfg=defCfg();if(CL.owner){seedTpl();seedCkt();seedCkt2();seedTipoTpl();seedOrcTpl();if(typeof seed3dTpl==='function')seed3dTpl();if(typeof seedFrm==='function')seedFrm();save()}res();cloudRender(true)}};
+const fin=()=>{if(--left===0){CL.on=true;CL.email=window.NL_USER_EMAIL||CL.email||'';if(typeof inviteAutoLink==='function')inviteAutoLink();const ro=(typeof approvedActor==='function'&&approvedActor())||(typeof approvedRevokedLogin==='function'&&approvedRevokedLogin());if(!ro&&typeof ensureProprietario==='function')ensureProprietario();if(!db.cfg&&typeof defCfg==='function')db.cfg=defCfg();if(CL.owner&&!ro){seedTpl();seedCkt();seedCkt2();seedTipoTpl();seedOrcTpl();if(typeof seed3dTpl==='function')seed3dTpl();if(typeof seedFrm==='function')seedFrm();save()}res();cloudRender(true)}};
 const sub=(path,apply)=>{let first=true;const done=()=>{if(first){first=false;fin()}};try{CL.subs.push(CL.db.collection(path).onSnapshot(sn=>{const ch=apply(sn,first);if(first){first=false;fin()}else if(ch)cloudRender()},e=>{CL.err=(e&&e.code)||'erro';done()}))}catch(e){CL.err='assinatura';done()}};
 SHARED.forEach(c=>sub(c,(sn,first)=>{const sp=CL.snap[c]=first?{}:(CL.snap[c]||{});const arr=first?[]:(db[c]||[]);let ch=first;
  sn.docChanges().forEach(d=>{const id=d.doc.id;if(d.type==='removed'){if(CL.pend[c+'/'+id]>0)return;const i=arr.findIndex(x=>x.id===id);if(i>=0){arr.splice(i,1);ch=true}delete sp[id];return}
@@ -44,7 +44,7 @@ CL.db=d;CL.user=u;CL.uid=u?((await u.id())||''):'';CL.email=window.NL_USER_EMAIL
 const mk=await d.doc('meta/sys').get();
 if(!mk.exists){if(CL.owner){await d.doc('meta/sys').set({v:1,at:Date.now()})}else{CL.offer=true;render();return}}
 await cloudStart()}catch(e){CL.err=(e&&e.code)||'inicialização'}}
-async function cloudPush(){if(!CL.db||CL.busy)return;CL.busy=true;render();toast('Enviando seus dados para a nuvem…');
+async function cloudPush(){if(!CL.db||CL.busy)return;if(typeof approvedActor==='function'&&approvedActor())return;if(typeof approvedRevokedLogin==='function'&&approvedRevokedLogin())return;CL.busy=true;render();toast('Enviando seus dados para a nuvem…');
 try{await CL.db.doc('meta/sys').set({v:1,at:Date.now()});let n=0;
 for(const c of SHARED){const arr=(db[c]||[]).filter(x=>x&&x.id);ordFix(arr);for(const x of arr){await CL.db.doc(c+'/'+x.id).set(clone(x));if(++n%20===0)await new Promise(r=>setTimeout(r,150))}}
 if(db.cfg)await CL.db.doc('meta/cfg').set(clone(db.cfg));if(db.look&&Object.keys(db.look).length)await CL.db.doc('meta/look').set(clone(db.look));

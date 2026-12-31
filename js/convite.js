@@ -23,22 +23,47 @@ let inviteRedeemError='';
    Configurações > Equipe. Não cria pessoa na Equipe, não entra em tarefas/
    horas/responsáveis. Somente leitura, revogável. */
 function approvedLogins(){const l=db.look&&db.look.approvedLogins;return Array.isArray(l)?l:[]}
-function approvedLogin(email,uid){
+function approvedRecord(email,uid){
  const em=inviteNormEmail(email||(typeof CL!=='undefined'&&CL.email)||window.NL_USER_EMAIL||'');
  const id=uid||(typeof CL!=='undefined'&&CL.uid)||'';
- return approvedLogins().find(x=>x&&x.status!=='revoked'&&((id&&x.uid===id)||(em&&inviteNormEmail(x.email)===em)))||null;
+ return approvedLogins().find(x=>x&&((id&&x.uid===id)||(em&&inviteNormEmail(x.email)===em)))||null;
+}
+function approvedLogin(email,uid){
+ const a=approvedRecord(email,uid);
+ return a&&a.status!=='revoked'?a:null;
+}
+/* A ficha da proprietária é a identidade que nunca vira somente leitura,
+   mesmo se o e-mail dela for aprovado por engano. Qualquer outro login
+   aprovado vence a flag bruta CL.owner (profile owner antigo no Supabase):
+   é isso que faz o colaborador entrar como ele mesmo, sem edição. */
+function approvedOwnerPerson(){
+ return (db.people||[]).find(p=>p&&(p.roleId==='proprietario'||p.papel==='Proprietária'||
+  String(p.funcao||'').trim().toLowerCase()==='proprietário'))||null;
+}
+function approvedIsOwnerLogin(email,uid){
+ const o=approvedOwnerPerson(); if(!o)return false;
+ const em=inviteNormEmail(email||(typeof CL!=='undefined'&&CL.email)||window.NL_USER_EMAIL||'');
+ const id=uid||(typeof CL!=='undefined'&&CL.uid)||'';
+ return !!((id&&o.uid===id)||(em&&inviteNormEmail(o.email)===em));
 }
 function approvedActor(){
- if(typeof CL==='undefined'||!CL.on||CL.owner)return null;
- const a=approvedLogin(); if(!a)return null;
+ if(typeof CL==='undefined'||!CL.on)return null;
+ const a=approvedLogin(); if(!a||approvedIsOwnerLogin())return null;
  return {nome:a.nome||'Acesso aprovado',papel:'Somente leitura',readOnly:true,approvedEmail:a.email,
   perms:{projVerTodos:true,projAtua:false,projArquivos:true,agendaVer:true,clientesVer:true,conversasVer:true,padroesVer:true,equipeVer:true,horasVer:true}};
+}
+function approvedReadOnly(){return !!approvedActor()}
+function approvedRevokedLogin(){
+ if(typeof CL==='undefined'||!CL.on||approvedIsOwnerLogin())return null;
+ const a=approvedRecord();
+ return a&&a.status==='revoked'?a:null;
 }
 function approvedAdd(){
  if(!inviteCan()){toast('Só a proprietária pode aprovar acesso.');return}
  const emEl=document.getElementById('approvedEmail'),nmEl=document.getElementById('approvedName');
  const email=inviteNormEmail(emEl&&emEl.value),nome=String(nmEl&&nmEl.value||'').trim()||'Acesso aprovado';
  if(!inviteEmailOk(email)){toast('Digite um e-mail válido pra aprovar.');return}
+ if(approvedIsOwnerLogin(email,'')||email===inviteNormEmail((typeof CL!=='undefined'&&CL.email)||window.NL_USER_EMAIL||'')){toast('Esse é o e-mail da proprietária: ela já entra com acesso total, não precisa aprovar.');return}
  if(db.people.some(x=>inviteNormEmail(x.email)===email)){toast('Esse e-mail já tem ficha na Equipe.');return}
  db.look=db.look||{};db.look.approvedLogins=approvedLogins();
  const old=db.look.approvedLogins.find(x=>inviteNormEmail(x.email)===email);
@@ -78,7 +103,7 @@ function inviteState(m){
 function inviteCan(){
   /* Só a proprietária logada na nuvem gera código. Na prévia "ver como" e
      para colaborador, permActor() existe e o convite some. */
-  return !!(typeof CL!=='undefined'&&CL.on&&CL.owner&&window.NL_SB&&window.NL_SB.auth&&
+  return !!(typeof CL!=='undefined'&&CL.on&&CL.owner&&!approvedActor()&&!approvedRevokedLogin()&&window.NL_SB&&window.NL_SB.auth&&
     (typeof permActor!=='function'||!permActor()));
 }
 function inviteRedirectUrl(){
@@ -272,10 +297,14 @@ async function inviteCodeMatches(code,o,email,target){
   catch(e){return false}
 }
 async function inviteRedeem(codeInput){
-  if(typeof CL==='undefined'||!CL.on||!CL.uid||CL.owner)return false;
+  if(typeof CL==='undefined'||!CL.on||!CL.uid)return false;
+  if(approvedIsOwnerLogin())return false; /* proprietária: nada a vincular */
   const email=inviteNormEmail(window.NL_USER_EMAIL||CL.email||'');
   const approved=approvedLogin(email,CL.uid);
-  if(approved){if(!approved.uid){approved.uid=CL.uid;approved.firstAt=new Date().toISOString();save()}inviteForgetCode();inviteRedeemError='';return true}
+  /* Somente leitura não grava nem o próprio vínculo: save() fica bloqueado
+     pra esse acesso, então não fingir que gravou. */
+  if(approved){inviteForgetCode();inviteRedeemError='';return true}
+  if(CL.owner&&!approvedRevokedLogin())return false;
   const mine=Array.isArray(db.people)?db.people.find(p=>p.uid===CL.uid):null;
   if(mine){
     inviteForgetCode();
@@ -284,7 +313,7 @@ async function inviteRedeem(codeInput){
   }
   if(typeof duCfg==='function'){
     const dc=duCfg();
-    if(dc&&dc.status==='active'&&dc.uid===CL.uid){inviteForgetCode();return true}
+    if(dc&&dc.status==='active'&&(dc.uid===CL.uid||inviteNormEmail(dc.email)===email)){inviteForgetCode();inviteRedeemError='';return true}
   }
   const code=inviteNormCode(codeInput||invitePendingCode());
   if(!code||!inviteEmailOk(email))return false;
@@ -327,7 +356,7 @@ async function inviteRedeem(codeInput){
   if(code.length!==20)inviteRedeemError='O código tem 20 letras/números, sem contar os tracinhos. Confira se copiou inteiro e tente de novo.';
   else if(dcDiag&&inviteNormEmail(dcDiag.email)!==email&&!pessoaDiag)inviteRedeemError='Tu entrou com '+email+', mas o convite do Du foi gerado pra outro e-mail. Saia e entre/crie a conta com o e-mail exato do convite, ou peça pra proprietária gerar o código pro e-mail certo.';
   else if(dcDiag&&inviteNormEmail(dcDiag.email)===email&&inviteCodeState(dcDiag)==='expired')inviteRedeemError='Esse código venceu. Peça um código novo pra proprietária e digite aqui, sem criar outra conta.';
-  else if(dcDiag&&inviteNormEmail(dcDiag.email)===email&&dcDiag.status==='active')inviteRedeemError='Esse acesso já foi vinculado a outra conta. Entre com a conta que usou o código, ou peça pra proprietária revogar e gerar um código novo.';
+  else if(dcDiag&&dcDiag.status==='active')inviteRedeemError='O Acesso do Du está vinculado a outro e-mail. Entre com o e-mail exato que a proprietária vinculou, ou peça pra ela trocar o vínculo pro e-mail desta conta. Não precisa código.';
   else if(dcDiag&&inviteNormEmail(dcDiag.email)===email)inviteRedeemError='O e-mail está certo, mas o código digitado não confere com o último gerado. Confira letra por letra; se a proprietária gerou outro depois, só o mais novo vale.';
   else inviteRedeemError='Não achei convite ativo pra '+email+'. Confira o e-mail da conta e peça um código novo pra proprietária.';
   inviteForgetCode();
@@ -336,7 +365,9 @@ async function inviteRedeem(codeInput){
 }
 function inviteAutoLink(){return inviteRedeem()}
 function inviteNeedsLink(){
-  return !!(typeof CL!=='undefined'&&CL.on&&!CL.owner&&!approvedLogin()&&typeof mem==='function'&&!mem()&&
+  if(typeof CL==='undefined'||!CL.on||approvedIsOwnerLogin()||approvedActor())return false;
+  if(approvedRevokedLogin())return true; /* revogado não volta a ser proprietária pela flag bruta */
+  return !!(!CL.owner&&typeof mem==='function'&&!mem()&&
     !(typeof duMode==='function'&&duMode()));
 }
 async function inviteRedeemFromPending(btn){
@@ -351,7 +382,7 @@ async function inviteRedeemFromPending(btn){
 function invitePendingView(){
   const email=inviteNormEmail((typeof CL!=='undefined'&&CL.email)||window.NL_USER_EMAIL||'');
   return `<div class="top"><div><h1>Quase lá</h1>
-    <p class="lead" style="text-transform:none">Tu já entrou com <b>${esc(email)}</b>. Agora digite o código mais novo que a proprietária te passou. Não precisa criar outra conta.</p></div>
+    <p class="lead" style="text-transform:none">Tu já entrou com <b>${esc(email)}</b>. ${approvedRevokedLogin()?'Este acesso foi revogado pela proprietária. Se ela aprovar de novo, saia e entre outra vez.':'Agora digite o código mais novo que a proprietária te passou. Não precisa criar outra conta.'}</p></div>
     <div class="tools"><button class="btn ghost" onclick="if(window.NL_LOGOUT)NL_LOGOUT()">Sair</button></div></div>
   <div class="tcard" style="max-width:560px">
     <label for="invitePendingCode" style="display:block;margin-bottom:6px"><b>Código de convite</b></label>
